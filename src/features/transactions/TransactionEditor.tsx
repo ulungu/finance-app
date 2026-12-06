@@ -11,7 +11,7 @@ import { formatMoney, parseAmount, toMajor, toMinor, type Minor } from '@/domain
 import { addDays, humanDate, toIsoDate } from '@/domain/period';
 import { crossRate } from '@/domain/rates';
 import { buildTransaction, creditedAmount, isCrossCurrency, type DraftError } from '@/domain/transactionDraft';
-import type { TransactionType } from '@/domain/types';
+import { isDebtType, type EntryType } from '@/domain/types';
 import { useDbQuery, useRates } from '@/hooks';
 import { fmt, t } from '@/i18n';
 import { accountsRepository } from '@/repositories/accounts';
@@ -32,7 +32,7 @@ const ERROR_TEXT: Record<DraftError, string> = {
 export interface TransactionEditorProps {
   /** Existing operation id to edit, or undefined for a new one. */
   id?: string;
-  initialType?: TransactionType;
+  initialType?: EntryType;
   initialCategoryId?: string;
   initialAccountId?: string;
 }
@@ -46,7 +46,7 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
 
   // "chosen*" hold what the user picked (or null). Effective values below fall back to sensible defaults,
   // derived during render instead of being written back from effects.
-  const [type, setType] = useState<TransactionType>(initialType);
+  const [type, setType] = useState<EntryType>(initialType);
   const [chosenAccountId, setAccountId] = useState<string | null>(initialAccountId ?? null);
   const [chosenToAccountId, setToAccountId] = useState<string | null>(null);
   const [chosenCategoryId, setCategoryId] = useState<string | null>(initialCategoryId ?? null);
@@ -77,7 +77,8 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
   useEffect(() => {
     if (!id) return;
     void transactionsRepository.get(id).then((tx) => {
-      if (!tx || tx.deleted) return setNotFound(true);
+      // Debt operations are edited on the debt screen.
+      if (!tx || tx.deleted || isDebtType(tx.type)) return setNotFound(true);
       setType(tx.type);
       setAccountId(tx.accountId);
       setToAccountId(tx.toAccountId);
@@ -145,7 +146,7 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
   };
   const creditedValue = cross ? creditedAmount(draft) : null;
 
-  function changeType(next: TransactionType) {
+  function changeType(next: EntryType) {
     setType(next);
     setError(null);
     if (next === 'transfer') setSubcategoryId(null);
@@ -226,7 +227,7 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
       />
 
       <ScrollView contentContainerStyle={{ padding: theme.spacing.lg, gap: theme.spacing.md }} keyboardShouldPersistTaps="handled">
-        <SegmentedControl<TransactionType>
+        <SegmentedControl<EntryType>
           value={type}
           onChange={changeType}
           segments={[

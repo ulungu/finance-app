@@ -4,10 +4,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, ThemedText } from '@/components';
 import type { Account, Category } from '@/db/schema';
-import { EMPTY_FILTER, type FeedFilter } from '@/domain/feed';
-import type { TransactionType } from '@/domain/types';
+import { EMPTY_FILTER, type FeedFilter , FeedFilter as F } from '@/domain/feed';
 import { t } from '@/i18n';
 import { useTheme } from '@/theme';
+
+type TypeOption = F['types'][number];
 
 function toggle<T>(list: T[], v: T): T[] {
   return list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
@@ -102,13 +103,14 @@ export function FilterSheet({
           />
 
           <ThemedText variant="caption" style={section}>{t.feed.types}</ThemedText>
-          <MultiChips<TransactionType>
+          <MultiChips<TypeOption>
             selected={f.types}
             onToggle={(v) => setF({ ...f, types: toggle(f.types, v) })}
             options={[
               { value: 'expense', label: t.transaction.types.expense, color: theme.colors.expense },
               { value: 'income', label: t.transaction.types.income, color: theme.colors.income },
               { value: 'transfer', label: t.transaction.types.transfer, color: theme.colors.transfer },
+              { value: 'debt', label: t.accounts.debts, color: theme.colors.debt },
             ]}
           />
 

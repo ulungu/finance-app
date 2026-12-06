@@ -16,7 +16,7 @@ async function totalsByAccount(): Promise<Map<string, AccountTotals>> {
   const own = await db
     .select({
       accountId: transactions.accountId,
-      movement: sql<number>`sum(case when ${transactions.type} = 'income' then ${amountInAccountCcy} else -${amountInAccountCcy} end)`,
+      movement: sql<number>`sum(case when ${transactions.type} in ('income', 'debt_in') then ${amountInAccountCcy} else -${amountInAccountCcy} end)`,
     })
     .from(transactions)
     .where(eq(transactions.deleted, false))

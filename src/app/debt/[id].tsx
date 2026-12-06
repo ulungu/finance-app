@@ -1,13 +1,10 @@
 import { useLocalSearchParams } from 'expo-router';
 
-import { Placeholder, Screen } from '@/components';
+import { DebtDetails } from '@/features/debts/DebtDetails';
+import { DebtForm } from '@/features/debts/DebtForm';
 
-/** Create (id = "new") or edit a debt. */
-export default function EditDebtScreen() {
+/** id = "new" creates a debt, otherwise shows the debt with repayment and history. */
+export default function DebtScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  return (
-    <Screen>
-      <Placeholder title={id === 'new' ? 'Создание' : 'Редактирование'} note={`debt: ${id}`} />
-    </Screen>
-  );
+  return id === 'new' ? <DebtForm /> : <DebtDetails key={id} id={id} />;
 }

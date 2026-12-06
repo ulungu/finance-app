@@ -2,19 +2,21 @@ import { router } from 'expo-router';
 import { View } from 'react-native';
 
 import { IconBadge, ListRow, ThemedText } from '@/components';
-import type { Account, Category, Transaction } from '@/db/schema';
+import type { Account, Category, Debt, Transaction } from '@/db/schema';
 import { formatMoney } from '@/domain/money';
-import { t } from '@/i18n';
+import { fmt, t } from '@/i18n';
 import { useTheme } from '@/theme';
 
 export function TransactionRow({
   tx,
   accountById,
   categoryById,
+  debtById,
 }: {
   tx: Transaction;
   accountById: Map<string, Account>;
   categoryById: Map<string, Category>;
+  debtById: Map<string, Debt>;
 }) {
   const theme = useTheme();
   const account = accountById.get(tx.accountId);
@@ -25,7 +27,21 @@ export function TransactionRow({
   let amountColor: string;
   let sign = '';
 
-  if (tx.type === 'transfer') {
+  const debt = tx.debtId ? debtById.get(tx.debtId) : undefined;
+
+  if (tx.type === 'debt_in' || tx.type === 'debt_out') {
+    const lent = debt?.direction === 'owed_to_me';
+    const key = !debt
+      ? null
+      : lent
+        ? tx.type === 'debt_out' ? 'debtLent' : 'debtLentBack'
+        : tx.type === 'debt_in' ? 'debtBorrowed' : 'debtBorrowedBack';
+    icon = 'handshake-outline';
+    color = theme.colors.debt;
+    title = key ? fmt(t.feed[key], { name: debt!.person }) : t.feed.debtUnknown;
+    amountColor = theme.colors.debt;
+    sign = tx.type === 'debt_in' ? '+' : '−';
+  } else if (tx.type === 'transfer') {
     const to = tx.toAccountId ? accountById.get(tx.toAccountId) : undefined;
     icon = 'swap-horizontal';
     color = theme.colors.transfer;
@@ -51,7 +67,11 @@ export function TransactionRow({
       left={<IconBadge icon={icon} color={color} />}
       title={title}
       subtitle={subtitle}
-      onPress={() => router.push({ pathname: '/transaction/new', params: { id: tx.id } })}
+      onPress={() =>
+        tx.debtId
+          ? router.push({ pathname: '/debt/[id]', params: { id: tx.debtId } })
+          : router.push({ pathname: '/transaction/new', params: { id: tx.id } })
+      }
       right={
         <View style={{ alignItems: 'flex-end' }}>
           <ThemedText style={{ color: amountColor, fontWeight: theme.fontWeight.medium }}>

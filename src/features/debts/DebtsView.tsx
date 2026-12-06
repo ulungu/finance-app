@@ -1,0 +1,110 @@
+import { router } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { View } from 'react-native';
+
+import { Card, IconBadge, ListRow, SegmentedControl, ThemedText } from '@/components';
+import { sumInCurrency } from '@/domain/accounts';
+import { formatRuDate, isOverdue, remaining } from '@/domain/debts';
+import { formatMoney } from '@/domain/money';
+import { toIsoDate } from '@/domain/period';
+import { useDbQuery, useMainCurrency, useRates } from '@/hooks';
+import { fmt, t } from '@/i18n';
+import { debtsRepository } from '@/repositories/debts';
+import { useTheme } from '@/theme';
+
+type Tab = 'active' | 'closed';
+
+export function DebtsView() {
+  const theme = useTheme();
+  const main = useMainCurrency();
+  const rates = useRates();
+  const [tab, setTab] = useState<Tab>('active');
+  const { data: all } = useDbQuery(() => debtsRepository.list());
+  const today = toIsoDate(new Date());
+
+  const { list, owedToMe, iOwe } = useMemo(() => {
+    const active = (all ?? []).filter((d) => !d.closed);
+    const sum = (dir: 'owed_to_me' | 'i_owe') =>
+      sumInCurrency(
+        active.filter((d) => d.direction === dir).map((d) => ({ amount: remaining(d), currency: d.currency })),
+        main,
+        rates,
+      ).total;
+    return {
+      list: (all ?? []).filter((d) => (tab === 'active' ? !d.closed : d.closed)),
+      owedToMe: sum('owed_to_me'),
+      iOwe: sum('i_owe'),
+    };
+  }, [all, tab, main, rates]);
+
+  if (!all) return null;
+
+  return (
+    <View>
+      <View style={{ flexDirection: 'row', gap: theme.spacing.md, marginBottom: theme.spacing.md }}>
+        <Card style={{ flex: 1, padding: theme.spacing.md, marginBottom: 0 }}>
+          <ThemedText variant="caption">{t.debts.owedToMe}</ThemedText>
+          <ThemedText style={{ color: theme.colors.income, fontWeight: theme.fontWeight.bold }}>
+            {formatMoney(owedToMe, main)}
+          </ThemedText>
+        </Card>
+        <Card style={{ flex: 1, padding: theme.spacing.md, marginBottom: 0 }}>
+          <ThemedText variant="caption">{t.debts.iOwe}</ThemedText>
+          <ThemedText style={{ color: theme.colors.expense, fontWeight: theme.fontWeight.bold }}>
+            {formatMoney(iOwe, main)}
+          </ThemedText>
+        </Card>
+      </View>
+
+      <SegmentedControl<Tab>
+        value={tab}
+        onChange={setTab}
+        segments={[
+          { value: 'active', label: t.debts.active },
+          { value: 'closed', label: t.debts.closed },
+        ]}
+      />
+
+      {list.length === 0 ? (
+        <ThemedText variant="caption" style={{ textAlign: 'center', marginTop: theme.spacing.xl }}>
+          {tab === 'active' ? t.debts.emptyActive : t.debts.emptyClosed}
+        </ThemedText>
+      ) : (
+        <Card>
+          {list.map((d) => {
+            const lent = d.direction === 'owed_to_me';
+            const left = remaining(d);
+            const overdue = !d.closed && isOverdue(d.dueDate, today);
+            const parts: string[] = [lent ? t.debts.owedToMe : t.debts.iOwe];
+            if (d.dueDate && !d.closed) parts.push(fmt(overdue ? t.debts.overdue : t.debts.due, { date: formatRuDate(d.dueDate) }));
+            if (d.comment) parts.push(d.comment);
+            return (
+              <ListRow
+                key={d.id}
+                left={<IconBadge icon="handshake-outline" color={lent ? theme.colors.income : theme.colors.debt} />}
+                title={d.person}
+                subtitle={parts.join(' · ')}
+                onPress={() => router.push({ pathname: '/debt/[id]', params: { id: d.id } })}
+                right={
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <ThemedText
+                      style={{
+                        fontWeight: theme.fontWeight.medium,
+                        color: d.closed ? theme.colors.textMuted : lent ? theme.colors.income : theme.colors.expense,
+                      }}
+                    >
+                      {formatMoney(d.closed ? d.amount : left, d.currency)}
+                    </ThemedText>
+                    {!d.closed && d.repaidAmount > 0 && (
+                      <ThemedText variant="caption">{fmt(t.debts.ofTotal, { total: formatMoney(d.amount, d.currency) })}</ThemedText>
+                    )}
+                  </View>
+                }
+              />
+            );
+          })}
+        </Card>
+      )}
+    </View>
+  );
+}

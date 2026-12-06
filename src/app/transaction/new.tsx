@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 
-import type { TransactionType } from '@/domain/types';
+import type { EntryType } from '@/domain/types';
 import { TransactionEditor } from '@/features/transactions/TransactionEditor';
 
 /**
@@ -9,7 +9,7 @@ import { TransactionEditor } from '@/features/transactions/TransactionEditor';
  */
 export default function NewTransactionScreen() {
   const p = useLocalSearchParams<{ type?: string; categoryId?: string; accountId?: string; id?: string }>();
-  const type: TransactionType = p.type === 'income' || p.type === 'transfer' ? p.type : 'expense';
+  const type: EntryType = p.type === 'income' || p.type === 'transfer' ? p.type : 'expense';
   return (
     <TransactionEditor
       key={p.id ?? 'new'}

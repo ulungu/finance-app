@@ -1,11 +1,11 @@
 import type { CurrencyCode } from './currency';
 import { toMinor, type Minor } from './money';
 import { convertWithRate } from './rates';
-import type { TransactionType } from './types';
+import type { EntryType } from './types';
 
 /** What the entry screen holds while the user is typing. */
 export interface TransactionDraft {
-  type: TransactionType;
+  type: EntryType;
   date: string;
   accountId: string | null;
   accountCurrency: CurrencyCode | null;
@@ -25,7 +25,7 @@ export type DraftError = 'amount' | 'account' | 'category' | 'sameAccount' | 'ra
 
 /** Record ready to be written to the `transactions` table (without id). */
 export interface TransactionRecord {
-  type: TransactionType;
+  type: EntryType;
   date: string;
   accountId: string;
   categoryId: string | null;

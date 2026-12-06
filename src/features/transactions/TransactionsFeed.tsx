@@ -54,7 +54,7 @@ export function TransactionsFeed() {
   const theme = useTheme();
   const main = useMainCurrency();
   const rates = useRates();
-  const { txs, accounts, categories, accountById, categoryById } = useFeedData();
+  const { txs, accounts, categories, accountById, categoryById, debtById } = useFeedData();
   const [filter, setFilter] = useState<FeedFilter>(EMPTY_FILTER);
   const [filterOpen, setFilterOpen] = useState(false);
   const active = isFilterActive(filter);
@@ -65,7 +65,7 @@ export function TransactionsFeed() {
 
   const filterSummary = [
     filter.query.trim() && `«${filter.query.trim()}»`,
-    ...filter.types.map((ty) => t.transaction.types[ty].toLowerCase()),
+    ...filter.types.map((ty) => (ty === 'debt' ? t.accounts.debts : t.transaction.types[ty]).toLowerCase()),
     ...filter.accountIds.map((id) => accountById.get(id)?.name),
     ...filter.categoryIds.map((id) => categoryById.get(id)?.name),
   ]
@@ -114,7 +114,7 @@ export function TransactionsFeed() {
             <View key={g.date}>
               <DayHeader date={g.date} net={g.net} />
               {g.items.map((tx) => (
-                <TransactionRow key={tx.id} tx={tx} accountById={accountById} categoryById={categoryById} />
+                <TransactionRow key={tx.id} tx={tx} accountById={accountById} categoryById={categoryById} debtById={debtById} />
               ))}
             </View>
           ))}

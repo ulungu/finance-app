@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
 
-import type { Account, Category, Transaction } from '@/db/schema';
+import type { Account, Category, Debt, Transaction } from '@/db/schema';
 import { useDbQuery } from '@/hooks';
 import { accountsRepository } from '@/repositories/accounts';
 import { categoriesRepository } from '@/repositories/categories';
+import { debtsRepository } from '@/repositories/debts';
 import { transactionsRepository } from '@/repositories/transactions';
 import { useFilters } from '@/state/FiltersProvider';
 
@@ -13,6 +14,7 @@ export function useFeedData() {
   const { data: txs } = useDbQuery(() => transactionsRepository.list({ period, accountId }), [period, accountId]);
   const { data: accounts } = useDbQuery(() => accountsRepository.list({ includeArchived: true }));
   const { data: categories } = useDbQuery(() => categoriesRepository.listAll());
+  const { data: debts } = useDbQuery(() => debtsRepository.list());
 
   return useMemo(
     () => ({
@@ -21,7 +23,8 @@ export function useFeedData() {
       categories: categories ?? [],
       accountById: new Map<string, Account>((accounts ?? []).map((a) => [a.id, a])),
       categoryById: new Map<string, Category>((categories ?? []).map((c) => [c.id, c])),
+      debtById: new Map<string, Debt>((debts ?? []).map((d) => [d.id, d])),
     }),
-    [txs, accounts, categories],
+    [txs, accounts, categories, debts],
   );
 }

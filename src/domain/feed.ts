@@ -1,7 +1,7 @@
 import type { CurrencyCode } from './currency';
 import type { Minor } from './money';
 import { convert, type RateTable } from './rates';
-import type { TransactionType } from './types';
+import { isDebtType, type EntryType, type TransactionType } from './types';
 
 /** Minimal shape of an operation needed for the feed. */
 export interface FeedTx {
@@ -18,7 +18,8 @@ export interface FeedTx {
 
 export interface FeedFilter {
   query: string;
-  types: TransactionType[];
+  /** 'debt' matches both debt_in and debt_out. */
+  types: (EntryType | 'debt')[];
   accountIds: string[];
   categoryIds: string[];
 }
@@ -32,7 +33,7 @@ export function isFilterActive(f: FeedFilter): boolean {
 export function matchesFilter(tx: FeedTx, f: FeedFilter): boolean {
   const q = f.query.trim().toLowerCase();
   if (q && !(tx.note ?? '').toLowerCase().includes(q)) return false;
-  if (f.types.length && !f.types.includes(tx.type)) return false;
+  if (f.types.length && !f.types.includes(isDebtType(tx.type) ? 'debt' : (tx.type as EntryType))) return false;
   if (f.accountIds.length && !f.accountIds.includes(tx.accountId) && !(tx.toAccountId && f.accountIds.includes(tx.toAccountId)))
     return false;
   if (f.categoryIds.length && !(tx.categoryId && f.categoryIds.includes(tx.categoryId))) return false;
@@ -42,13 +43,13 @@ export function matchesFilter(tx: FeedTx, f: FeedFilter): boolean {
 export interface DayGroup<T extends FeedTx> {
   date: string;
   items: T[];
-  /** income − expenses of the day in the main currency (transfers excluded). */
+  /** income − expenses of the day in the main currency (transfers and debts excluded). */
   net: Minor;
 }
 
-/** Signed value of an operation in the main currency for totals (transfers count as 0). */
+/** Signed value of an operation in the main currency for totals (only income and expenses count). */
 export function signedInMain(tx: FeedTx, main: CurrencyCode, rates: RateTable): Minor {
-  if (tx.type === 'transfer') return 0;
+  if (tx.type !== 'income' && tx.type !== 'expense') return 0;
   const v = convert(rates, tx.amount, tx.currency, main) ?? 0;
   return tx.type === 'income' ? v : -v;
 }
