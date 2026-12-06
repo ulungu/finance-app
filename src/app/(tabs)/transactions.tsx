@@ -1,12 +1,11 @@
-import { AddButton, PeriodSwitcher, Placeholder, Screen } from '@/components';
-import { t } from '@/i18n';
+import { AddButton, Screen } from '@/components';
+import { TransactionsFeed } from '@/features/transactions/TransactionsFeed';
 
 export default function TransactionsScreen() {
   return (
     <Screen scroll={false}>
       <Screen>
-        <PeriodSwitcher />
-        <Placeholder title={t.tabs.transactions} note="Лента по дням, фильтры" />
+        <TransactionsFeed />
       </Screen>
       <AddButton href="/transaction/new" />
     </Screen>

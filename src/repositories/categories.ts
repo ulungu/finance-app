@@ -33,6 +33,11 @@ export const categoriesRepository = {
       .orderBy(asc(categories.sortOrder), asc(categories.createdAt));
   },
 
+  /** Every non-deleted category and subcategory (archived included) — for lookups by id. */
+  listAll(): Promise<Category[]> {
+    return db.select().from(categories).where(eq(categories.deleted, false));
+  },
+
   listSubcategories(parentId: string): Promise<Category[]> {
     return db
       .select()

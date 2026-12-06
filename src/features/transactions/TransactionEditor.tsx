@@ -44,21 +44,23 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
   const insets = useSafeAreaInsets();
   const rates = useRates();
 
+  // "chosen*" hold what the user picked (or null). Effective values below fall back to sensible defaults,
+  // derived during render instead of being written back from effects.
   const [type, setType] = useState<TransactionType>(initialType);
-  const [accountId, setAccountId] = useState<string | null>(initialAccountId ?? null);
-  const [toAccountId, setToAccountId] = useState<string | null>(null);
-  const [categoryId, setCategoryId] = useState<string | null>(initialCategoryId ?? null);
-  const [subcategoryId, setSubcategoryId] = useState<string | null>(null);
+  const [chosenAccountId, setAccountId] = useState<string | null>(initialAccountId ?? null);
+  const [chosenToAccountId, setToAccountId] = useState<string | null>(null);
+  const [chosenCategoryId, setCategoryId] = useState<string | null>(initialCategoryId ?? null);
+  const [chosenSubcategoryId, setSubcategoryId] = useState<string | null>(null);
   const [expr, setExpr] = useState('');
   const [note, setNote] = useState('');
   const [date, setDate] = useState(() => toIsoDate(new Date()));
-  const [rateText, setRateText] = useState('');
+  /** Rate typed by hand; null means "use the official rate". */
+  const [typedRate, setRateText] = useState<string | null>(null);
   /** Credited amount typed by hand, valid only for the amount it was typed for. */
   const [credited, setCredited] = useState<{ value: Minor; forAmount: Minor } | null>(null);
   const [picker, setPicker] = useState<Picker>(null);
   const [error, setError] = useState<DraftError | null>(null);
   const [saving, setSaving] = useState(false);
-  const [loaded, setLoaded] = useState(!id);
   const [notFound, setNotFound] = useState(false);
 
   const { data: accounts } = useDbQuery(() => accountsRepository.listWithBalances());
@@ -70,10 +72,6 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
   );
   // Ignore a stale list of the other kind while the new one is loading.
   const categories = categoriesResult?.kind === categoryKind ? categoriesResult.list : undefined;
-  const { data: subcategories } = useDbQuery(
-    () => (categoryId ? categoriesRepository.listSubcategories(categoryId) : Promise.resolve([])),
-    [categoryId],
-  );
 
   // Load an existing operation.
   useEffect(() => {
@@ -90,9 +88,26 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
       setDate(tx.date);
       if (tx.rate != null) setRateText(String(tx.rate).replace('.', ','));
       if (tx.toAmount != null) setCredited({ value: tx.toAmount, forAmount: tx.amount });
-      setLoaded(true);
     });
   }, [id]);
+
+  // Effective selections.
+  const usable = (accounts ?? []).filter((a) => !a.archived);
+  const accountId = chosenAccountId ?? (usable.find((a) => a.isMain) ?? usable[0])?.id ?? null;
+  const toAccountId =
+    type !== 'transfer' ? null : (chosenToAccountId ?? usable.find((a) => a.id !== accountId)?.id ?? null);
+  const categoryId =
+    type === 'transfer' || !categories
+      ? null
+      : categories.some((c) => c.id === chosenCategoryId)
+        ? chosenCategoryId
+        : (categories.find((c) => !c.archived)?.id ?? null);
+
+  const { data: subcategories } = useDbQuery(
+    () => (categoryId ? categoriesRepository.listSubcategories(categoryId) : Promise.resolve([])),
+    [categoryId],
+  );
+  const subcategoryId = subcategories?.some((x) => x.id === chosenSubcategoryId) ? chosenSubcategoryId : null;
 
   const activeAccounts = useMemo(
     () => (accounts ?? []).filter((a) => !a.archived || a.id === accountId || a.id === toAccountId),
@@ -101,25 +116,6 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
   const account = activeAccounts.find((a) => a.id === accountId) ?? null;
   const toAccount = activeAccounts.find((a) => a.id === toAccountId) ?? null;
   const category = categories?.find((c) => c.id === categoryId) ?? null;
-
-  // Sensible defaults once data is there.
-  useEffect(() => {
-    if (!loaded || !accounts) return;
-    const usable = accounts.filter((a) => !a.archived);
-    if (!accountId && usable.length) setAccountId((usable.find((a) => a.isMain) ?? usable[0])!.id);
-    if (type === 'transfer' && !toAccountId) {
-      const other = usable.find((a) => a.id !== (accountId ?? usable[0]?.id));
-      if (other) setToAccountId(other.id);
-    }
-  }, [loaded, accounts, accountId, toAccountId, type]);
-
-  useEffect(() => {
-    if (!loaded || !categories || type === 'transfer') return;
-    if (!categoryId || !categories.some((c) => c.id === categoryId)) {
-      setCategoryId(categories.find((c) => !c.archived)?.id ?? null);
-      setSubcategoryId(null);
-    }
-  }, [loaded, categories, categoryId, type]);
 
   const amountMajor = evaluate(expr) ?? 0;
   const amountMinor = toMinor(amountMajor);
@@ -132,9 +128,7 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
 
   // Default rate for cross-currency transfers (official rate via PRB), unless typed by hand.
   const defaultRate = cross && account && toAccount ? crossRate(rates, account.currency, toAccount.currency) : null;
-  useEffect(() => {
-    if (cross && !rateText && defaultRate != null) setRateText(String(Math.round(defaultRate * 10000) / 10000).replace('.', ','));
-  }, [cross, defaultRate, rateText]);
+  const rateText = typedRate ?? (defaultRate != null ? String(Math.round(defaultRate * 10000) / 10000).replace('.', ',') : '');
 
   const rate = rateText ? Number(rateText.replace(',', '.')) || null : null;
   const draft = {
@@ -393,7 +387,7 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
         onPick={(pid) => {
           setAccountId(pid);
           if (pid === toAccountId) setToAccountId(null);
-          setRateText('');
+          setRateText(null);
           setCredited(null);
           setPicker(null);
         }}
@@ -405,7 +399,7 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
         onClose={() => setPicker(null)}
         onPick={(pid) => {
           setToAccountId(pid);
-          setRateText('');
+          setRateText(null);
           setCredited(null);
           setPicker(null);
         }}

@@ -9,7 +9,9 @@ export function useDbQuery<T>(query: () => Promise<T>, deps: DependencyList = []
   const [data, setData] = useState<T | undefined>(undefined);
   const [error, setError] = useState<Error | null>(null);
   const queryRef = useRef(query);
-  queryRef.current = query;
+  useEffect(() => {
+    queryRef.current = query;
+  });
   const runId = useRef(0);
 
   const run = useCallback(() => {

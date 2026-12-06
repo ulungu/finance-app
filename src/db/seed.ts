@@ -4,7 +4,7 @@ import { newId } from '@/domain/id';
 import type { Db } from './client';
 import { categories, settings, type NewCategory } from './schema';
 
-const DEFAULT_EXPENSE: Array<[string, string, string]> = [
+const DEFAULT_EXPENSE: [string, string, string][] = [
   ['Продукты', 'cart', '#E07A2F'],
   ['Кафе', 'coffee', '#B5651D'],
   ['Транспорт', 'bus', '#3F8FD2'],
@@ -16,7 +16,7 @@ const DEFAULT_EXPENSE: Array<[string, string, string]> = [
   ['Подарки', 'gift', '#E05C5C'],
 ];
 
-const DEFAULT_INCOME: Array<[string, string, string]> = [
+const DEFAULT_INCOME: [string, string, string][] = [
   ['Зарплата', 'briefcase', '#0B8A71'],
   ['Подработка', 'tools', '#3BA55C'],
   ['Подарки', 'gift', '#E05C5C'],
