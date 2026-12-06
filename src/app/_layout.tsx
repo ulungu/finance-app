@@ -28,7 +28,7 @@ function RootStack() {
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="transaction/new" options={{ presentation: 'modal', title: t.transaction.new }} />
-        <Stack.Screen name="account/[id]" options={{ presentation: 'modal', title: t.tabs.accounts }} />
+        <Stack.Screen name="account/[id]" options={{ title: t.accounts.form.editTitle }} />
         <Stack.Screen name="category/[id]" options={{ presentation: 'modal', title: t.tabs.categories }} />
         <Stack.Screen name="debt/[id]" options={{ presentation: 'modal', title: t.accounts.debts }} />
         <Stack.Screen name="settings" options={{ title: t.settings.title }} />

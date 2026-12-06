@@ -11,14 +11,14 @@ const DEFAULT_EXPENSE: Array<[string, string, string]> = [
   ['Дом', 'home', '#7D5BC6'],
   ['Связь', 'phone', '#2CA6A4'],
   ['Здоровье', 'heart', '#D2365F'],
-  ['Одежда', 'shirt', '#C14E9B'],
-  ['Развлечения', 'film', '#E0A82F'],
+  ['Одежда', 'tshirt-crew', '#C14E9B'],
+  ['Развлечения', 'filmstrip', '#E0A82F'],
   ['Подарки', 'gift', '#E05C5C'],
 ];
 
 const DEFAULT_INCOME: Array<[string, string, string]> = [
   ['Зарплата', 'briefcase', '#0B8A71'],
-  ['Подработка', 'tool', '#3BA55C'],
+  ['Подработка', 'tools', '#3BA55C'],
   ['Подарки', 'gift', '#E05C5C'],
 ];
 

@@ -29,7 +29,9 @@ src/
     transaction/new.tsx            ввод операции (модальное окно)
     account|category|debt/[id].tsx создание (id = new) и редактирование
     settings.tsx
-  components/     общие UI-элементы (Screen, ThemedText, PeriodSwitcher, SegmentedControl, AddButton)
+  components/     общие UI-элементы (Screen, Card, ListRow, FormField, ChipGroup, IconColorPicker, ...)
+  features/       крупные части экранов по разделам (accounts/: список счетов, форма счёта)
+  hooks/          useDbQuery (запрос к БД с автообновлением после изменений), useRates, useMainCurrency
   db/             схема Drizzle, подключение, провайдер миграций, стартовые категории
   domain/         чистая логика без UI и БД: деньги, валюты, курсы, периоды, типы, id
   repositories/   чтение и запись в БД; экраны работают только через них
@@ -49,6 +51,8 @@ drizzle/          сгенерированные SQL-миграции
 - Удаление мягкое: `deleted = 1`, у каждой строки `created_at` / `updated_at` для синхронизации.
 - Перевод между счетами хранит обе суммы (`amount`, `to_amount`) и курс `rate`, курс правится руками.
 - Курс USD↔EUR и др. считается через PRB.
+- Остаток счёта = `initial_balance` + операции. При ручной правке остатка меняется `initial_balance`, история не трогается.
+  У долговых счетов остаток отрицательный. Счёт с операциями не удаляется, а уходит в архив.
 
 ## Изменение схемы БД
 

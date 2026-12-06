@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { AddButton, Placeholder, Screen, SegmentedControl } from '@/components';
+import { AccountsList } from '@/features/accounts/AccountsList';
 import { t } from '@/i18n';
 
 type Sub = 'list' | 'finances' | 'debts';
@@ -20,11 +21,11 @@ export default function AccountsScreen() {
             { value: 'debts', label: t.accounts.debts },
           ]}
         />
-        {sub === 'list' && <Placeholder title={t.accounts.list} note="Группы: обычные, долговые, накопительные" />}
+        {sub === 'list' && <AccountsList />}
         {sub === 'finances' && <Placeholder title={t.accounts.myFinances} note="Активы и долги по валютам" />}
         {sub === 'debts' && <Placeholder title={t.accounts.debts} note={`${t.debts.iOwe} / ${t.debts.owedToMe}`} />}
       </Screen>
-      <AddButton href={sub === 'debts' ? '/debt/new' : '/account/new'} />
+      {sub === 'debts' && <AddButton href="/debt/new" />}
     </Screen>
   );
 }

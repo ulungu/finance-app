@@ -35,7 +35,10 @@ export const accounts = sqliteTable('accounts', {
   icon: text('icon').notNull().default('wallet'),
   color: text('color').notNull().default('#4B57C8'),
   description: text('description'),
-  /** Opening balance (for debt accounts: the amount owed, positive number). */
+  /**
+   * Opening balance, signed. Current balance = initialBalance + sum of operations.
+   * Debt accounts keep a negative balance (amount owed).
+   */
   initialBalance: integer('initial_balance').notNull().default(0),
   creditLimit: integer('credit_limit'),
   /** Savings goal (v2). */

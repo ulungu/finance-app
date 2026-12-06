@@ -1,13 +1,9 @@
 import { useLocalSearchParams } from 'expo-router';
 
-import { Placeholder, Screen } from '@/components';
+import { AccountForm } from '@/features/accounts/AccountForm';
 
-/** Create (id = "new") or edit a account. */
+/** Create (id = "new") or edit an account. */
 export default function EditAccountScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  return (
-    <Screen>
-      <Placeholder title={id === 'new' ? 'Создание' : 'Редактирование'} note={`account: ${id}`} />
-    </Screen>
-  );
+  return <AccountForm key={id} id={id} />;
 }
