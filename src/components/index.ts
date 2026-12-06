@@ -13,3 +13,5 @@ export * from './SegmentedControl';
 export * from './ThemedText';
 export * from './ToggleRow';
 export * from './Donut';
+export * from './Keypad';
+export * from './PickerSheet';

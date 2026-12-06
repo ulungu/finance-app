@@ -66,3 +66,18 @@ export function shiftPeriod(period: Period, step: -1 | 1): Period {
   }
   return periodContaining(period.kind, anchor);
 }
+
+/** Adds days to an ISO date (YYYY-MM-DD). */
+export function addDays(iso: string, days: number): string {
+  const [y, m, d] = iso.split('-').map(Number) as [number, number, number];
+  return toIsoDate(new Date(y, m - 1, d + days));
+}
+
+/** «Сегодня», «Вчера» or "5 декабря 2026". */
+export function humanDate(iso: string, today = new Date()): string {
+  const t = toIsoDate(today);
+  if (iso === t) return 'Сегодня';
+  if (iso === addDays(t, -1)) return 'Вчера';
+  const [y, m, d] = iso.split('-').map(Number) as [number, number, number];
+  return new Date(y, m - 1, d).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
+}

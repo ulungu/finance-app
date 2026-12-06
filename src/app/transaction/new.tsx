@@ -1,17 +1,22 @@
 import { useLocalSearchParams } from 'expo-router';
 
-import { Placeholder, Screen } from '@/components';
-import { t } from '@/i18n';
+import type { TransactionType } from '@/domain/types';
+import { TransactionEditor } from '@/features/transactions/TransactionEditor';
 
-/** Ввод операции. Params: `type` (expense|income|transfer), `categoryId`, `id` (edit). */
+/**
+ * Ввод операции. Params: `type` (expense|income|transfer), `categoryId`, `accountId`,
+ * or `id` to edit an existing operation.
+ */
 export default function NewTransactionScreen() {
-  const { type, categoryId } = useLocalSearchParams<{ type?: string; categoryId?: string; id?: string }>();
+  const p = useLocalSearchParams<{ type?: string; categoryId?: string; accountId?: string; id?: string }>();
+  const type: TransactionType = p.type === 'income' || p.type === 'transfer' ? p.type : 'expense';
   return (
-    <Screen>
-      <Placeholder
-        title={t.transaction.new}
-        note={`Калькулятор, ${t.transaction.fromAccount} → ${t.transaction.toCategory}. type=${type ?? 'expense'} category=${categoryId ?? '—'}`}
-      />
-    </Screen>
+    <TransactionEditor
+      key={p.id ?? 'new'}
+      id={p.id}
+      initialType={type}
+      initialCategoryId={p.categoryId}
+      initialAccountId={p.accountId}
+    />
   );
 }
