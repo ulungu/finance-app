@@ -47,3 +47,4 @@ Docs: https://docs.expo.dev/eas/index.md
 - Layers: `src/app` (routes) → `components`/`state` → `repositories`/`services` → `db` → `domain`. Screens never query SQLite directly.
 - DB schema: `src/db/schema.ts`; after changes run `npm run db:generate` (Drizzle migrations in `drizzle/`).
 - See README.md for details.
+- Drizzle + expo-sqlite transactions are synchronous: inside `db.transaction((tx) => ...)` use `.run()/.all()/.get()`, never `async`/`await` (otherwise the commit happens before the statements).

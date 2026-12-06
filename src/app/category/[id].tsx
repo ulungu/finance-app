@@ -1,13 +1,10 @@
 import { useLocalSearchParams } from 'expo-router';
 
-import { Placeholder, Screen } from '@/components';
+import type { CategoryKind } from '@/domain/types';
+import { CategoryForm } from '@/features/categories/CategoryForm';
 
-/** Create (id = "new") or edit a category. */
+/** Create (id = "new", optional `kind`) or edit a category. */
 export default function EditCategoryScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  return (
-    <Screen>
-      <Placeholder title={id === 'new' ? 'Создание' : 'Редактирование'} note={`category: ${id}`} />
-    </Screen>
-  );
+  const { id, kind } = useLocalSearchParams<{ id: string; kind?: CategoryKind }>();
+  return <CategoryForm key={id} id={id} initialKind={kind === 'income' ? 'income' : 'expense'} />;
 }

@@ -46,14 +46,15 @@ export async function seedIfEmpty(db: Db): Promise<void> {
     })),
   ];
 
-  await db.transaction(async (tx) => {
-    await tx.insert(categories).values(rows);
-    await tx
-      .insert(settings)
+  // expo-sqlite transactions in Drizzle are synchronous: use .run()/.all(), never await inside.
+  db.transaction((tx) => {
+    tx.insert(categories).values(rows).run();
+    tx.insert(settings)
       .values([
         { key: 'mainCurrency', value: JSON.stringify('PRB') },
         { key: 'theme', value: JSON.stringify('system') },
       ])
-      .onConflictDoNothing();
+      .onConflictDoNothing()
+      .run();
   });
 }

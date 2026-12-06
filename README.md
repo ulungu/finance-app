@@ -30,7 +30,7 @@ src/
     account|category|debt/[id].tsx создание (id = new) и редактирование
     settings.tsx
   components/     общие UI-элементы (Screen, Card, ListRow, FormField, ChipGroup, IconColorPicker, ...)
-  features/       крупные части экранов по разделам (accounts/: список счетов, форма счёта)
+  features/       крупные части экранов по разделам (accounts/, categories/)
   hooks/          useDbQuery (запрос к БД с автообновлением после изменений), useRates, useMainCurrency
   db/             схема Drizzle, подключение, провайдер миграций, стартовые категории
   domain/         чистая логика без UI и БД: деньги, валюты, курсы, периоды, типы, id

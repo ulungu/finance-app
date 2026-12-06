@@ -12,3 +12,4 @@ export * from './Screen';
 export * from './SegmentedControl';
 export * from './ThemedText';
 export * from './ToggleRow';
+export * from './Donut';
