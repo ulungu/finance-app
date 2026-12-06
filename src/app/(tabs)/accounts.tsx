@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { AddButton, Placeholder, Screen, SegmentedControl } from '@/components';
 import { AccountsList } from '@/features/accounts/AccountsList';
+import { FinancesView } from '@/features/finances/FinancesView';
 import { t } from '@/i18n';
 
 type Sub = 'list' | 'finances' | 'debts';
@@ -22,7 +23,7 @@ export default function AccountsScreen() {
           ]}
         />
         {sub === 'list' && <AccountsList />}
-        {sub === 'finances' && <Placeholder title={t.accounts.myFinances} note="Активы и долги по валютам" />}
+        {sub === 'finances' && <FinancesView />}
         {sub === 'debts' && <Placeholder title={t.accounts.debts} note={`${t.debts.iOwe} / ${t.debts.owedToMe}`} />}
       </Screen>
       {sub === 'debts' && <AddButton href="/debt/new" />}

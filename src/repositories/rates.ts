@@ -4,6 +4,7 @@ import { db } from '@/db/client';
 import { rates } from '@/db/schema';
 import { CURRENCIES, type CurrencyCode } from '@/domain/currency';
 import { nowIso } from '@/domain/id';
+import type { Rate } from '@/db/schema';
 import type { RateTable } from '@/domain/rates';
 import type { RateSource } from '@/domain/types';
 
@@ -22,6 +23,17 @@ export const ratesRepository = {
       if (row) table[currency] = row.rateToPrb;
     }
     return table;
+  },
+
+  /** Most recent stored rate row for each currency (any date). */
+  async latest(): Promise<Partial<Record<CurrencyCode, Rate>>> {
+    const out: Partial<Record<CurrencyCode, Rate>> = {};
+    for (const currency of CURRENCIES) {
+      if (currency === 'PRB') continue;
+      const [row] = await db.select().from(rates).where(eq(rates.currency, currency)).orderBy(desc(rates.date)).limit(1);
+      if (row) out[currency] = row;
+    }
+    return out;
   },
 
   async save(date: string, currency: CurrencyCode, rateToPrb: number, source: RateSource): Promise<void> {

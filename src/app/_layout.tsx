@@ -6,14 +6,18 @@ import { DatabaseProvider } from '@/db/DatabaseProvider';
 import { t } from '@/i18n';
 import { refreshRatesIfStale } from '@/services/rates/ratesService';
 import { FiltersProvider } from '@/state/FiltersProvider';
-import { ThemeProvider, useTheme } from '@/theme';
+import { settingsRepository } from '@/repositories/settings';
+import { ThemeProvider, useTheme, useThemeContext } from '@/theme';
 
 function RootStack() {
   const theme = useTheme();
+  const { setPreference } = useThemeContext();
 
   useEffect(() => {
     void refreshRatesIfStale();
-  }, []);
+    // Apply the saved theme once the database is ready.
+    void settingsRepository.get('theme').then((p) => p && setPreference(p));
+  }, [setPreference]);
 
   return (
     <>

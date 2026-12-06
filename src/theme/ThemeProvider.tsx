@@ -24,7 +24,7 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const system = useColorScheme();
-  // TODO: load/save the preference via settingsRepository.
+  // Saved preference is applied from the root layout once the database is ready.
   const [preference, setPreference] = useState<ThemePreference>('system');
   const dark = preference === 'system' ? system === 'dark' : preference === 'dark';
 
