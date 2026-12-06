@@ -171,7 +171,7 @@ export const ru = {
       notFound: 'Долг не найден',
     },
   },
-  header: { allAccounts: 'Все счета' },
+  header: { allAccounts: 'Все счета', show: 'Показывать' },
   period: {
     day: 'День',
     week: 'Неделя',
@@ -181,6 +181,11 @@ export const ru = {
     range: 'Диапазон',
     today: 'Сегодня',
     yesterday: 'Вчера',
+    title: 'Период',
+    from: 'С (ДД.ММ.ГГГГ)',
+    to: 'По (ДД.ММ.ГГГГ)',
+    rangeInvalid: 'Проверьте даты: формат ДД.ММ.ГГГГ, начало не позже конца',
+    apply: 'Показать',
   },
   settings: {
     title: 'Настройки',

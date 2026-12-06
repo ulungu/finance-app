@@ -3,6 +3,7 @@ import { Link, Tabs } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { Pressable, type ColorValue } from 'react-native';
 
+import { AccountHeader } from '@/components';
 import { t } from '@/i18n';
 import { useTheme } from '@/theme';
 
@@ -24,7 +25,7 @@ export default function TabsLayout() {
         tabBarStyle: { backgroundColor: theme.colors.surface, borderTopColor: theme.colors.border },
         tabBarActiveTintColor: theme.colors.primary,
         tabBarInactiveTintColor: theme.colors.textMuted,
-        // TODO: replace with the shared header ("Все счета" + total balance, account picker).
+        headerTitle: () => <AccountHeader />,
         headerRight: () => (
           <Link href="/settings" asChild>
             <Pressable style={{ paddingHorizontal: theme.spacing.lg }}>
