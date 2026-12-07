@@ -13,6 +13,8 @@ export interface SettingsMap {
   lastBackupAt: string | null;
   /** "salt:sha256(salt + pin)", null when the PIN lock is off. */
   pin: string | null;
+  /** Spreadsheet the backups go to (device-bound, not exported). */
+  backupSpreadsheetId: string | null;
 }
 
 export const settingsRepository = {

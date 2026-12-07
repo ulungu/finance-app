@@ -7,6 +7,7 @@ import { DatabaseProvider } from '@/db/DatabaseProvider';
 import { t } from '@/i18n';
 import { refreshRatesIfStale } from '@/services/rates/ratesService';
 import { FiltersProvider } from '@/state/FiltersProvider';
+import { GoogleProvider } from '@/state/GoogleProvider';
 import { LockProvider } from '@/state/LockProvider';
 import { settingsRepository } from '@/repositories/settings';
 import { FONT_ASSETS, fontFamilyFor, ThemeProvider, useTheme, useThemeContext } from '@/theme';
@@ -68,9 +69,11 @@ export default function RootLayout() {
     <ThemeProvider>
       <DatabaseProvider>
         <LockProvider>
-          <FiltersProvider>
-            <RootStack />
-          </FiltersProvider>
+          <GoogleProvider>
+            <FiltersProvider>
+              <RootStack />
+            </FiltersProvider>
+          </GoogleProvider>
         </LockProvider>
       </DatabaseProvider>
     </ThemeProvider>

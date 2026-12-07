@@ -4,7 +4,10 @@ import { useEffect, useState } from 'react';
 import { Animated, Modal, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { t } from '@/i18n';
+import { formatWhen } from '@/features/backup/when';
+import { useBackupNow } from '@/features/backup/useBackupActions';
+import { fmt, t } from '@/i18n';
+import { useGoogle } from '@/state/GoogleProvider';
 import { useTheme } from '@/theme';
 import { IconBadge, type IconName } from './IconBadge';
 import { ThemedText } from './ThemedText';
@@ -53,6 +56,13 @@ export function SideMenu({ onClose }: { onClose: () => void }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [slide] = useState(() => new Animated.Value(-1));
+  const google = useGoogle();
+  const backupNow = useBackupNow();
+  const status = !google.user
+    ? t.menu.syncOff
+    : google.lastBackupAt
+      ? fmt(t.menu.syncedAt, { when: formatWhen(google.lastBackupAt) })
+      : t.menu.noBackupYet;
 
   useEffect(() => {
     Animated.timing(slide, { toValue: 0, duration: 200, useNativeDriver: true }).start();
@@ -79,14 +89,34 @@ export function SideMenu({ onClose }: { onClose: () => void }) {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 10, paddingTop: 4, paddingBottom: 18 }}>
             <IconBadge icon="account" color={theme.colors.primary} />
             <View style={{ flex: 1 }}>
-              <ThemedText style={{ fontWeight: '500' }}>{t.menu.guest}</ThemedText>
+              <ThemedText numberOfLines={1} style={{ fontWeight: '500' }}>
+                {google.user ? (google.user.name ?? google.user.email) : t.menu.guest}
+              </ThemedText>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <MaterialCommunityIcons name="cloud-off-outline" size={14} color={theme.colors.textMuted} />
-                <ThemedText variant="caption">{t.menu.syncOff}</ThemedText>
+                <MaterialCommunityIcons name={google.user ? 'cloud-check-outline' : 'cloud-off-outline'} size={14} color={theme.colors.textMuted} />
+                <ThemedText variant="caption" numberOfLines={1}>
+                  {status}
+                </ThemedText>
               </View>
             </View>
           </View>
-          <MenuItem icon="login" title={t.menu.signIn} hint={t.menu.signInHint} disabled />
+          {google.user ? (
+            <MenuItem
+              icon="cloud-upload-outline"
+              title={google.busy ? t.data.backingUp : t.menu.backupNow}
+              hint={t.menu.backupHint}
+              disabled={google.busy}
+              onPress={() => void backupNow()}
+            />
+          ) : (
+            <MenuItem
+              icon="login"
+              title={t.menu.signIn}
+              hint={google.available ? t.menu.signInHint : t.menu.signInUnavailable}
+              disabled={!google.available}
+              onPress={() => go('/data')}
+            />
+          )}
           <MenuItem icon="database-outline" title={t.menu.data} hint={t.menu.dataHint} onPress={() => go('/data')} />
           <MenuItem icon="cog-outline" title={t.menu.settings} onPress={() => go('/settings')} />
           <MenuItem icon="information-outline" title={t.menu.about} onPress={() => go('/about')} />

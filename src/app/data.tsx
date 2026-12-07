@@ -1,31 +1,133 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { View } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Alert, Linking, View } from 'react-native';
 
-import { Card, CardHeader, IconBadge, ListRow, Screen, ThemedText, type IconName } from '@/components';
+import { Button, Card, CardHeader, IconBadge, ListRow, Screen, ThemedText, type IconName } from '@/components';
+import { RestoreSheet } from '@/features/backup/RestoreSheet';
+import { useBackupNow } from '@/features/backup/useBackupActions';
+import { formatWhen } from '@/features/backup/when';
 import { useDbQuery } from '@/hooks';
-import { t } from '@/i18n';
+import { fmt, t } from '@/i18n';
 import { dataStats } from '@/repositories/stats';
+import { settingsRepository } from '@/repositories/settings';
+import type { ReadResult } from '@/services/backup/reader';
+import { backupService } from '@/services/backup/backupService';
+import { useGoogle } from '@/state/GoogleProvider';
 import { useTheme } from '@/theme';
 
-/** «Данные»: where the data lives, what is stored, and the backup features that come with Google sign-in. */
+function GoogleSection() {
+  const theme = useTheme();
+  const google = useGoogle();
+  const backupNow = useBackupNow();
+  const d = t.data;
+  const [restoring, setRestoring] = useState<{ id: string; result: ReadResult } | null>(null);
+
+  const fail = (e: unknown) => Alert.alert(d.google, fmt(d.error, { message: e instanceof Error ? e.message : String(e) }));
+
+  async function signIn() {
+    try {
+      await google.signIn();
+    } catch (e) {
+      fail(e);
+    }
+  }
+
+  async function startRestore() {
+    try {
+      const found = await google.run(() => backupService.findRemote());
+      if (!found) return Alert.alert(d.google, d.noRemote);
+      const result = await google.run(() => backupService.readRemote(found.id));
+      setRestoring({ id: found.id, result });
+    } catch (e) {
+      fail(e);
+    }
+  }
+
+  async function doRestore() {
+    if (!restoring?.result.ok) return;
+    const { id, result } = restoring;
+    setRestoring(null);
+    try {
+      await google.run(() => backupService.restore(id, result.snapshot));
+      Alert.alert(d.google, d.restored);
+    } catch (e) {
+      fail(e);
+    }
+  }
+
+  async function openSheet() {
+    const id = await settingsRepository.get('backupSpreadsheetId');
+    if (id) void Linking.openURL(`https://docs.google.com/spreadsheets/d/${id}`);
+  }
+
+  if (!google.available) {
+    return (
+      <Card style={{ padding: theme.spacing.lg, gap: theme.spacing.sm }}>
+        <ThemedText style={{ fontWeight: '600' }}>{d.google}</ThemedText>
+        <ThemedText variant="caption">{d.unavailable}</ThemedText>
+      </Card>
+    );
+  }
+
+  if (!google.user) {
+    return (
+      <Card style={{ padding: theme.spacing.lg, gap: theme.spacing.md }}>
+        <ThemedText style={{ fontWeight: '600' }}>{d.google}</ThemedText>
+        <ThemedText variant="caption">{d.signInText}</ThemedText>
+        <Button title={d.signIn} onPress={() => void signIn()} />
+      </Card>
+    );
+  }
+
+  return (
+    <>
+      <Card>
+        <CardHeader title={d.google} />
+        <ListRow
+          left={<IconBadge icon="google" color={theme.colors.primary} />}
+          title={google.user.name ?? google.user.email}
+          subtitle={fmt(d.lastBackup, { when: google.lastBackupAt ? formatWhen(google.lastBackupAt) : d.never })}
+          right={google.busy ? <ActivityIndicator color={theme.colors.primary} /> : undefined}
+        />
+        <ListRow
+          left={<IconBadge icon="cloud-upload-outline" color={theme.colors.primarySoft} iconColor={theme.colors.primary} size={40} />}
+          title={google.busy ? d.backingUp : d.backupNow}
+          onPress={google.busy ? undefined : () => void backupNow()}
+        />
+        {google.lastBackupAt && (
+          <ListRow
+            left={<IconBadge icon="google-spreadsheet" color={theme.colors.primarySoft} iconColor={theme.colors.primary} size={40} />}
+            title={d.openSheet}
+            onPress={() => void openSheet()}
+          />
+        )}
+        <ListRow
+          left={<IconBadge icon="backup-restore" color={theme.colors.primarySoft} iconColor={theme.colors.primary} size={40} />}
+          title={d.restore}
+          subtitle={d.restoreHint}
+          onPress={google.busy ? undefined : () => void startRestore()}
+        />
+        <ListRow
+          left={<IconBadge icon="logout" color={theme.colors.muted} iconColor={theme.colors.textMuted} size={40} />}
+          title={d.signOut}
+          onPress={() =>
+            Alert.alert(d.signOut, d.signOutConfirm, [
+              { text: t.common.cancel, style: 'cancel' },
+              { text: d.signOut, onPress: () => void google.signOut() },
+            ])
+          }
+        />
+      </Card>
+      {restoring && <RestoreSheet result={restoring.result} onRestore={() => void doRestore()} onClose={() => setRestoring(null)} />}
+    </>
+  );
+}
+
+/** «Данные»: where the data lives, what is stored, Google Sheets copy and restore. */
 export default function DataScreen() {
   const theme = useTheme();
   const { data: stats } = useDbQuery(() => dataStats());
   const d = t.data;
-
-  const soon = (icon: string, title: string, hint: string) => (
-    <ListRow
-      key={title}
-      left={<IconBadge icon={icon} color={theme.colors.muted} iconColor={theme.colors.textMuted} />}
-      title={title}
-      subtitle={hint}
-      right={
-        <View style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, backgroundColor: theme.colors.primarySoft }}>
-          <ThemedText style={{ fontSize: theme.fontSize.xs, fontWeight: '600', color: theme.colors.primaryInk }}>{d.soon}</ThemedText>
-        </View>
-      }
-    />
-  );
 
   return (
     <Screen>
@@ -36,6 +138,8 @@ export default function DataScreen() {
           <ThemedText variant="caption">{d.storedText}</ThemedText>
         </View>
       </Card>
+
+      <GoogleSection />
 
       <Card>
         <CardHeader title={d.stats} />
@@ -55,15 +159,6 @@ export default function DataScreen() {
           />
         ))}
       </Card>
-
-      <Card>
-        {soon('google-spreadsheet', d.sync, d.syncHint)}
-        {soon('file-export-outline', d.export, d.exportHint)}
-        {soon('backup-restore', d.restore, d.restoreHint)}
-      </Card>
-      <ThemedText style={{ fontSize: 12, color: theme.colors.textMuted, textAlign: 'center', paddingHorizontal: theme.spacing.lg }}>
-        {d.soonNote}
-      </ThemedText>
     </Screen>
   );
 }
