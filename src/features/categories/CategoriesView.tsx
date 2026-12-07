@@ -5,6 +5,7 @@ import { Pressable, View } from 'react-native';
 
 import { Card, Donut, IconBadge, ListRow, PeriodSwitcher, ThemedText, type IconName } from '@/components';
 import type { Category } from '@/db/schema';
+import { CURRENCY_INFO, type CurrencyCode } from '@/domain/currency';
 import { formatMoneyWhole } from '@/domain/money';
 import { monthOf, toIsoDate } from '@/domain/period';
 import type { CategoryKind } from '@/domain/types';
@@ -16,19 +17,21 @@ import { useFilters } from '@/state/FiltersProvider';
 import { useTheme } from '@/theme';
 import { useCategoryTotals } from './useCategoryTotals';
 
-const TILE_HEIGHT = 112;
-const RING = 56;
+const TILE_HEIGHT = 132;
+const RING = 54;
 
 /** Category tile: name, budget, ring filled from the bottom by the share of budget spent, amount. */
 function CategoryTile({
   category,
   spent,
   budget,
+  currency,
   editing,
 }: {
   category: Category;
   spent: number;
   budget: number;
+  currency: CurrencyCode;
   editing: boolean;
 }) {
   const theme = useTheme();
@@ -42,15 +45,15 @@ function CategoryTile({
       onLongPress={openEdit}
       style={{ flex: 1, minHeight: TILE_HEIGHT, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, paddingHorizontal: 2 }}
     >
-      <ThemedText numberOfLines={1} style={{ fontSize: 12.5, fontWeight: '600', maxWidth: '100%' }}>
+      <ThemedText numberOfLines={1} style={{ fontSize: 15, maxWidth: '100%' }}>
         {category.name}
       </ThemedText>
-      <ThemedText style={{ fontSize: theme.fontSize.xs, color: theme.colors.textMuted }}>{formatMoneyWhole(budget)}</ThemedText>
+      <Amount minor={budget} currency={currency} color={`${theme.colors.textMuted}B3`} />
       <View
         style={{
           width: RING + (editing ? 10 : 0),
           height: RING + (editing ? 10 : 0),
-          marginVertical: editing ? -2 : 3,
+          marginVertical: editing ? -1 : 4,
           borderRadius: RING,
           borderWidth: editing ? 2 : 0,
           borderStyle: 'dashed',
@@ -64,22 +67,30 @@ function CategoryTile({
             width: RING,
             height: RING,
             borderRadius: RING / 2,
-            borderWidth: 2,
+            borderWidth: 2.5,
             borderColor: category.color,
-            backgroundColor: `${category.color}1f`,
+            backgroundColor: `${category.color}59`,
             overflow: 'hidden',
             alignItems: 'center',
             justifyContent: 'center',
           }}
         >
           <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: `${pct}%`, backgroundColor: category.color }} />
-          <MaterialCommunityIcons name={category.icon as IconName} size={26} color={pct >= 55 ? '#FFFFFF' : category.color} />
+          <MaterialCommunityIcons name={category.icon as IconName} size={28} color="#FFFFFF" />
         </View>
       </View>
-      <ThemedText numberOfLines={1} style={{ fontSize: theme.fontSize.sm, fontWeight: '500', color: spent > 0 ? category.color : theme.colors.textMuted }}>
-        {formatMoneyWhole(spent)}
-      </ThemedText>
+      <Amount minor={spent} currency={currency} color={spent > 0 ? category.color : theme.colors.textMuted} />
     </Pressable>
+  );
+}
+
+/** "863 PRB": bold number, lighter currency, as on the reference screen. */
+function Amount({ minor, currency, color }: { minor: number; currency: CurrencyCode; color: string }) {
+  return (
+    <ThemedText numberOfLines={1} style={{ fontSize: 14, fontWeight: '700', color }}>
+      {formatMoneyWhole(minor)}
+      <ThemedText style={{ fontSize: 13, fontWeight: '400', color }}> {CURRENCY_INFO[currency].symbol}</ThemedText>
+    </ThemedText>
   );
 }
 
@@ -172,6 +183,7 @@ export function CategoriesView({ editing }: { editing: boolean }) {
         category={c}
         spent={totals.byCategory.get(c.id) ?? 0}
         budget={budgets?.get(c.id) ?? 0}
+        currency={totals.main}
         editing={editing}
       />
     )),
@@ -181,19 +193,19 @@ export function CategoriesView({ editing }: { editing: boolean }) {
   const donut = (
     <Pressable
       onPress={() => setKind(other)}
-      onLayout={(e) => setDonutSize(Math.min(178, Math.floor(e.nativeEvent.layout.width) - 4))}
+      onLayout={(e) => setDonutSize(Math.min(210, Math.floor(e.nativeEvent.layout.width) - 4))}
       style={{ width: '100%', aspectRatio: 1, maxHeight: TILE_HEIGHT * 3, alignItems: 'center', justifyContent: 'center' }}
     >
       <Donut
         size={donutSize}
-        stroke={Math.round(donutSize / 10)}
+        stroke={Math.round(donutSize / 15)}
         segments={list.map((c) => ({ value: totals.byCategory.get(c.id) ?? 0, color: c.color }))}
       >
-        <ThemedText style={{ fontSize: theme.fontSize.sm, fontWeight: '600', color: theme.colors.textMuted }}>
+        <ThemedText style={{ fontSize: 17 }}>
           {kind === 'expense' ? t.categories.expense : t.categories.income}
         </ThemedText>
-        <ThemedText style={{ fontSize: big.length > 11 ? 16 : 19, fontWeight: '600', color: kindColor }}>{big}</ThemedText>
-        <ThemedText style={{ fontSize: small.length > 11 ? 12 : 13, fontWeight: '600', color: otherColor }}>{small}</ThemedText>
+        <ThemedText style={{ fontSize: big.length > 11 ? 18 : 22, fontWeight: '600', color: kindColor }}>{big}</ThemedText>
+        <ThemedText style={{ fontSize: small.length > 11 ? 15 : 18, fontWeight: '500', color: otherColor }}>{small}</ThemedText>
         <MaterialCommunityIcons name="swap-horizontal" size={16} color={theme.colors.textMuted} style={{ marginTop: 4 }} />
       </Donut>
     </Pressable>
