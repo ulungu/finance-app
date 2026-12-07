@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { EmptyState, Keypad, PickerSheet, SegmentedControl, ThemedText, type IconName, type PickerItem } from '@/components';
+import { EmptyState, Keypad, PickerSheet, ThemedText, type IconName, type PickerItem } from '@/components';
 import { evaluate, exprFromAmount, hasOperator, pressKey, type CalcKey } from '@/domain/calculator';
 import { CURRENCY_INFO } from '@/domain/currency';
 import { formatMoney, parseAmount, toMajor, toMinor, type Minor } from '@/domain/money';
@@ -65,13 +65,13 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
 
   const { data: accounts } = useDbQuery(() => accountsRepository.listWithBalances());
   const categoryKind = type === 'income' ? 'income' : 'expense';
+  // There is no expense/income switch: the picked category decides the type, so both kinds are loaded.
   // Archived categories are loaded too, so editing an old operation keeps its category; the picker hides them.
-  const { data: categoriesResult } = useDbQuery(
-    async () => ({ kind: categoryKind, list: await categoriesRepository.listTopLevel(categoryKind, { includeArchived: true }) }),
-    [categoryKind],
-  );
-  // Ignore a stale list of the other kind while the new one is loading.
-  const categories = categoriesResult?.kind === categoryKind ? categoriesResult.list : undefined;
+  const { data: allCategories } = useDbQuery(async () => [
+    ...(await categoriesRepository.listTopLevel('expense', { includeArchived: true })),
+    ...(await categoriesRepository.listTopLevel('income', { includeArchived: true })),
+  ]);
+  const categories = allCategories?.filter((c) => c.kind === categoryKind);
 
   // Load an existing operation.
   useEffect(() => {
@@ -146,12 +146,6 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
   };
   const creditedValue = cross ? creditedAmount(draft) : null;
 
-  function changeType(next: EntryType) {
-    setType(next);
-    setError(null);
-    if (next === 'transfer') setSubcategoryId(null);
-  }
-
   function onKey(k: CalcKey) {
     setExpr((e) => pressKey(e, k));
     setError(null);
@@ -214,7 +208,10 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
     (accounts ?? [])
       .filter((a) => !a.archived && a.id !== excludeId)
       .map((a) => ({ id: a.id, title: a.name, icon: a.icon, color: a.color, right: formatMoney(a.balance, a.currency) }));
-  const categoryItems: PickerItem[] = (categories ?? []).filter((c) => !c.archived).map((c) => ({ id: c.id, title: c.name, icon: c.icon, color: c.color }));
+  // Expense categories first, then income ones marked as such; picking an income category makes an income.
+  const categoryItems: PickerItem[] = (allCategories ?? [])
+    .filter((c) => !c.archived)
+    .map((c) => ({ id: c.id, title: c.name, icon: c.icon, color: c.color, right: c.kind === 'income' ? tt.types.income : undefined }));
 
   const accountHalf = { label: type === 'income' ? tt.toAccount : tt.fromAccount, item: account, picker: 'account' as const };
   const otherHalf =
@@ -240,16 +237,6 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
       </View>
 
       <View style={{ paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.sm, gap: theme.spacing.sm }}>
-        <SegmentedControl<EntryType>
-          value={type}
-          onChange={changeType}
-          segments={[
-            { value: 'expense', label: tt.types.expense },
-            { value: 'income', label: tt.types.income },
-            { value: 'transfer', label: tt.types.transfer },
-          ]}
-        />
-
         <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
           {halves.map((h) => (
             <Pressable
@@ -424,8 +411,11 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
         items={categoryItems}
         onClose={() => setPicker(null)}
         onPick={(pid) => {
+          const picked = allCategories?.find((c) => c.id === pid);
+          if (picked && type !== 'transfer') setType(picked.kind);
           setCategoryId(pid);
           setSubcategoryId(null);
+          setError(null);
           setPicker(null);
         }}
       />

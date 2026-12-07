@@ -11,6 +11,7 @@ import { useDbQuery, useMainCurrency, useRates } from '@/hooks';
 import { fmt, t } from '@/i18n';
 import { accountsRepository, type AccountWithBalance } from '@/repositories/accounts';
 import { useTheme } from '@/theme';
+import { AccountActionsSheet } from './AccountActionsSheet';
 
 function subtitle(a: AccountWithBalance): string {
   const parts: string[] = [];
@@ -37,7 +38,7 @@ function GoalProgress({ a, pct }: { a: AccountWithBalance; pct: number }) {
   );
 }
 
-function AccountRow({ a }: { a: AccountWithBalance }) {
+function AccountRow({ a, onPress }: { a: AccountWithBalance; onPress?: () => void }) {
   const theme = useTheme();
   const pct = a.type === 'savings' ? goalProgress(a.balance, a.goalAmount) : null;
   return (
@@ -45,7 +46,7 @@ function AccountRow({ a }: { a: AccountWithBalance }) {
       left={<IconBadge icon={a.icon} color={a.color} shape="square" star={a.isMain} />}
       title={a.name}
       subtitle={pct === null ? subtitle(a) : <GoalProgress a={a} pct={pct} />}
-      onPress={() => router.push({ pathname: '/account/[id]', params: { id: a.id } })}
+      onPress={onPress ?? (() => router.push({ pathname: '/account/[id]', params: { id: a.id } }))}
       right={
         <ThemedText style={{ color: a.balance < 0 ? theme.colors.expense : theme.colors.income, fontWeight: '500' }}>
           {formatMoney(a.balance, a.currency)}
@@ -80,6 +81,7 @@ export function AccountsList() {
   const rates = useRates();
   const { data: all } = useDbQuery(() => accountsRepository.listWithBalances());
   const [showArchive, setShowArchive] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const { active, archived, total } = useMemo(() => {
     const list = all ?? [];
@@ -92,6 +94,7 @@ export function AccountsList() {
   }, [all, main, rates]);
 
   if (!all) return null;
+  const selected = active.find((a) => a.id === selectedId);
 
   return (
     <View>
@@ -123,7 +126,7 @@ export function AccountsList() {
               rightColor={sum.total < 0 ? theme.colors.expense : theme.colors.income}
             />
             {list.map((a) => (
-              <AccountRow key={a.id} a={a} />
+              <AccountRow key={a.id} a={a} onPress={() => setSelectedId(a.id)} />
             ))}
           </Card>
         );
@@ -150,6 +153,10 @@ export function AccountsList() {
             </Card>
           )}
         </View>
+      )}
+
+      {selected && (
+        <AccountActionsSheet account={selected} canTransfer={active.length > 1} onClose={() => setSelectedId(null)} />
       )}
     </View>
   );
