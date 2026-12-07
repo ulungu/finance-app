@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lte, or, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, lte, or, type SQL } from 'drizzle-orm';
 
 import { db } from '@/db/client';
 import { transactions, type NewTransaction, type Transaction } from '@/db/schema';
@@ -50,6 +50,17 @@ export const transactionsRepository = {
 
   async update(id: string, data: Partial<Omit<NewTransaction, 'id'>>): Promise<void> {
     await db.update(transactions).set({ ...data, updatedAt: nowIso() }).where(eq(transactions.id, id));
+  },
+
+  /** Same change for several operations (multi-select). */
+  async updateMany(ids: string[], data: Partial<Omit<NewTransaction, 'id'>>): Promise<void> {
+    if (!ids.length) return;
+    await db.update(transactions).set({ ...data, updatedAt: nowIso() }).where(inArray(transactions.id, ids));
+  },
+
+  async removeMany(ids: string[]): Promise<void> {
+    if (!ids.length) return;
+    await db.update(transactions).set({ deleted: true, updatedAt: nowIso() }).where(inArray(transactions.id, ids));
   },
 
   async remove(id: string): Promise<void> {

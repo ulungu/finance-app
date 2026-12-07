@@ -11,7 +11,7 @@ import { formatMoney, parseAmount, toMajor, toMinor, type Minor } from '@/domain
 import { addDays, humanDate, toIsoDate } from '@/domain/period';
 import { crossRate } from '@/domain/rates';
 import { buildTransaction, creditedAmount, isCrossCurrency, type DraftError } from '@/domain/transactionDraft';
-import { isDebtType, type EntryType } from '@/domain/types';
+import { isAdjustmentType, isDebtType, type EntryType } from '@/domain/types';
 import { useDbQuery, useRates } from '@/hooks';
 import { fmt, t } from '@/i18n';
 import { accountsRepository } from '@/repositories/accounts';
@@ -78,7 +78,7 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
     if (!id) return;
     void transactionsRepository.get(id).then((tx) => {
       // Debt operations are edited on the debt screen.
-      if (!tx || tx.deleted || isDebtType(tx.type)) return setNotFound(true);
+      if (!tx || tx.deleted || isDebtType(tx.type) || isAdjustmentType(tx.type)) return setNotFound(true);
       setType(tx.type);
       setAccountId(tx.accountId);
       setToAccountId(tx.toAccountId);

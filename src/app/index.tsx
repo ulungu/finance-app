@@ -1,6 +1,9 @@
 import { Redirect } from 'expo-router';
 
-/** Start screen. TODO: make it configurable in settings (v2). */
+import { usePrefs } from '@/state/PrefsProvider';
+
+/** Start screen, chosen in settings. */
 export default function Index() {
-  return <Redirect href="/transactions" />;
+  const { startScreen } = usePrefs();
+  return <Redirect href={`/${startScreen}`} />;
 }

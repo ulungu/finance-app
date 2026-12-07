@@ -5,6 +5,7 @@ import { accounts, transactions, type Account, type NewAccount } from '@/db/sche
 import { accountBalance, type AccountTotals } from '@/domain/accounts';
 import { newId, nowIso } from '@/domain/id';
 import type { Minor } from '@/domain/money';
+import { toIsoDate } from '@/domain/period';
 
 export interface AccountWithBalance extends Account {
   balance: Minor;
@@ -16,7 +17,7 @@ async function totalsByAccount(): Promise<Map<string, AccountTotals>> {
   const own = await db
     .select({
       accountId: transactions.accountId,
-      movement: sql<number>`sum(case when ${transactions.type} in ('income', 'debt_in') then ${amountInAccountCcy} else -${amountInAccountCcy} end)`,
+      movement: sql<number>`sum(case when ${transactions.type} in ('income', 'debt_in', 'adjust_in') then ${amountInAccountCcy} else -${amountInAccountCcy} end)`,
     })
     .from(transactions)
     .where(eq(transactions.deleted, false))
@@ -94,6 +95,20 @@ export const accountsRepository = {
       .from(accounts);
     await db.insert(accounts).values({ sortOrder: (last?.max ?? -1) + 1, ...data, id });
     return id;
+  },
+
+  /** Records the difference between the current and the desired balance as an adjustment operation (today). */
+  async adjustBalance(account: AccountWithBalance, desired: Minor): Promise<void> {
+    const delta = desired - account.balance;
+    if (delta === 0) return;
+    await db.insert(transactions).values({
+      id: newId(),
+      type: delta > 0 ? 'adjust_in' : 'adjust_out',
+      date: toIsoDate(new Date()),
+      accountId: account.id,
+      amount: Math.abs(delta),
+      currency: account.currency,
+    });
   },
 
   async update(id: string, data: Partial<Omit<NewAccount, 'id'>>): Promise<void> {

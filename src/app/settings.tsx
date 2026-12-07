@@ -1,22 +1,64 @@
 import { useState } from 'react';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Pressable, View } from 'react-native';
 
 import { ChipGroup, Screen, SegmentedControl, ThemedText, ToggleRow } from '@/components';
 import { CURRENCIES, type CurrencyCode } from '@/domain/currency';
-import type { ThemePreference } from '@/domain/types';
+import { formatNumber, NUMBER_FORMATS, type NumberFormat } from '@/domain/money';
+import { START_SCREENS, type StartScreen, type ThemePreference } from '@/domain/types';
 import { PinSetupSheet, type PinFlow } from '@/features/security/PinSetupSheet';
 import { RatesSection } from '@/features/settings/RatesSection';
 import { useMainCurrency } from '@/hooks';
-import { t } from '@/i18n';
+import { fmt, t } from '@/i18n';
 import { settingsRepository } from '@/repositories/settings';
 import { useLock } from '@/state/LockProvider';
+import { usePrefs } from '@/state/PrefsProvider';
 import { useTheme, useThemeContext } from '@/theme';
+
+function DayStepper({ value, onChange }: { value: number; onChange: (day: number) => void }) {
+  const theme = useTheme();
+  const button = (icon: 'minus' | 'plus', next: number, disabled: boolean) => (
+    <Pressable
+      onPress={() => onChange(next)}
+      disabled={disabled}
+      hitSlop={6}
+      style={{
+        width: 40,
+        height: 40,
+        borderRadius: 20,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: theme.colors.primarySoft,
+        opacity: disabled ? 0.4 : 1,
+      }}
+    >
+      <MaterialCommunityIcons name={icon} size={20} color={theme.colors.primaryInk} />
+    </Pressable>
+  );
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: theme.spacing.md,
+        backgroundColor: theme.colors.surface,
+        borderRadius: theme.radius.lg,
+        padding: theme.spacing.sm,
+      }}
+    >
+      {button('minus', value - 1, value <= 1)}
+      <ThemedText style={{ flex: 1, textAlign: 'center', fontWeight: '600' }}>{fmt(t.settings.monthStartDay, { day: value })}</ThemedText>
+      {button('plus', value + 1, value >= 28)}
+    </View>
+  );
+}
 
 export default function SettingsScreen() {
   const theme = useTheme();
   const { preference, setPreference } = useThemeContext();
   const mainCurrency = useMainCurrency();
   const lock = useLock();
+  const prefs = usePrefs();
   const [pinFlow, setPinFlow] = useState<PinFlow | null>(null);
 
   function changeTheme(p: ThemePreference) {
@@ -47,6 +89,28 @@ export default function SettingsScreen() {
         <ThemedText variant="caption" style={{ marginBottom: theme.spacing.lg }}>
           {t.settings.mainCurrencyHint}
         </ThemedText>
+
+        <ThemedText variant="caption">{t.settings.startScreen}</ThemedText>
+        <ChipGroup<StartScreen>
+          value={prefs.startScreen}
+          onChange={(v) => prefs.setPref('startScreen', v)}
+          options={START_SCREENS.map((v) => ({ value: v, label: t.settings.startScreens[v] }))}
+        />
+        <View style={{ height: theme.spacing.lg }} />
+
+        <ThemedText variant="caption">{t.settings.monthStart}</ThemedText>
+        <DayStepper value={prefs.monthStartDay} onChange={(d) => prefs.setPref('monthStartDay', d)} />
+        <ThemedText variant="caption" style={{ marginBottom: theme.spacing.lg }}>
+          {t.settings.monthStartHint}
+        </ThemedText>
+
+        <ThemedText variant="caption">{t.settings.numberFormat}</ThemedText>
+        <ChipGroup<NumberFormat>
+          value={prefs.numberFormat}
+          onChange={(v) => prefs.setPref('numberFormat', v)}
+          options={NUMBER_FORMATS.map((v) => ({ value: v, label: formatNumber(1234567.89, 2, v) }))}
+        />
+        <View style={{ height: theme.spacing.lg }} />
 
         <ThemedText variant="caption">{t.security.section}</ThemedText>
         <View style={{ backgroundColor: theme.colors.surface, borderRadius: theme.radius.lg, paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.xs, marginBottom: theme.spacing.lg }}>

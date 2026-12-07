@@ -10,7 +10,7 @@ import { useMainCurrency, useRates } from '@/hooks';
 import { fmt, t } from '@/i18n';
 import { useTheme } from '@/theme';
 import { FilterSheet } from './FilterSheet';
-import { TransactionRow } from './TransactionRow';
+import { TransactionRow, type Selection } from './TransactionRow';
 import { useFeedData } from './useFeedData';
 
 const WEEKDAYS = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
@@ -55,7 +55,15 @@ function DayHeader({ date, net, first }: { date: string; net: number; first: boo
   );
 }
 
-export function TransactionsFeed({ filterOpen, setFilterOpen }: { filterOpen: boolean; setFilterOpen: (v: boolean) => void }) {
+export function TransactionsFeed({
+  filterOpen,
+  setFilterOpen,
+  selection,
+}: {
+  filterOpen: boolean;
+  setFilterOpen: (v: boolean) => void;
+  selection: Selection;
+}) {
   const theme = useTheme();
   const main = useMainCurrency();
   const rates = useRates();
@@ -129,7 +137,14 @@ export function TransactionsFeed({ filterOpen, setFilterOpen }: { filterOpen: bo
             <View key={g.date}>
               <DayHeader date={g.date} net={g.net} first={i === 0} />
               {g.items.map((tx) => (
-                <TransactionRow key={tx.id} tx={tx} accountById={accountById} categoryById={categoryById} debtById={debtById} />
+                <TransactionRow
+                  key={tx.id}
+                  tx={tx}
+                  accountById={accountById}
+                  categoryById={categoryById}
+                  debtById={debtById}
+                  selection={selection}
+                />
               ))}
             </View>
           ))}

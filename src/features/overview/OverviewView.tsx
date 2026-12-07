@@ -5,10 +5,13 @@ import { Card, Donut, EmptyState, IconBadge, PeriodSwitcher, ThemedText } from '
 import { formatMoney } from '@/domain/money';
 import { computeOverview, type OverviewKind } from '@/domain/overview';
 import { useMainCurrency, useRates } from '@/hooks';
-import { t } from '@/i18n';
+import { fmt, t } from '@/i18n';
+import { monthOf, toIsoDate } from '@/domain/period';
+import { monthName } from '../budget/BudgetView';
 import { useFilters } from '@/state/FiltersProvider';
 import { useTheme } from '@/theme';
 import { useFeedData } from '../transactions/useFeedData';
+import { BudgetSummary } from '../budget/BudgetSummary';
 import { BarChart } from './BarChart';
 
 const TOP_COLLAPSED = 3;
@@ -26,6 +29,8 @@ export function OverviewView() {
   const colorOf = (id: string) => categoryById.get(id)?.color ?? theme.colors.transfer;
   const kindColor = kind === 'expense' ? theme.colors.expense : theme.colors.income;
   const top = more ? o.top : o.top.slice(0, TOP_COLLAPSED);
+  // Budgets are monthly: the month the selected period starts in (the current one for «всё время»).
+  const month = monthOf(period.from ?? toIsoDate(new Date()));
 
   const tile = (k: OverviewKind, label: string, value: number, color: string, soft: string) => (
     <Pressable
@@ -123,6 +128,8 @@ export function OverviewView() {
           )}
         </Card>
       )}
+
+      <BudgetSummary month={month} title={fmt(t.budget.summaryTitle, { month: monthName(month) })} />
     </View>
   );
 }

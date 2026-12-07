@@ -16,25 +16,47 @@ export function toMajor(minor: Minor): number {
 
 /** Parses user input like "1 234,5" or "1234.50" into minor units. Returns null if invalid. */
 export function parseAmount(input: string): Minor | null {
-  const normalized = input.replace(/\s/g, '').replace(',', '.');
+  const normalized = input.replace(/[\s ]/g, '').replace(',', '.');
   if (!/^-?\d+(\.\d{0,2})?$/.test(normalized)) return null;
   return toMinor(Number(normalized));
 }
 
-const formatter = new Intl.NumberFormat('ru-RU', {
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 2,
-});
+/** How amounts are written: digit grouping and decimal separator. */
+export type NumberFormat = 'space_comma' | 'comma_dot' | 'plain_comma';
+export const NUMBER_FORMATS: NumberFormat[] = ['space_comma', 'comma_dot', 'plain_comma'];
+
+const SEPARATORS: Record<NumberFormat, { group: string; decimal: string }> = {
+  space_comma: { group: '\u00A0', decimal: ',' },
+  comma_dot: { group: ',', decimal: '.' },
+  plain_comma: { group: '', decimal: ',' },
+};
+
+let numberFormat: NumberFormat = 'space_comma';
+
+/** Applied from the saved setting at start and whenever the user changes it. */
+export function setNumberFormat(f: NumberFormat): void {
+  numberFormat = f;
+}
+
+/** Formats a major-unit number with up to `maxFraction` decimals (trailing zeros dropped). */
+export function formatNumber(value: number, maxFraction = 2, format: NumberFormat = numberFormat): string {
+  const { group, decimal } = SEPARATORS[format];
+  const scale = 10 ** maxFraction;
+  const rounded = Math.round(Math.abs(value) * scale);
+  const int = Math.floor(rounded / scale);
+  const frac = maxFraction > 0 ? String(rounded % scale).padStart(maxFraction, '0').replace(/0+$/, '') : '';
+  const intText = String(int).replace(/\B(?=(\d{3})+(?!\d))/g, group);
+  const sign = value < 0 && rounded > 0 ? '-' : '';
+  return sign + intText + (frac ? decimal + frac : '');
+}
 
 export function formatMoney(minor: Minor, currency?: CurrencyCode): string {
-  const value = formatter.format(toMajor(minor));
+  const value = formatNumber(toMajor(minor));
   return currency ? `${value} ${CURRENCY_INFO[currency].symbol}` : value;
 }
 
-const wholeFormatter = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 });
-
 /** Rounded to whole units, for compact places such as category tiles. */
 export function formatMoneyWhole(minor: Minor, currency?: CurrencyCode): string {
-  const value = wholeFormatter.format(Math.round(toMajor(minor)));
+  const value = formatNumber(toMajor(minor), 0);
   return currency ? `${value} ${CURRENCY_INFO[currency].symbol}` : value;
 }

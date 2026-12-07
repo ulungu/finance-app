@@ -9,6 +9,7 @@ import { refreshRatesIfStale } from '@/services/rates/ratesService';
 import { FiltersProvider } from '@/state/FiltersProvider';
 import { GoogleProvider } from '@/state/GoogleProvider';
 import { LockProvider } from '@/state/LockProvider';
+import { PrefsProvider } from '@/state/PrefsProvider';
 import { settingsRepository } from '@/repositories/settings';
 import { FONT_ASSETS, fontFamilyFor, ThemeProvider, useTheme, useThemeContext } from '@/theme';
 
@@ -70,9 +71,11 @@ export default function RootLayout() {
       <DatabaseProvider>
         <LockProvider>
           <GoogleProvider>
-            <FiltersProvider>
-              <RootStack />
-            </FiltersProvider>
+            <PrefsProvider>
+              <FiltersProvider>
+                <RootStack />
+              </FiltersProvider>
+            </PrefsProvider>
           </GoogleProvider>
         </LockProvider>
       </DatabaseProvider>

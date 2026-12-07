@@ -12,7 +12,7 @@ import {
   ThemedText,
   ToggleRow,
 } from '@/components';
-import { DEFAULT_ACCOUNT_LOOK, initialForDesiredBalance } from '@/domain/accounts';
+import { DEFAULT_ACCOUNT_LOOK } from '@/domain/accounts';
 import { CURRENCIES, CURRENCY_INFO, type CurrencyCode } from '@/domain/currency';
 import { parseAmount, toMajor, type Minor } from '@/domain/money';
 import { ACCOUNT_TYPES, type AccountType } from '@/domain/types';
@@ -144,10 +144,9 @@ export function AccountForm({ id }: { id: string }) {
       if (isNew) {
         await accountsRepository.create({ ...data, currency: s.currency, initialBalance: desired });
       } else if (original) {
-        await accountsRepository.update(id, {
-          ...data,
-          initialBalance: initialForDesiredBalance(desired, original.balance, original.initialBalance),
-        });
+        await accountsRepository.update(id, data);
+        // A changed balance is recorded as a «Корректировка» operation, so history explains the difference.
+        await accountsRepository.adjustBalance(original, desired);
       }
       router.back();
     } finally {

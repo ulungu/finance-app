@@ -47,7 +47,7 @@ export function computeBalances(snap: Pick<Snapshot, 'accounts' | 'transactions'
   for (const t of snap.transactions) {
     if (t.deleted) continue;
     const own = t.accountAmount ?? t.amount;
-    if (t.type === 'income' || t.type === 'debt_in') add(t.accountId, own);
+    if (t.type === 'income' || t.type === 'debt_in' || t.type === 'adjust_in') add(t.accountId, own);
     else add(t.accountId, -own);
     if (t.type === 'transfer') add(t.toAccountId, t.toAmount ?? t.amount);
   }

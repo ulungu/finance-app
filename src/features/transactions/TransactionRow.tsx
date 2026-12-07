@@ -1,23 +1,34 @@
 import { router } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { View } from 'react-native';
+import { Alert, View } from 'react-native';
 
 import { IconBadge, ListRow, ThemedText, type IconName } from '@/components';
 import type { Account, Category, Debt, Transaction } from '@/db/schema';
 import { formatMoney } from '@/domain/money';
 import { fmt, t } from '@/i18n';
+import { transactionsRepository } from '@/repositories/transactions';
 import { useTheme } from '@/theme';
+import { isSelectable } from '@/domain/bulk';
+
+export interface Selection {
+  active: boolean;
+  ids: Set<string>;
+  toggle: (id: string) => void;
+}
 
 export function TransactionRow({
   tx,
   accountById,
   categoryById,
   debtById,
+  selection,
 }: {
   tx: Transaction;
   accountById: Map<string, Account>;
   categoryById: Map<string, Category>;
   debtById: Map<string, Debt>;
+  /** Multi-select: long press starts it, then taps toggle rows. */
+  selection?: Selection;
 }) {
   const theme = useTheme();
   const account = accountById.get(tx.accountId);
@@ -42,6 +53,12 @@ export function TransactionRow({
     title = key ? fmt(t.feed[key], { name: debt!.person }) : t.feed.debtUnknown;
     amountColor = theme.colors.debt;
     sign = tx.type === 'debt_in' ? '+' : '−';
+  } else if (tx.type === 'adjust_in' || tx.type === 'adjust_out') {
+    icon = 'scale-balance';
+    color = theme.colors.transfer;
+    title = t.feed.adjustment;
+    amountColor = theme.colors.textMuted;
+    sign = tx.type === 'adjust_in' ? '+' : '−';
   } else if (tx.type === 'transfer') {
     const to = tx.toAccountId ? accountById.get(tx.toAccountId) : undefined;
     icon = 'swap-horizontal';
@@ -78,16 +95,40 @@ export function TransactionRow({
   const toAccount = tx.toAccountId ? accountById.get(tx.toAccountId) : undefined;
   const crossCurrency = tx.type === 'transfer' && toAccount && toAccount.currency !== tx.currency && tx.toAmount != null;
 
+  const selectable = isSelectable(tx);
+  const selecting = Boolean(selection?.active);
+  const checked = Boolean(selection?.ids.has(tx.id));
+
   return (
     <ListRow
-      left={<IconBadge icon={icon} color={color} />}
+      highlighted={checked}
+      onLongPress={selectable && selection ? () => selection.toggle(tx.id) : undefined}
+      left={
+        checked ? (
+          <IconBadge icon="check" color={theme.colors.primary} />
+        ) : (
+          <View style={{ opacity: selecting && !selectable ? 0.4 : 1 }}>
+            <IconBadge icon={icon} color={color} />
+          </View>
+        )
+      }
       title={title}
       subtitle={subtitle}
-      onPress={() =>
-        tx.debtId
-          ? router.push({ pathname: '/debt/[id]', params: { id: tx.debtId } })
-          : router.push({ pathname: '/transaction/new', params: { id: tx.id } })
-      }
+      onPress={() => {
+        if (selecting) {
+          if (selectable) selection!.toggle(tx.id);
+          return;
+        }
+        if (tx.debtId) return router.push({ pathname: '/debt/[id]', params: { id: tx.debtId } });
+        if (tx.type === 'adjust_in' || tx.type === 'adjust_out') {
+          return Alert.alert(t.feed.adjustment, t.feed.adjustmentHint, [
+            { text: t.common.cancel, style: 'cancel' },
+            { text: t.feed.adjustmentOpenAccount, onPress: () => router.push({ pathname: '/account/[id]', params: { id: tx.accountId } }) },
+            { text: t.feed.adjustmentDelete, style: 'destructive', onPress: () => void transactionsRepository.remove(tx.id) },
+          ]);
+        }
+        router.push({ pathname: '/transaction/new', params: { id: tx.id } });
+      }}
       right={
         <View style={{ alignItems: 'flex-end' }}>
           <ThemedText style={{ color: amountColor, fontWeight: '500' }}>

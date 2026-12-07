@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Card, CardHeader, EmptyState, IconBadge, ListRow, ThemedText } from '@/components';
-import { ACCOUNT_GROUPS, sumInCurrency } from '@/domain/accounts';
+import { ACCOUNT_GROUPS, goalProgress, sumInCurrency } from '@/domain/accounts';
 import { CURRENCY_INFO, type CurrencyCode } from '@/domain/currency';
 import { formatMoney } from '@/domain/money';
 import type { RateTable } from '@/domain/rates';
@@ -20,13 +20,31 @@ function subtitle(a: AccountWithBalance): string {
   return parts.join(' · ');
 }
 
+/** Savings goal: «24% · цель 50 000 $» and a thin progress bar in the account colour. */
+function GoalProgress({ a, pct }: { a: AccountWithBalance; pct: number }) {
+  const theme = useTheme();
+  const reached = pct >= 100;
+  return (
+    <View style={{ marginTop: 2, gap: 4 }}>
+      <ThemedText variant="caption" numberOfLines={1}>
+        {reached ? t.accounts.goalReached : `${pct}%`} · {t.accounts.goal} {formatMoney(a.goalAmount ?? 0, a.currency)}
+        {a.includeInTotal ? '' : ` · ${t.accounts.notInTotal}`}
+      </ThemedText>
+      <View style={{ height: 6, borderRadius: 3, backgroundColor: theme.colors.muted, overflow: 'hidden' }}>
+        <View style={{ width: `${pct}%`, height: 6, borderRadius: 3, backgroundColor: reached ? theme.colors.income : a.color }} />
+      </View>
+    </View>
+  );
+}
+
 function AccountRow({ a }: { a: AccountWithBalance }) {
   const theme = useTheme();
+  const pct = a.type === 'savings' ? goalProgress(a.balance, a.goalAmount) : null;
   return (
     <ListRow
       left={<IconBadge icon={a.icon} color={a.color} shape="square" star={a.isMain} />}
       title={a.name}
-      subtitle={subtitle(a)}
+      subtitle={pct === null ? subtitle(a) : <GoalProgress a={a} pct={pct} />}
       onPress={() => router.push({ pathname: '/account/[id]', params: { id: a.id } })}
       right={
         <ThemedText style={{ color: a.balance < 0 ? theme.colors.expense : theme.colors.income, fontWeight: '500' }}>

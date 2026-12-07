@@ -57,3 +57,9 @@ export function sumInCurrency(
   }
   return { total, missingRates: [...missing] };
 }
+
+/** Progress of a savings account towards its goal, 0..100 (null when there is no goal). */
+export function goalProgress(balance: Minor, goal: Minor | null): number | null {
+  if (!goal || goal <= 0) return null;
+  return Math.max(0, Math.min(100, Math.round((balance / goal) * 100)));
+}

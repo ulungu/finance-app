@@ -16,6 +16,38 @@ export function toIsoDate(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
+let monthStartDay = 1;
+
+/** Day of month (1–28) the "month" period starts on, e.g. salary day. Applied from settings. */
+export function setMonthStartDay(day: number): void {
+  monthStartDay = Math.min(28, Math.max(1, Math.round(day) || 1));
+}
+
+export function getMonthStartDay(): number {
+  return monthStartDay;
+}
+
+/** Start of the (possibly shifted) month containing `d`. */
+function monthStart(d: Date): Date {
+  const start = new Date(d.getFullYear(), d.getMonth(), monthStartDay);
+  return d < start ? new Date(d.getFullYear(), d.getMonth() - 1, monthStartDay) : start;
+}
+
+/** "YYYY-MM" of the budget month an ISO date belongs to (named by the month it starts in). */
+export function monthOf(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number) as [number, number, number];
+  return toIsoDate(monthStart(new Date(y, m - 1, d))).slice(0, 7);
+}
+
+/** First and last ISO day of a "YYYY-MM" budget month, honouring the month start day. */
+export function monthRange(month: string): { from: string; to: string } {
+  const [y, m] = month.split('-').map(Number) as [number, number];
+  return {
+    from: toIsoDate(new Date(y, m - 1, monthStartDay)),
+    to: toIsoDate(new Date(y, m, monthStartDay - 1)),
+  };
+}
+
 /** Builds a period of the given kind that contains `anchor`. Week starts on Monday. */
 export function periodContaining(kind: Exclude<PeriodKind, 'range'>, anchor = new Date()): Period {
   const d = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate());
@@ -29,11 +61,7 @@ export function periodContaining(kind: Exclude<PeriodKind, 'range'>, anchor = ne
       return { kind, from: toIsoDate(start), to: toIsoDate(end) };
     }
     case 'month':
-      return {
-        kind,
-        from: toIsoDate(new Date(d.getFullYear(), d.getMonth(), 1)),
-        to: toIsoDate(new Date(d.getFullYear(), d.getMonth() + 1, 0)),
-      };
+      return { kind, ...monthRange(toIsoDate(monthStart(d)).slice(0, 7)) };
     case 'year':
       return {
         kind,

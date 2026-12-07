@@ -40,6 +40,9 @@ export const PORTABLE_SETTINGS: Record<string, string> = {
   mainCurrency: 'Основная валюта',
   theme: 'Тема',
   ratesUpdatedAt: 'Курсы обновлены',
+  monthStartDay: 'Начало месяца',
+  startScreen: 'Начальный экран',
+  numberFormat: 'Формат чисел',
 };
 
 export const SHEETS = {
@@ -58,7 +61,7 @@ export type SheetKey = keyof typeof SHEETS;
 export const ENUMS = {
   accountType: { regular: 'Обычный', debt: 'Долговой', savings: 'Накопительный' },
   categoryKind: { expense: 'Расход', income: 'Доход' },
-  txType: { expense: 'Расход', income: 'Доход', transfer: 'Перевод', debt_in: 'Долг: получено', debt_out: 'Долг: отдано' },
+  txType: { expense: 'Расход', income: 'Доход', transfer: 'Перевод', debt_in: 'Долг: получено', debt_out: 'Долг: отдано', adjust_in: 'Корректировка: +', adjust_out: 'Корректировка: −' },
   debtDirection: { i_owe: 'Я должна', owed_to_me: 'Мне должны' },
   rateSource: { bank: 'Банк', manual: 'Вручную' },
 } as const;

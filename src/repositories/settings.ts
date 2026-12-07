@@ -3,7 +3,8 @@ import { eq } from 'drizzle-orm';
 import { db } from '@/db/client';
 import { settings } from '@/db/schema';
 import type { CurrencyCode } from '@/domain/currency';
-import type { ThemePreference } from '@/domain/types';
+import type { NumberFormat } from '@/domain/money';
+import type { StartScreen, ThemePreference } from '@/domain/types';
 
 /** Typed map of all known settings keys. */
 export interface SettingsMap {
@@ -15,6 +16,11 @@ export interface SettingsMap {
   pin: string | null;
   /** Spreadsheet the backups go to (device-bound, not exported). */
   backupSpreadsheetId: string | null;
+  /** Day of month (1–28) the "month" period and budget start on. */
+  monthStartDay: number;
+  /** Tab opened when the app starts. */
+  startScreen: StartScreen;
+  numberFormat: NumberFormat;
 }
 
 export const settingsRepository = {

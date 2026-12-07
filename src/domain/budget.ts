@@ -1,4 +1,5 @@
 import type { Minor } from './money';
+export { monthRange } from './period';
 
 /** What a budget row is for: a category (expense limit / expected income) or a savings account (planned deposit). */
 export type BudgetTarget = { categoryId: string } | { accountId: string };
@@ -46,9 +47,3 @@ export function shiftMonth(month: string, delta: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
-/** First and last ISO day of a "YYYY-MM" month. */
-export function monthRange(month: string): { from: string; to: string } {
-  const [y, m] = month.split('-').map(Number) as [number, number];
-  const last = new Date(y, m, 0).getDate();
-  return { from: `${month}-01`, to: `${month}-${String(last).padStart(2, '0')}` };
-}

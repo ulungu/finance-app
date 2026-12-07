@@ -4,10 +4,9 @@ import { Pressable, View } from 'react-native';
 
 import { Card, EmptyState, IconBadge, PeriodSwitcher, ThemedText } from '@/components';
 import { sumInCurrency } from '@/domain/accounts';
-import { monthRange, progressPercent, type BudgetTarget } from '@/domain/budget';
+import { progressPercent, type BudgetTarget } from '@/domain/budget';
 import { formatMoney, type Minor } from '@/domain/money';
-import { toIsoDate } from '@/domain/period';
-import type { CategoryKind } from '@/domain/types';
+import { monthOf, toIsoDate } from '@/domain/period';
 import { useDbQuery, useMainCurrency, useRates } from '@/hooks';
 import { fmt, t } from '@/i18n';
 import { accountsRepository } from '@/repositories/accounts';
@@ -16,24 +15,7 @@ import { categoriesRepository } from '@/repositories/categories';
 import { useFilters } from '@/state/FiltersProvider';
 import { useTheme } from '@/theme';
 import { BudgetSheet } from './BudgetSheet';
-
-/** Category totals for a whole month in the main currency (all accounts: the budget is shared). */
-function useMonthTotals(kind: CategoryKind, month: string) {
-  const main = useMainCurrency();
-  const rates = useRates();
-  const { data } = useDbQuery(
-    () => categoriesRepository.totals(kind, { kind: 'month', ...monthRange(month) }, null),
-    [kind, month],
-  );
-  return useMemo(() => {
-    const m = new Map<string, Minor>();
-    for (const r of data ?? []) {
-      const { total } = sumInCurrency([{ amount: r.total, currency: r.currency }], main, rates);
-      m.set(r.categoryId, (m.get(r.categoryId) ?? 0) + total);
-    }
-    return m;
-  }, [data, main, rates]);
-}
+import { useMonthTotals } from './useMonthTotals';
 
 /** Row whose background fills as the plan is reached (prototype `.brow`). */
 function BudgetRow({
@@ -116,7 +98,7 @@ interface Editing {
   initial: Minor;
 }
 
-function monthName(month: string): string {
+export function monthName(month: string): string {
   const [y, m] = month.split('-').map(Number) as [number, number];
   return new Date(y, m - 1, 1).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
 }
@@ -127,7 +109,7 @@ export function BudgetView() {
   const rates = useRates();
   const { period } = useFilters();
   // The budget is monthly: take the month the selected period starts in (the current one for «всё время»).
-  const month = (period.from ?? toIsoDate(new Date())).slice(0, 7);
+  const month = monthOf(period.from ?? toIsoDate(new Date()));
   const [editing, setEditing] = useState<Editing | null>(null);
 
   const { data: expenseCats } = useDbQuery(() => categoriesRepository.listTopLevel('expense'));

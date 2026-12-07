@@ -11,19 +11,26 @@ export function ListRow({
   subtitle,
   right,
   onPress,
+  onLongPress,
+  highlighted = false,
 }: {
   left?: ReactNode;
   title: string;
   subtitle?: ReactNode;
   right?: ReactNode;
   onPress?: () => void;
+  onLongPress?: () => void;
+  /** Selected row (multi-select in the feed). */
+  highlighted?: boolean;
 }) {
   const theme = useTheme();
   return (
     <Pressable
       onPress={onPress}
+      onLongPress={onLongPress}
       android_ripple={{ color: theme.colors.border }}
       style={{
+        backgroundColor: highlighted ? theme.colors.primarySoft : undefined,
         flexDirection: 'row',
         alignItems: 'center',
         gap: 14,
