@@ -43,7 +43,7 @@ export default function TabsLayout() {
       screenOptions={{
         header: ({ options }) => <TopBar right={options.headerRight?.({ tintColor: theme.colors.text, canGoBack: false })} />,
         sceneStyle: { backgroundColor: theme.colors.background },
-        tabBarStyle: { backgroundColor: theme.colors.surface, borderTopColor: theme.colors.border, height: 64 + insets.bottom, paddingTop: 6, paddingBottom: insets.bottom + 6 },
+        tabBarStyle: { backgroundColor: theme.colors.surface, borderTopColor: theme.colors.border, minHeight: 60 + insets.bottom, paddingTop: 6, paddingBottom: insets.bottom + 6 },
         tabBarActiveTintColor: theme.colors.text,
         tabBarInactiveTintColor: theme.colors.textMuted,
         tabBarLabelStyle: { fontFamily: fontFamilyFor('500'), fontSize: theme.fontSize.xs, marginTop: 2 },

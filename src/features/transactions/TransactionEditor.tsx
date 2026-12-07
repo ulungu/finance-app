@@ -1,5 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Stack, router } from 'expo-router';
+import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -227,18 +227,17 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
-      <Stack.Screen
-        options={{
-          title: id ? tt.edit : tt.new,
-          headerRight: id
-            ? () => (
-                <Pressable onPress={remove} hitSlop={8} style={{ paddingHorizontal: theme.spacing.sm }}>
-                  <MaterialCommunityIcons name="trash-can-outline" size={22} color={theme.colors.expense} />
-                </Pressable>
-              )
-            : undefined,
-        }}
-      />
+      {/* Opened as a bottom sheet over the current screen, so the title row lives here. */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.lg }}>
+        <ThemedText variant="title" style={{ flex: 1 }}>
+          {id ? tt.edit : tt.new}
+        </ThemedText>
+        {id && (
+          <Pressable onPress={remove} hitSlop={8} style={{ paddingHorizontal: theme.spacing.sm }}>
+            <MaterialCommunityIcons name="trash-can-outline" size={22} color={theme.colors.expense} />
+          </Pressable>
+        )}
+      </View>
 
       <ScrollView contentContainerStyle={{ padding: theme.spacing.lg, gap: theme.spacing.md }} keyboardShouldPersistTaps="handled">
         <SegmentedControl<EntryType>

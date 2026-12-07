@@ -51,7 +51,18 @@ function RootStack() {
       >
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="transaction/new" options={{ presentation: 'modal', title: t.transaction.new }} />
+        <Stack.Screen
+          name="transaction/new"
+          options={{
+            // Bottom sheet over the current screen, as in the prototype.
+            presentation: 'formSheet',
+            sheetAllowedDetents: [0.92],
+            sheetGrabberVisible: true,
+            sheetCornerRadius: 24,
+            headerShown: false,
+            title: t.transaction.new,
+          }}
+        />
         <Stack.Screen name="account/[id]" options={{ title: t.accounts.form.editTitle }} />
         <Stack.Screen name="category/[id]" options={{ title: t.categories.form.editTitle }} />
         <Stack.Screen name="debt/[id]" options={{ title: t.debts.form.title }} />
