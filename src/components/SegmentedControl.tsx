@@ -8,6 +8,7 @@ export interface Segment<T extends string> {
   label: string;
 }
 
+/** White strip with equal buttons; the active one is tinted (prototype `.seg`). */
 export function SegmentedControl<T extends string>({
   segments,
   value,
@@ -23,9 +24,11 @@ export function SegmentedControl<T extends string>({
       style={{
         flexDirection: 'row',
         backgroundColor: theme.colors.surface,
-        borderRadius: theme.radius.pill,
-        padding: theme.spacing.xs,
-        marginBottom: theme.spacing.lg,
+        borderRadius: theme.radius.md,
+        padding: 4,
+        marginHorizontal: 4,
+        marginTop: 4,
+        marginBottom: theme.spacing.md,
       }}
     >
       {segments.map((s) => {
@@ -36,13 +39,16 @@ export function SegmentedControl<T extends string>({
             onPress={() => onChange(s.value)}
             style={{
               flex: 1,
+              height: 38,
               alignItems: 'center',
-              paddingVertical: theme.spacing.sm,
-              borderRadius: theme.radius.pill,
+              justifyContent: 'center',
+              borderRadius: theme.radius.sm,
               backgroundColor: active ? theme.colors.primarySoft : 'transparent',
             }}
           >
-            <ThemedText style={{ color: active ? theme.colors.primary : theme.colors.textMuted }}>
+            <ThemedText
+              style={{ fontSize: 14, fontWeight: '600', color: active ? theme.colors.primaryInk : theme.colors.textMuted }}
+            >
               {s.label}
             </ThemedText>
           </Pressable>

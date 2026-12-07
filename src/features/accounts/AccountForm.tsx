@@ -45,6 +45,7 @@ interface FormState {
   balance: string;
   extra: string; // credit limit (regular) or goal (savings)
   includeInTotal: boolean;
+  isMain: boolean;
   archived: boolean;
 }
 
@@ -58,6 +59,7 @@ function emptyState(currency: CurrencyCode): FormState {
     balance: '',
     extra: '',
     includeInTotal: true,
+    isMain: false,
     archived: false,
   };
 }
@@ -74,6 +76,7 @@ function stateFromAccount(a: AccountWithBalance): FormState {
     balance: amountText(a.type === 'debt' ? -a.balance : a.balance, true),
     extra: amountText(a.type === 'savings' ? a.goalAmount : a.creditLimit),
     includeInTotal: a.includeInTotal,
+    isMain: a.isMain,
     archived: a.archived,
   };
 }
@@ -132,6 +135,7 @@ export function AccountForm({ id }: { id: string }) {
       creditLimit: s.type === 'regular' ? extra : null,
       goalAmount: s.type === 'savings' ? extra : null,
       includeInTotal: s.includeInTotal,
+      isMain: s.isMain,
       archived: s.archived,
     };
 
@@ -245,6 +249,7 @@ export function AccountForm({ id }: { id: string }) {
       />
 
       <ToggleRow label={f.includeInTotal} value={s.includeInTotal} onChange={(v) => set('includeInTotal', v)} />
+      <ToggleRow label={f.isMain} hint={f.isMainHint} value={s.isMain} onChange={(v) => set('isMain', v)} />
       {!isNew && (
         <ToggleRow label={f.archived} hint={f.archivedHint} value={s.archived} onChange={(v) => set('archived', v)} />
       )}

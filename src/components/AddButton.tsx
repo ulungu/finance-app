@@ -4,7 +4,7 @@ import { Pressable } from 'react-native';
 
 import { useTheme } from '@/theme';
 
-/** Floating "+" button. */
+/** Floating "+" button (prototype `.fab`: 60×60, radius 20). */
 export function AddButton({ href }: { href: Href }) {
   const theme = useTheme();
   return (
@@ -12,15 +12,19 @@ export function AddButton({ href }: { href: Href }) {
       onPress={() => router.push(href)}
       style={{
         position: 'absolute',
-        right: theme.spacing.xl,
-        bottom: theme.spacing.xl,
-        width: 56,
-        height: 56,
-        borderRadius: 28,
+        right: 18,
+        bottom: 18,
+        width: 60,
+        height: 60,
+        borderRadius: 20,
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: theme.colors.primary,
-        elevation: 4,
+        elevation: 6,
+        shadowColor: theme.colors.primary,
+        shadowOpacity: 0.35,
+        shadowRadius: 12,
+        shadowOffset: { width: 0, height: 6 },
       }}
     >
       <MaterialCommunityIcons name="plus" size={28} color="#FFFFFF" />

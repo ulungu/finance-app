@@ -1,18 +1,35 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Link, Tabs } from 'expo-router';
+import { Tabs } from 'expo-router';
 import type { ComponentProps } from 'react';
-import { Pressable, type ColorValue } from 'react-native';
+import { View, type ColorValue } from 'react-native';
 
-import { AccountHeader } from '@/components';
+import { TopBar } from '@/components';
 import { t } from '@/i18n';
-import { useTheme } from '@/theme';
+import { fontFamilyFor, useTheme } from '@/theme';
 
 type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
 function tabIcon(name: IconName) {
-  return function TabIcon({ color, size }: { color: ColorValue; size: number }) {
-    return <MaterialCommunityIcons name={name} color={typeof color === 'string' ? color : undefined} size={size} />;
+  return function TabIcon({ color, focused }: { color: ColorValue; focused: boolean }) {
+    return <TabIconView name={name} color={typeof color === 'string' ? color : undefined} focused={focused} />;
   };
+}
+
+/** Active tab icon sits in a tinted pill, as in the prototype. */
+function TabIconView({ name, color, focused }: { name: IconName; color?: string; focused: boolean }) {
+  const theme = useTheme();
+  return (
+    <View
+      style={{
+        paddingHorizontal: 16,
+        paddingVertical: 4,
+        borderRadius: 16,
+        backgroundColor: focused ? theme.colors.primarySoft : 'transparent',
+      }}
+    >
+      <MaterialCommunityIcons name={name} color={focused ? theme.colors.primary : color} size={22} />
+    </View>
+  );
 }
 
 export default function TabsLayout() {
@@ -20,19 +37,12 @@ export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{
-        headerStyle: { backgroundColor: theme.colors.surface },
-        headerTintColor: theme.colors.text,
-        tabBarStyle: { backgroundColor: theme.colors.surface, borderTopColor: theme.colors.border },
-        tabBarActiveTintColor: theme.colors.primary,
+        header: ({ options }) => <TopBar right={options.headerRight?.({ tintColor: theme.colors.text, canGoBack: false })} />,
+        sceneStyle: { backgroundColor: theme.colors.background },
+        tabBarStyle: { backgroundColor: theme.colors.surface, borderTopColor: theme.colors.border, height: 64, paddingTop: 6 },
+        tabBarActiveTintColor: theme.colors.text,
         tabBarInactiveTintColor: theme.colors.textMuted,
-        headerTitle: () => <AccountHeader />,
-        headerRight: () => (
-          <Link href="/settings" asChild>
-            <Pressable style={{ paddingHorizontal: theme.spacing.lg }}>
-              <MaterialCommunityIcons name="cog-outline" size={22} color={theme.colors.text} />
-            </Pressable>
-          </Link>
-        ),
+        tabBarLabelStyle: { fontFamily: fontFamilyFor('500'), fontSize: theme.fontSize.xs, marginTop: 2 },
       }}
     >
       <Tabs.Screen name="accounts" options={{ title: t.tabs.accounts, tabBarIcon: tabIcon('wallet-outline') }} />

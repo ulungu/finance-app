@@ -100,36 +100,51 @@ function PeriodSheet({ value, onPick, onClose }: { value: Period; onPick: (p: Pe
   );
 }
 
-/** ‹ period › control; tapping the label opens the period picker. */
+/** « [📅 period ▾] » row: double chevrons shift the period, the chip opens the picker (prototype `.per`). */
 export function PeriodSwitcher() {
   const theme = useTheme();
   const { period, setPeriod } = useFilters();
   const [open, setOpen] = useState(false);
   const canShift = period.kind !== 'all' && period.kind !== 'range';
-  const arrow = { paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.sm, opacity: canShift ? 1 : 0.3 };
+  const arrow = {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    opacity: canShift ? 1 : 0.3,
+  };
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: theme.spacing.sm }}>
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 4,
+        marginBottom: theme.spacing.sm,
+      }}
+    >
       <Pressable style={arrow} disabled={!canShift} onPress={() => setPeriod(shiftPeriod(period, -1))}>
-        <MaterialCommunityIcons name="chevron-left" size={24} color={theme.colors.text} />
+        <MaterialCommunityIcons name="chevron-double-left" size={24} color={theme.colors.textMuted} />
       </Pressable>
       <Pressable
         onPress={() => setOpen(true)}
         style={{
           flexDirection: 'row',
           alignItems: 'center',
-          gap: theme.spacing.xs,
-          paddingHorizontal: theme.spacing.md,
-          paddingVertical: theme.spacing.xs,
-          borderRadius: theme.radius.pill,
-          backgroundColor: theme.colors.surface,
+          gap: 8,
+          height: 44,
+          paddingHorizontal: 18,
+          borderRadius: 22,
+          backgroundColor: theme.colors.primarySoft,
         }}
       >
-        <MaterialCommunityIcons name="calendar-blank-outline" size={16} color={theme.colors.textMuted} />
-        <ThemedText>{periodLabel(period)}</ThemedText>
-        <MaterialCommunityIcons name="chevron-down" size={16} color={theme.colors.textMuted} />
+        <MaterialCommunityIcons name="calendar-blank-outline" size={18} color={theme.colors.primaryInk} />
+        <ThemedText style={{ fontWeight: '600', color: theme.colors.primaryInk }}>{periodLabel(period)}</ThemedText>
+        <MaterialCommunityIcons name="chevron-down" size={18} color={theme.colors.primaryInk} />
       </Pressable>
       <Pressable style={arrow} disabled={!canShift} onPress={() => setPeriod(shiftPeriod(period, 1))}>
-        <MaterialCommunityIcons name="chevron-right" size={24} color={theme.colors.text} />
+        <MaterialCommunityIcons name="chevron-double-right" size={24} color={theme.colors.textMuted} />
       </Pressable>
       {open && (
         <PeriodSheet

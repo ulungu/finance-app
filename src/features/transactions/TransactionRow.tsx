@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { View } from 'react-native';
 
-import { IconBadge, ListRow, ThemedText } from '@/components';
+import { IconBadge, ListRow, ThemedText, type IconName } from '@/components';
 import type { Account, Category, Debt, Transaction } from '@/db/schema';
 import { formatMoney } from '@/domain/money';
 import { fmt, t } from '@/i18n';
@@ -58,7 +59,22 @@ export function TransactionRow({
 
   const sub = tx.subcategoryId ? categoryById.get(tx.subcategoryId)?.name : undefined;
   const details = [sub, tx.note].filter(Boolean).join(' · ');
-  const subtitle = tx.type === 'transfer' ? details || undefined : [accountName, details].filter(Boolean).join(' · ');
+  const muted = { fontSize: theme.fontSize.sm, color: theme.colors.textMuted };
+  const subtitle = (
+    <View style={{ marginTop: 1 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        <MaterialCommunityIcons name={(account?.icon ?? 'wallet-outline') as IconName} size={14} color={theme.colors.textMuted} />
+        <ThemedText numberOfLines={1} style={muted}>
+          {accountName}
+        </ThemedText>
+      </View>
+      {details ? (
+        <ThemedText numberOfLines={1} style={[muted, { fontStyle: 'italic' }]}>
+          {details}
+        </ThemedText>
+      ) : null}
+    </View>
+  );
   const toAccount = tx.toAccountId ? accountById.get(tx.toAccountId) : undefined;
   const crossCurrency = tx.type === 'transfer' && toAccount && toAccount.currency !== tx.currency && tx.toAmount != null;
 
@@ -74,7 +90,7 @@ export function TransactionRow({
       }
       right={
         <View style={{ alignItems: 'flex-end' }}>
-          <ThemedText style={{ color: amountColor, fontWeight: theme.fontWeight.medium }}>
+          <ThemedText style={{ color: amountColor, fontWeight: '500' }}>
             {sign}
             {formatMoney(tx.amount, tx.currency)}
           </ThemedText>

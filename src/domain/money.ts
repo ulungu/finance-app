@@ -30,3 +30,11 @@ export function formatMoney(minor: Minor, currency?: CurrencyCode): string {
   const value = formatter.format(toMajor(minor));
   return currency ? `${value} ${CURRENCY_INFO[currency].symbol}` : value;
 }
+
+const wholeFormatter = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 });
+
+/** Rounded to whole units, for compact places such as category tiles. */
+export function formatMoneyWhole(minor: Minor, currency?: CurrencyCode): string {
+  const value = wholeFormatter.format(Math.round(toMajor(minor)));
+  return currency ? `${value} ${CURRENCY_INFO[currency].symbol}` : value;
+}

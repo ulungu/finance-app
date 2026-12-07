@@ -27,7 +27,8 @@ export function FormField({
       >
         <TextInput
           placeholderTextColor={theme.colors.textMuted}
-          style={{ flex: 1, paddingVertical: theme.spacing.md, fontSize: theme.fontSize.md, color: theme.colors.text }}
+          style={{
+            fontFamily: 'Manrope_400Regular', flex: 1, paddingVertical: theme.spacing.md, fontSize: theme.fontSize.md, color: theme.colors.text }}
           {...input}
         />
         {suffix ? <ThemedText variant="caption">{suffix}</ThemedText> : null}

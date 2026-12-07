@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { Card, IconBadge, ListRow, ThemedText } from '@/components';
+import { Card, CardHeader, IconBadge, ListRow, ThemedText } from '@/components';
 import { ACCOUNT_GROUPS, sumInCurrency } from '@/domain/accounts';
 import { CURRENCY_INFO, type CurrencyCode } from '@/domain/currency';
 import { formatMoney } from '@/domain/money';
@@ -24,16 +24,31 @@ function AccountRow({ a }: { a: AccountWithBalance }) {
   const theme = useTheme();
   return (
     <ListRow
-      left={<IconBadge icon={a.icon} color={a.color} />}
+      left={<IconBadge icon={a.icon} color={a.color} shape="square" star={a.isMain} />}
       title={a.name}
       subtitle={subtitle(a)}
       onPress={() => router.push({ pathname: '/account/[id]', params: { id: a.id } })}
       right={
-        <ThemedText style={{ color: a.balance < 0 ? theme.colors.expense : theme.colors.text, fontWeight: theme.fontWeight.medium }}>
+        <ThemedText style={{ color: a.balance < 0 ? theme.colors.expense : theme.colors.income, fontWeight: '500' }}>
           {formatMoney(a.balance, a.currency)}
         </ThemedText>
       }
     />
+  );
+}
+
+/** «+ Добавить …» row: tinted avatar and primary-colored label (prototype `.row.add`). */
+export function AddRow({ title, onPress, shape = 'square' }: { title: string; onPress: () => void; shape?: 'round' | 'square' }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      android_ripple={{ color: theme.colors.border }}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: theme.spacing.lg, paddingVertical: 9, minHeight: 56 }}
+    >
+      <IconBadge icon="plus" color={theme.colors.primarySoft} iconColor={theme.colors.primary} shape={shape} />
+      <ThemedText style={{ color: theme.colors.primary, fontWeight: '600' }}>{title}</ThemedText>
+    </Pressable>
   );
 }
 
@@ -62,17 +77,11 @@ export function AccountsList() {
 
   return (
     <View>
-      <Card style={{ padding: theme.spacing.lg }}>
-        <ThemedText variant="caption">{t.accounts.total}</ThemedText>
-        <ThemedText variant="title" style={{ color: total.total < 0 ? theme.colors.expense : theme.colors.text }}>
-          {formatMoney(total.total, main)}
+      {total.missingRates.length > 0 && (
+        <ThemedText variant="caption" style={{ color: theme.colors.debt, textAlign: 'center', marginBottom: theme.spacing.sm }}>
+          {fmt(t.accounts.missingRates, { list: total.missingRates.join(', ') })}
         </ThemedText>
-        {total.missingRates.length > 0 && (
-          <ThemedText variant="caption" style={{ color: theme.colors.debt }}>
-            {fmt(t.accounts.missingRates, { list: total.missingRates.join(', ') })}
-          </ThemedText>
-        )}
-      </Card>
+      )}
 
       {active.length === 0 && (
         <Card style={{ padding: theme.spacing.lg }}>
@@ -86,12 +95,11 @@ export function AccountsList() {
         const sum = groupSum(list, main, rates);
         return (
           <Card key={type}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.md }}>
-              <ThemedText variant="caption">{title}</ThemedText>
-              <ThemedText variant="caption" style={{ color: sum.total < 0 ? theme.colors.expense : theme.colors.textMuted }}>
-                {formatMoney(sum.total, main)}
-              </ThemedText>
-            </View>
+            <CardHeader
+              title={title}
+              right={formatMoney(sum.total, main)}
+              rightColor={sum.total < 0 ? theme.colors.expense : theme.colors.income}
+            />
             {list.map((a) => (
               <AccountRow key={a.id} a={a} />
             ))}
@@ -100,11 +108,7 @@ export function AccountsList() {
       })}
 
       <Card>
-        <ListRow
-          left={<IconBadge icon="plus" color={theme.colors.primary} />}
-          title={t.accounts.add}
-          onPress={() => router.push({ pathname: '/account/[id]', params: { id: 'new' } })}
-        />
+        <AddRow title={t.accounts.add} onPress={() => router.push({ pathname: '/account/[id]', params: { id: 'new' } })} />
       </Card>
 
       {archived.length > 0 && (

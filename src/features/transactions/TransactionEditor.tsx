@@ -309,6 +309,7 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
                 }}
                 keyboardType="decimal-pad"
                 style={{
+            fontFamily: 'Manrope_400Regular',
                   backgroundColor: theme.colors.surface,
                   borderRadius: theme.radius.md,
                   padding: theme.spacing.md,
@@ -327,6 +328,7 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
                 }}
                 keyboardType="decimal-pad"
                 style={{
+            fontFamily: 'Manrope_400Regular',
                   backgroundColor: theme.colors.surface,
                   borderRadius: theme.radius.md,
                   padding: theme.spacing.md,
@@ -343,6 +345,7 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
           placeholder={tt.note}
           placeholderTextColor={theme.colors.textMuted}
           style={{
+            fontFamily: 'Manrope_400Regular',
             backgroundColor: theme.colors.surface,
             borderRadius: theme.radius.md,
             padding: theme.spacing.md,

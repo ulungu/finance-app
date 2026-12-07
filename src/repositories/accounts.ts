@@ -41,6 +41,11 @@ async function totalsByAccount(): Promise<Map<string, AccountTotals>> {
   return map;
 }
 
+/** Only one account can be the main one (preselected in new operations, starred in the list). */
+async function clearMain(): Promise<void> {
+  await db.update(accounts).set({ isMain: false, updatedAt: nowIso() }).where(eq(accounts.isMain, true));
+}
+
 export const accountsRepository = {
   list(opts: { includeArchived?: boolean } = {}): Promise<Account[]> {
     const where = opts.includeArchived
@@ -83,6 +88,7 @@ export const accountsRepository = {
 
   async create(data: Omit<NewAccount, 'id'>): Promise<string> {
     const id = newId();
+    if (data.isMain) await clearMain();
     const [last] = await db
       .select({ max: sql<number>`coalesce(max(${accounts.sortOrder}), -1)` })
       .from(accounts);
@@ -91,6 +97,7 @@ export const accountsRepository = {
   },
 
   async update(id: string, data: Partial<Omit<NewAccount, 'id'>>): Promise<void> {
+    if (data.isMain) await clearMain();
     await db.update(accounts).set({ ...data, updatedAt: nowIso() }).where(eq(accounts.id, id));
   },
 

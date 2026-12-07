@@ -1,15 +1,18 @@
-import { Text, type TextProps } from 'react-native';
+import { StyleSheet, Text, type TextProps, type TextStyle } from 'react-native';
 
-import { useTheme } from '@/theme';
+import { fontFamilyFor, useTheme } from '@/theme';
 
 type Variant = 'body' | 'title' | 'caption';
 
+/** Text in Manrope; fontWeight in styles is translated to the matching font file. */
 export function ThemedText({ variant = 'body', style, ...rest }: TextProps & { variant?: Variant }) {
   const theme = useTheme();
   const base = {
     body: { fontSize: theme.fontSize.md, color: theme.colors.text },
-    title: { fontSize: theme.fontSize.xl, color: theme.colors.text, fontWeight: theme.fontWeight.bold },
+    title: { fontSize: theme.fontSize.xl, color: theme.colors.text, fontWeight: theme.fontWeight.semibold },
     caption: { fontSize: theme.fontSize.sm, color: theme.colors.textMuted },
   }[variant];
-  return <Text style={[base, style]} {...rest} />;
+  const flat: TextStyle = StyleSheet.flatten([base as TextStyle, style]) ?? {};
+  const { fontWeight, ...restStyle } = flat;
+  return <Text style={[restStyle, { fontFamily: fontFamilyFor(fontWeight) }]} {...rest} />;
 }

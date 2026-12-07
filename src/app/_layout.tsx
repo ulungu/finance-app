@@ -1,3 +1,4 @@
+import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -7,7 +8,7 @@ import { t } from '@/i18n';
 import { refreshRatesIfStale } from '@/services/rates/ratesService';
 import { FiltersProvider } from '@/state/FiltersProvider';
 import { settingsRepository } from '@/repositories/settings';
-import { ThemeProvider, useTheme, useThemeContext } from '@/theme';
+import { FONT_ASSETS, fontFamilyFor, ThemeProvider, useTheme, useThemeContext } from '@/theme';
 
 function RootStack() {
   const theme = useTheme();
@@ -26,6 +27,8 @@ function RootStack() {
         screenOptions={{
           headerStyle: { backgroundColor: theme.colors.surface },
           headerTintColor: theme.colors.text,
+          headerShadowVisible: false,
+          headerTitleStyle: { fontFamily: fontFamilyFor('600') },
           contentStyle: { backgroundColor: theme.colors.background },
         }}
       >
@@ -42,6 +45,8 @@ function RootStack() {
 }
 
 export default function RootLayout() {
+  const [fontsLoaded] = useFonts(FONT_ASSETS);
+  if (!fontsLoaded) return null;
   return (
     <ThemeProvider>
       <DatabaseProvider>

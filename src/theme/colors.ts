@@ -7,6 +7,10 @@ export const lightColors = {
   border: '#E5E3EE',
   primary: '#4B57C8',
   primarySoft: '#E7E9FB',
+  /** Text on primarySoft (active segment, period chip). */
+  primaryInk: '#2E388F',
+  /** Neutral fills: keypad keys, chips, icon buttons. */
+  muted: '#F2F1F7',
   expense: '#D2365F',
   expenseSoft: '#FCE8EE',
   income: '#0B8A71',
@@ -26,6 +30,8 @@ export const darkColors: ColorPalette = {
   border: '#33334A',
   primary: '#8D97F0',
   primarySoft: '#2A2E55',
+  primaryInk: '#C9CEFF',
+  muted: '#2A2A38',
   expense: '#F0708F',
   expenseSoft: '#4A2230',
   income: '#4CC7A9',

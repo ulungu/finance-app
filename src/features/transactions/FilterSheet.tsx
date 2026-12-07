@@ -94,6 +94,7 @@ export function FilterSheet({
             placeholder={t.feed.search}
             placeholderTextColor={theme.colors.textMuted}
             style={{
+            fontFamily: 'Manrope_400Regular',
               marginTop: theme.spacing.lg,
               backgroundColor: theme.colors.surface,
               borderRadius: theme.radius.md,

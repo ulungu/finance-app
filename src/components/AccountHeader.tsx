@@ -37,9 +37,9 @@ export function AccountHeader() {
   return (
     <>
       <Pressable onPress={() => setOpen(true)} hitSlop={8}>
-        <View>
-          <ThemedText variant="caption">{(selected?.name ?? t.header.allAccounts) + ' ▾'}</ThemedText>
-          <ThemedText style={{ fontWeight: theme.fontWeight.bold, fontSize: theme.fontSize.lg }}>
+        <View style={{ alignItems: 'center' }}>
+          <ThemedText variant="caption" numberOfLines={1}>{(selected?.name ?? t.header.allAccounts) + ' ▾'}</ThemedText>
+          <ThemedText numberOfLines={1} style={{ fontWeight: '600', fontSize: theme.fontSize.xl }}>
             {selected ? formatMoney(selected.balance, selected.currency) : formatMoney(total, main)}
           </ThemedText>
         </View>

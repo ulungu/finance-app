@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 import { useTheme } from '@/theme';
 import { ThemedText } from './ThemedText';
 
-/** Row with a leading element, title/subtitle and a trailing element. */
+/** Row with a leading avatar, name/subtitle and a trailing element (prototype `.row`). */
 export function ListRow({
   left,
   title,
@@ -14,7 +14,7 @@ export function ListRow({
 }: {
   left?: ReactNode;
   title: string;
-  subtitle?: string;
+  subtitle?: ReactNode;
   right?: ReactNode;
   onPress?: () => void;
 }) {
@@ -26,19 +26,24 @@ export function ListRow({
       style={{
         flexDirection: 'row',
         alignItems: 'center',
-        gap: theme.spacing.md,
+        gap: 14,
         paddingHorizontal: theme.spacing.lg,
-        paddingVertical: theme.spacing.md,
+        paddingVertical: 9,
+        minHeight: 56,
       }}
     >
       {left}
-      <View style={{ flex: 1 }}>
-        <ThemedText numberOfLines={1}>{title}</ThemedText>
-        {subtitle ? (
-          <ThemedText variant="caption" numberOfLines={1}>
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <ThemedText numberOfLines={1} style={{ fontWeight: '500' }}>
+          {title}
+        </ThemedText>
+        {typeof subtitle === 'string' ? (
+          <ThemedText variant="caption" numberOfLines={1} style={{ marginTop: 1 }}>
             {subtitle}
           </ThemedText>
-        ) : null}
+        ) : (
+          subtitle
+        )}
       </View>
       {right}
     </Pressable>
