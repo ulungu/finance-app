@@ -95,9 +95,6 @@ export function DebtsView() {
                     >
                       {formatMoney(d.closed ? d.amount : left, d.currency)}
                     </ThemedText>
-                    {!d.closed && d.repaidAmount > 0 && (
-                      <ThemedText variant="caption">{fmt(t.debts.ofTotal, { total: formatMoney(d.amount, d.currency) })}</ThemedText>
-                    )}
                   </View>
                 }
               />

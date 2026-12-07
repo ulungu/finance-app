@@ -2,7 +2,7 @@ import { and, asc, desc, eq } from 'drizzle-orm';
 
 import { db } from '@/db/client';
 import { debts, transactions, type Debt, type NewDebt, type Transaction } from '@/db/schema';
-import { applyRepayment, debtOperationType } from '@/domain/debts';
+import { debtOperationType, remaining } from '@/domain/debts';
 import { newId, nowIso } from '@/domain/id';
 import type { Minor } from '@/domain/money';
 
@@ -25,7 +25,7 @@ export const debtsRepository = {
     return row;
   },
 
-  /** Operations linked to the debt (creation and repayments), newest first. */
+  /** Operations linked to the debt (issue and return), newest first. */
   operations(debtId: string): Promise<Transaction[]> {
     return db
       .select()
@@ -58,31 +58,45 @@ export const debtsRepository = {
     return id;
   },
 
-  /** Partial or full repayment. Returns the amount actually applied (capped by what is left). */
-  async repay(debtId: string, payment: Minor, accountId: string | null, date: string): Promise<Minor> {
-    return db.transaction((tx) => {
+  /** «Долг вернули»: closes the debt and, if an account is given, records the money coming back / going out. */
+  async markRepaid(debtId: string, accountId: string | null, date: string): Promise<void> {
+    db.transaction((tx) => {
       const d = tx.select().from(debts).where(eq(debts.id, debtId)).get();
-      if (!d) return 0;
-      const r = applyRepayment(d, payment);
-      if (r.applied <= 0) return 0;
+      if (!d || d.closed) return;
+      const left = remaining(d);
       tx.update(debts)
-        .set({ repaidAmount: r.repaidAmount, closed: r.closed, updatedAt: nowIso() })
+        .set({ repaidAmount: d.amount, closed: true, updatedAt: nowIso() })
         .where(eq(debts.id, debtId))
         .run();
-      if (accountId) {
+      if (accountId && left > 0) {
         tx.insert(transactions)
           .values({
             id: newId(),
             type: debtOperationType(d.direction, 'repay'),
             date,
             accountId,
-            amount: r.applied,
+            amount: left,
             currency: d.currency,
             debtId,
           })
           .run();
       }
-      return r.applied;
+    });
+  },
+
+  /**
+   * Changes the amount of an open debt (e.g. part was returned) and the amount of the operation
+   * that issued it, so the account balance stays consistent.
+   */
+  async changeAmount(debtId: string, amount: Minor): Promise<void> {
+    db.transaction((tx) => {
+      const d = tx.select().from(debts).where(eq(debts.id, debtId)).get();
+      if (!d || d.closed) return;
+      tx.update(debts).set({ amount, updatedAt: nowIso() }).where(eq(debts.id, debtId)).run();
+      tx.update(transactions)
+        .set({ amount, updatedAt: nowIso() })
+        .where(and(eq(transactions.debtId, debtId), eq(transactions.type, debtOperationType(d.direction, 'create'))))
+        .run();
     });
   },
 

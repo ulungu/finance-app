@@ -1,6 +1,6 @@
 import { Stack, router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Pressable, View } from 'react-native';
+import { Alert, View } from 'react-native';
 
 import { Button, Card, ChipGroup, FormField, ListRow, Screen, ThemedText, ToggleRow } from '@/components';
 import type { Debt } from '@/db/schema';
@@ -8,6 +8,7 @@ import { formatRuDate, parseRuDate, remaining } from '@/domain/debts';
 import { exprFromAmount } from '@/domain/calculator';
 import { formatMoney, parseAmount, toMajor } from '@/domain/money';
 import { humanDate, toIsoDate } from '@/domain/period';
+import { CURRENCY_INFO } from '@/domain/currency';
 import { useDbQuery } from '@/hooks';
 import { fmt, t } from '@/i18n';
 import { accountsRepository } from '@/repositories/accounts';
@@ -20,22 +21,16 @@ const NO_ACCOUNT = '__none__';
 function RepayBlock({ debt }: { debt: Debt }) {
   const theme = useTheme();
   const lent = debt.direction === 'owed_to_me';
-  const left = remaining(debt);
   const { data: accounts } = useDbQuery(() => accountsRepository.list());
   const sameCurrency = (accounts ?? []).filter((a) => a.currency === debt.currency);
-  const [amount, setAmount] = useState(() => exprFromAmount(toMajor(left)));
   const [chosenAccount, setChosenAccount] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const accountId = chosenAccount === NO_ACCOUNT ? null : (chosenAccount ?? sameCurrency[0]?.id ?? null);
 
   async function repay() {
-    const v = parseAmount(amount);
-    if (v == null || v <= 0) return setError(f.amountRequired);
     setSaving(true);
     try {
-      await debtsRepository.repay(debt.id, v, accountId, toIsoDate(new Date()));
-      setAmount('');
+      await debtsRepository.markRepaid(debt.id, accountId, toIsoDate(new Date()));
     } finally {
       setSaving(false);
     }
@@ -46,23 +41,6 @@ function RepayBlock({ debt }: { debt: Debt }) {
       <ThemedText style={{ fontWeight: theme.fontWeight.bold, marginBottom: theme.spacing.md }}>
         {fmt(lent ? f.repayTitleLent : f.repayTitleBorrowed, { name: debt.person })}
       </ThemedText>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: theme.spacing.md }}>
-        <View style={{ flex: 1 }}>
-          <FormField
-            label={fmt(f.repayAmount, { left: formatMoney(left, debt.currency) })}
-            value={amount}
-            onChangeText={(v) => {
-              setAmount(v);
-              setError(null);
-            }}
-            keyboardType="decimal-pad"
-            error={error}
-          />
-        </View>
-        <Pressable onPress={() => setAmount(exprFromAmount(toMajor(left)))} style={{ paddingBottom: theme.spacing.xl }}>
-          <ThemedText style={{ color: theme.colors.primary }}>{f.repayAll}</ThemedText>
-        </Pressable>
-      </View>
       <ThemedText variant="caption" style={{ marginBottom: theme.spacing.sm }}>
         {lent ? f.repayAccountLent : f.repayAccountBorrowed}
       </ThemedText>
@@ -71,8 +49,9 @@ function RepayBlock({ debt }: { debt: Debt }) {
         onChange={setChosenAccount}
         options={[...sameCurrency.map((a) => ({ value: a.id, label: a.name })), { value: NO_ACCOUNT, label: f.noAccount }]}
       />
-      <View style={{ marginTop: theme.spacing.lg }}>
-        <Button title={f.repay} onPress={repay} disabled={saving} />
+      <View style={{ marginTop: theme.spacing.lg, gap: theme.spacing.sm }}>
+        <Button title={`${f.repay}: ${formatMoney(remaining(debt), debt.currency)}`} onPress={repay} disabled={saving} />
+        <ThemedText variant="caption">{f.repayHint}</ThemedText>
       </View>
     </Card>
   );
@@ -81,16 +60,19 @@ function RepayBlock({ debt }: { debt: Debt }) {
 function EditBlock({ debt }: { debt: Debt }) {
   const theme = useTheme();
   const [person, setPerson] = useState(debt.person);
+  const [amount, setAmount] = useState(exprFromAmount(toMajor(debt.amount)));
   const [due, setDue] = useState(formatRuDate(debt.dueDate));
   const [comment, setComment] = useState(debt.comment ?? '');
   const [include, setInclude] = useState(debt.includeInFinances);
-  const [errors, setErrors] = useState<Partial<Record<'person' | 'due', string>>>({});
+  const [errors, setErrors] = useState<Partial<Record<'person' | 'due' | 'amount', string>>>({});
 
   async function save() {
     const dueDate = parseRuDate(due);
+    const value = parseAmount(amount);
     const errs: typeof errors = {};
     if (!person.trim()) errs.person = f.personRequired;
     if (dueDate === undefined) errs.due = f.dueInvalid;
+    if (!debt.closed && (value == null || value <= 0)) errs.amount = f.amountRequired;
     setErrors(errs);
     if (Object.keys(errs).length > 0 || dueDate === undefined) return;
     await debtsRepository.update(debt.id, {
@@ -99,12 +81,28 @@ function EditBlock({ debt }: { debt: Debt }) {
       comment: comment.trim() || null,
       includeInFinances: include,
     });
+    if (!debt.closed && value != null && value !== debt.amount) await debtsRepository.changeAmount(debt.id, value);
     router.back();
   }
 
   return (
     <View>
       <FormField label={f.person} value={person} onChangeText={setPerson} error={errors.person} />
+      {!debt.closed && (
+        <>
+          <FormField
+            label={f.amount}
+            value={amount}
+            onChangeText={setAmount}
+            keyboardType="decimal-pad"
+            suffix={CURRENCY_INFO[debt.currency].symbol}
+            error={errors.amount}
+          />
+          <ThemedText variant="caption" style={{ marginTop: -theme.spacing.sm, marginBottom: theme.spacing.md }}>
+            {f.amountHint}
+          </ThemedText>
+        </>
+      )}
       <FormField label={f.due} value={due} onChangeText={setDue} placeholder="31.12.2026" error={errors.due} />
       <FormField label={f.comment} value={comment} onChangeText={setComment} />
       <ToggleRow label={f.includeInFinances} value={include} onChange={setInclude} />
@@ -167,13 +165,10 @@ export function DebtDetails({ id }: { id: string }) {
         <ThemedText style={{ fontSize: theme.fontSize.xl, color: debt.closed ? theme.colors.textMuted : color }}>
           {formatMoney(debt.closed ? debt.amount : left, debt.currency)}
         </ThemedText>
-        {debt.repaidAmount > 0 && !debt.closed && (
-          <ThemedText variant="caption">{fmt(t.debts.ofTotal, { total: formatMoney(debt.amount, debt.currency) })}</ThemedText>
-        )}
         {debt.closed && <ThemedText variant="caption">{t.debts.closed}</ThemedText>}
       </Card>
 
-      {!debt.closed && <RepayBlock key={`${debt.id}-${debt.repaidAmount}`} debt={debt} />}
+      {!debt.closed && <RepayBlock debt={debt} />}
 
       {ops.length > 0 && (
         <>

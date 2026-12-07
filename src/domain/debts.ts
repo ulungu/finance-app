@@ -11,16 +11,14 @@ export function debtOperationType(direction: DebtDirection, event: 'create' | 'r
   return lent === (event === 'create') ? 'debt_out' : 'debt_in';
 }
 
+/**
+ * Debts are repaid in full only («Долг вернули»). If part was returned, the user lowers the debt amount instead.
+ * repaid_amount is kept in the DB for compatibility; it equals amount once the debt is closed.
+ */
 export function remaining(d: { amount: Minor; repaidAmount: Minor }): Minor {
   return Math.max(d.amount - d.repaidAmount, 0);
 }
 
-/** Applies a repayment; the debt closes when nothing is left. Repayment is capped by the remainder. */
-export function applyRepayment(d: { amount: Minor; repaidAmount: Minor }, payment: Minor): { repaidAmount: Minor; closed: boolean; applied: Minor } {
-  const applied = Math.min(Math.max(payment, 0), remaining(d));
-  const repaidAmount = d.repaidAmount + applied;
-  return { repaidAmount, closed: repaidAmount >= d.amount, applied };
-}
 
 export function isOverdue(dueDate: string | null, today: string): boolean {
   return !!dueDate && dueDate < today;
