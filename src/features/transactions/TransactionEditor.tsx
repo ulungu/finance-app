@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Alert, Pressable, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { EmptyState, Keypad, PickerSheet, SegmentedControl, ThemedText, type IconName, type PickerItem } from '@/components';
@@ -187,7 +187,7 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
 
   if (notFound) {
     return (
-      <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+      <View style={{ minHeight: 320, backgroundColor: theme.colors.background }}>
         <EmptyState icon="file-question-outline" title={tt.notFound} />
       </View>
     );
@@ -195,7 +195,7 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
 
   if (!id && accounts && usable.length === 0) {
     return (
-      <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+      <View style={{ minHeight: 320, backgroundColor: theme.colors.background }}>
         <EmptyState
           icon="wallet-plus-outline"
           title={tt.noAccountsTitle}
@@ -223,12 +223,12 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
       : { label: type === 'income' ? tt.fromCategory : tt.toCategory, item: category, picker: 'category' as const };
   const halves = type === 'income' ? [otherHalf, accountHalf] : [accountHalf, otherHalf];
 
-  const symbol = account ? CURRENCY_INFO[account.currency].symbol : '';
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+    // The sheet is sized to its content (fitToContents), so nothing here may stretch with flex.
+    <View style={{ backgroundColor: theme.colors.background }}>
       {/* Opened as a bottom sheet over the current screen, so the title row lives here. */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.lg }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.md }}>
         <ThemedText variant="title" style={{ flex: 1 }}>
           {id ? tt.edit : tt.new}
         </ThemedText>
@@ -239,7 +239,7 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
         )}
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: theme.spacing.lg, gap: theme.spacing.md }} keyboardShouldPersistTaps="handled">
+      <View style={{ paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.sm, gap: theme.spacing.sm }}>
         <SegmentedControl<EntryType>
           value={type}
           onChange={changeType}
@@ -302,7 +302,7 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
           </View>
         )}
 
-        <View style={{ alignItems: 'center', paddingVertical: theme.spacing.sm }}>
+        <View style={{ alignItems: 'center' }}>
           <ThemedText variant="caption" style={{ color: accent }}>{tt.types[type]}</ThemedText>
           <ThemedText style={{ fontSize: theme.fontSize.xxl + 6, fontWeight: theme.fontWeight.bold, color: accent }}>
             {formatMoney(amountMinor, account?.currency)}
@@ -387,12 +387,9 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
               : ERROR_TEXT[error]}
           </ThemedText>
         )}
-      </ScrollView>
+      </View>
 
       <View style={{ padding: theme.spacing.md, paddingBottom: insets.bottom + theme.spacing.md }}>
-        <ThemedText variant="caption" style={{ textAlign: 'right', marginBottom: theme.spacing.xs }}>
-          {symbol}
-        </ThemedText>
         <Keypad onKey={onKey} onSubmit={save} accent={accent} submitDisabled={saving} />
       </View>
 

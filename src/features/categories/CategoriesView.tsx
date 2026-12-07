@@ -139,7 +139,7 @@ function CategoryGrid({ tiles, donut }: { tiles: ReactNode[]; donut: ReactNode }
       <Row>{[0, 1, 2, 3].map(at)}</Row>
       <Row>
         <View style={{ flex: 1 }}>{[4, 6, 8].map(at)}</View>
-        <View style={{ flex: 2, alignItems: 'center', justifyContent: 'center' }}>{donut}</View>
+        <View style={{ flex: 2, alignItems: 'center', justifyContent: 'flex-start', paddingTop: 20 }}>{donut}</View>
         <View style={{ flex: 1 }}>{[5, 7, 9].map(at)}</View>
       </Row>
       {restRows.map((r, i) => (

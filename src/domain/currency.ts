@@ -11,7 +11,7 @@ export interface CurrencyInfo {
 }
 
 export const CURRENCY_INFO: Record<CurrencyCode, CurrencyInfo> = {
-  PRB: { code: 'PRB', symbol: 'руб. ПМР', name: 'Приднестровский рубль' },
+  PRB: { code: 'PRB', symbol: 'PRB', name: 'Приднестровский рубль' },
   USD: { code: 'USD', symbol: '$', name: 'Доллар США' },
   EUR: { code: 'EUR', symbol: '€', name: 'Евро' },
   MDL: { code: 'MDL', symbol: 'L', name: 'Молдавский лей' },

@@ -56,7 +56,7 @@ function RootStack() {
           options={{
             // Bottom sheet over the current screen, as in the prototype.
             presentation: 'formSheet',
-            sheetAllowedDetents: [0.92],
+            sheetAllowedDetents: 'fitToContents',
             sheetGrabberVisible: true,
             sheetCornerRadius: 24,
             headerShown: false,
