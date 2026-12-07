@@ -2,6 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import type { ComponentProps } from 'react';
 import { View, type ColorValue } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TopBar } from '@/components';
 import { t } from '@/i18n';
@@ -34,12 +35,15 @@ function TabIconView({ name, color, focused }: { name: IconName; color?: string;
 
 export default function TabsLayout() {
   const theme = useTheme();
+  // Edge-to-edge: the bar must grow by the system navigation area, or the icons get squeezed out
+  // and the tabs end up under the phone's back/home buttons.
+  const insets = useSafeAreaInsets();
   return (
     <Tabs
       screenOptions={{
         header: ({ options }) => <TopBar right={options.headerRight?.({ tintColor: theme.colors.text, canGoBack: false })} />,
         sceneStyle: { backgroundColor: theme.colors.background },
-        tabBarStyle: { backgroundColor: theme.colors.surface, borderTopColor: theme.colors.border, height: 64, paddingTop: 6 },
+        tabBarStyle: { backgroundColor: theme.colors.surface, borderTopColor: theme.colors.border, height: 64 + insets.bottom, paddingTop: 6, paddingBottom: insets.bottom + 6 },
         tabBarActiveTintColor: theme.colors.text,
         tabBarInactiveTintColor: theme.colors.textMuted,
         tabBarLabelStyle: { fontFamily: fontFamilyFor('500'), fontSize: theme.fontSize.xs, marginTop: 2 },
