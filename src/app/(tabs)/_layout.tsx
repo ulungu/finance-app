@@ -19,15 +19,23 @@ function tabIcon(name: IconName) {
 /** Active tab icon sits in a tinted pill, as in the prototype. */
 function TabIconView({ name, color, focused }: { name: IconName; color?: string; focused: boolean }) {
   const theme = useTheme();
+  // The tab bar gives the icon a box of its own size, so padding would squeeze the glyph out:
+  // the pill is drawn behind the icon, overflowing that box instead.
   return (
-    <View
-      style={{
-        paddingHorizontal: 16,
-        paddingVertical: 4,
-        borderRadius: 16,
-        backgroundColor: focused ? theme.colors.primarySoft : 'transparent',
-      }}
-    >
+    <View style={{ width: 22, height: 22, alignItems: 'center', justifyContent: 'center' }}>
+      {focused && (
+        <View
+          style={{
+            position: 'absolute',
+            left: -17,
+            right: -17,
+            top: -5,
+            bottom: -5,
+            borderRadius: 16,
+            backgroundColor: theme.colors.primarySoft,
+          }}
+        />
+      )}
       <MaterialCommunityIcons name={name} color={focused ? theme.colors.primary : color} size={22} />
     </View>
   );
