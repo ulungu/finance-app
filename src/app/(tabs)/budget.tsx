@@ -1,11 +1,10 @@
-import { PeriodSwitcher, Placeholder, Screen } from '@/components';
-import { t } from '@/i18n';
+import { Screen } from '@/components';
+import { BudgetView } from '@/features/budget/BudgetView';
 
 export default function BudgetScreen() {
   return (
     <Screen>
-      <PeriodSwitcher />
-      <Placeholder title={t.tabs.budget} note="План и факт по категориям (версия 2)" />
+      <BudgetView />
     </Screen>
   );
 }

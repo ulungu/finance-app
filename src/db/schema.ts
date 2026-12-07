@@ -119,13 +119,18 @@ export const debts = sqliteTable('debts', {
   ...syncColumns,
 });
 
-/** Monthly limits (v2). `month` is "YYYY-MM"; categoryId null = overall expense budget. */
+/**
+ * Monthly plan, in the main currency. `month` is "YYYY-MM".
+ * A row targets either a category (expense limit or expected income) or a savings account (planned deposit).
+ * A value stays in force for later months until a newer row for the same target replaces it.
+ */
 export const budgets = sqliteTable(
   'budgets',
   {
     id: text('id').primaryKey(),
     month: text('month').notNull(),
     categoryId: text('category_id'),
+    accountId: text('account_id'),
     limitAmount: integer('limit_amount').notNull(),
     ...syncColumns,
   },

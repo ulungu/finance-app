@@ -1,6 +1,8 @@
 import { View } from 'react-native';
 
-import { Card, ThemedText } from '@/components';
+import { router } from 'expo-router';
+
+import { Card, EmptyState, ThemedText } from '@/components';
 import { computeFinances } from '@/domain/finances';
 import { formatMoney } from '@/domain/money';
 import { useDbQuery, useMainCurrency, useRates } from '@/hooks';
@@ -50,9 +52,13 @@ export function FinancesView() {
 
   if (s.rows.length === 0) {
     return (
-      <Card style={{ padding: theme.spacing.lg }}>
-        <ThemedText variant="caption">{t.finances.empty}</ThemedText>
-      </Card>
+      <EmptyState
+        icon="scale-balance"
+        title={t.finances.emptyTitle}
+        text={t.finances.empty}
+        action={t.accounts.add}
+        onAction={() => router.push({ pathname: '/account/[id]', params: { id: 'new' } })}
+      />
     );
   }
 

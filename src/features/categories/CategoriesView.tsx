@@ -6,6 +6,7 @@ import { Pressable, View } from 'react-native';
 import { Card, Donut, IconBadge, ListRow, PeriodSwitcher, ThemedText, type IconName } from '@/components';
 import type { Category } from '@/db/schema';
 import { formatMoneyWhole } from '@/domain/money';
+import { toIsoDate } from '@/domain/period';
 import type { CategoryKind } from '@/domain/types';
 import { useDbQuery } from '@/hooks';
 import { fmt, t } from '@/i18n';
@@ -151,11 +152,9 @@ export function CategoriesView({ editing }: { editing: boolean }) {
   const other: CategoryKind = kind === 'expense' ? 'income' : 'expense';
 
   const { data: all } = useDbQuery(() => categoriesRepository.listTopLevel(kind, { includeArchived: true }), [kind]);
-  const month = period.from?.slice(0, 7) ?? null;
-  const { data: budgets } = useDbQuery(
-    () => (month ? budgetsRepository.forMonth(month) : Promise.resolve(new Map<string, number>())),
-    [month],
-  );
+  // Budgets are monthly: use the month the selected period starts in (or the current one for «всё время»).
+  const month = (period.from ?? toIsoDate(new Date())).slice(0, 7);
+  const { data: budgets } = useDbQuery(() => budgetsRepository.limitsFor(month), [month]);
   const list = all?.filter((c) => !c.archived) ?? [];
   const archived = all?.filter((c) => c.archived) ?? [];
   const totals = useCategoryTotals(kind);

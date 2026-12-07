@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
-import { Card, IconBadge, ListRow, SegmentedControl, ThemedText } from '@/components';
+import { Card, EmptyState, IconBadge, ListRow, SegmentedControl, ThemedText } from '@/components';
 import { sumInCurrency } from '@/domain/accounts';
 import { formatRuDate, isOverdue, remaining } from '@/domain/debts';
 import { formatMoney } from '@/domain/money';
@@ -66,9 +66,17 @@ export function DebtsView() {
       />
 
       {list.length === 0 ? (
-        <ThemedText variant="caption" style={{ textAlign: 'center', marginTop: theme.spacing.xl }}>
-          {tab === 'active' ? t.debts.emptyActive : t.debts.emptyClosed}
-        </ThemedText>
+        tab === 'active' ? (
+          <EmptyState
+            icon="handshake-outline"
+            title={t.debts.emptyActiveTitle}
+            text={t.debts.emptyActive}
+            action={t.debts.add}
+            onAction={() => router.push('/debt/new')}
+          />
+        ) : (
+          <EmptyState icon="check-circle-outline" title={t.debts.emptyClosedTitle} text={t.debts.emptyClosed} />
+        )
       ) : (
         <Card>
           {list.map((d) => {

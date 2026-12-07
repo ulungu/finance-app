@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Keypad, PickerSheet, SegmentedControl, ThemedText, type IconName, type PickerItem } from '@/components';
+import { EmptyState, Keypad, PickerSheet, SegmentedControl, ThemedText, type IconName, type PickerItem } from '@/components';
 import { evaluate, exprFromAmount, hasOperator, pressKey, type CalcKey } from '@/domain/calculator';
 import { CURRENCY_INFO } from '@/domain/currency';
 import { formatMoney, parseAmount, toMajor, toMinor, type Minor } from '@/domain/money';
@@ -187,8 +187,22 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
 
   if (notFound) {
     return (
-      <View style={{ flex: 1, padding: theme.spacing.lg }}>
-        <ThemedText>{tt.notFound}</ThemedText>
+      <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+        <EmptyState icon="file-question-outline" title={tt.notFound} />
+      </View>
+    );
+  }
+
+  if (!id && accounts && usable.length === 0) {
+    return (
+      <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
+        <EmptyState
+          icon="wallet-plus-outline"
+          title={tt.noAccountsTitle}
+          text={tt.noAccounts}
+          action={t.accounts.add}
+          onAction={() => router.replace({ pathname: '/account/[id]', params: { id: 'new' } })}
+        />
       </View>
     );
   }

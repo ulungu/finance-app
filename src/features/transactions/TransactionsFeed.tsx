@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { Card, PeriodSwitcher, ThemedText } from '@/components';
+import { Card, EmptyState, PeriodSwitcher, ThemedText } from '@/components';
 import { EMPTY_FILTER, groupByDay, isFilterActive, matchesFilter, totals, type FeedFilter } from '@/domain/feed';
 import { formatMoney } from '@/domain/money';
 import { addDays, toIsoDate } from '@/domain/period';
@@ -110,9 +110,17 @@ export function TransactionsFeed({ filterOpen, setFilterOpen }: { filterOpen: bo
       )}
 
       {txs && groups.length === 0 && (
-        <ThemedText variant="caption" style={{ textAlign: 'center', marginTop: theme.spacing.xxl, lineHeight: 20 }}>
-          {active ? t.feed.emptyFiltered : t.feed.empty}
-        </ThemedText>
+        active ? (
+          <EmptyState
+            icon="filter-remove-outline"
+            title={t.feed.emptyFilteredTitle}
+            text={t.feed.emptyFiltered}
+            action={t.feed.resetFilter}
+            onAction={() => setFilter(EMPTY_FILTER)}
+          />
+        ) : (
+          <EmptyState icon="receipt-text-outline" title={t.feed.emptyTitle} text={t.feed.empty} />
+        )
       )}
 
       {groups.length > 0 && (

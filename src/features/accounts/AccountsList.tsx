@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { Card, CardHeader, IconBadge, ListRow, ThemedText } from '@/components';
+import { Card, CardHeader, EmptyState, IconBadge, ListRow, ThemedText } from '@/components';
 import { ACCOUNT_GROUPS, sumInCurrency } from '@/domain/accounts';
 import { CURRENCY_INFO, type CurrencyCode } from '@/domain/currency';
 import { formatMoney } from '@/domain/money';
@@ -84,9 +84,13 @@ export function AccountsList() {
       )}
 
       {active.length === 0 && (
-        <Card style={{ padding: theme.spacing.lg }}>
-          <ThemedText variant="caption">{t.accounts.empty}</ThemedText>
-        </Card>
+        <EmptyState
+          icon="wallet-outline"
+          title={t.accounts.emptyTitle}
+          text={t.accounts.empty}
+          action={t.accounts.add}
+          onAction={() => router.push({ pathname: '/account/[id]', params: { id: 'new' } })}
+        />
       )}
 
       {ACCOUNT_GROUPS.map(({ type, title }) => {
@@ -107,9 +111,11 @@ export function AccountsList() {
         );
       })}
 
-      <Card>
-        <AddRow title={t.accounts.add} onPress={() => router.push({ pathname: '/account/[id]', params: { id: 'new' } })} />
-      </Card>
+      {active.length > 0 && (
+        <Card>
+          <AddRow title={t.accounts.add} onPress={() => router.push({ pathname: '/account/[id]', params: { id: 'new' } })} />
+        </Card>
+      )}
 
       {archived.length > 0 && (
         <View>

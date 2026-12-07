@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { Card, Donut, IconBadge, PeriodSwitcher, ThemedText } from '@/components';
+import { Card, Donut, EmptyState, IconBadge, PeriodSwitcher, ThemedText } from '@/components';
 import { formatMoney } from '@/domain/money';
 import { computeOverview, type OverviewKind } from '@/domain/overview';
 import { useMainCurrency, useRates } from '@/hooks';
@@ -87,9 +87,7 @@ export function OverviewView() {
       </Card>
 
       {o.top.length === 0 ? (
-        <ThemedText variant="caption" style={{ textAlign: 'center', marginTop: theme.spacing.lg }}>
-          {t.overview.empty}
-        </ThemedText>
+        <EmptyState compact icon="chart-bar" title={t.overview.emptyTitle} text={t.overview.empty} />
       ) : (
         <Card style={{ paddingVertical: theme.spacing.sm }}>
           {top.map((row) => {
