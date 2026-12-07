@@ -18,3 +18,5 @@ export * from './PickerSheet';
 export * from './AccountHeader';
 export * from './TopBar';
 export * from './EmptyState';
+export * from './PinPad';
+export * from './SideMenu';

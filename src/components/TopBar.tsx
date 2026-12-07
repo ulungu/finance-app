@@ -1,12 +1,12 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { router } from 'expo-router';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '@/theme';
 import { AccountHeader } from './AccountHeader';
 import type { IconName } from './IconBadge';
+import { SideMenu } from './SideMenu';
 
 /** Round 44px icon button used in the top bar (prototype `.ib`). */
 export function HeaderIconButton({ icon, onPress, active = false }: { icon: string; onPress: () => void; active?: boolean }) {
@@ -29,10 +29,11 @@ export function HeaderIconButton({ icon, onPress, active = false }: { icon: stri
   );
 }
 
-/** Tab header: profile/settings on the left, «Все счета» + total in the center, a per-tab action on the right. */
+/** Tab header: profile menu on the left, «Все счета» + total in the center, a per-tab action on the right. */
 export function TopBar({ right }: { right?: ReactNode }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const [menuOpen, setMenuOpen] = useState(false);
   return (
     <View
       style={{
@@ -44,11 +45,12 @@ export function TopBar({ right }: { right?: ReactNode }) {
         backgroundColor: theme.colors.background,
       }}
     >
-      <HeaderIconButton icon="account-circle-outline" onPress={() => router.push('/settings')} />
+      <HeaderIconButton icon="account-circle-outline" onPress={() => setMenuOpen(true)} />
       <View style={{ flex: 1, alignItems: 'center' }}>
         <AccountHeader />
       </View>
       <View style={{ width: 44, alignItems: 'center' }}>{right}</View>
+      {menuOpen && <SideMenu onClose={() => setMenuOpen(false)} />}
     </View>
   );
 }

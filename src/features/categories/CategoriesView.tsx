@@ -97,7 +97,7 @@ function AddTile({ kind }: { kind: CategoryKind }) {
           borderRadius: RING / 2,
           borderWidth: 2,
           borderStyle: 'dashed',
-          borderColor: '#C9C6D8',
+          borderColor: theme.colors.outline,
           alignItems: 'center',
           justifyContent: 'center',
         }}

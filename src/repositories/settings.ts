@@ -11,6 +11,8 @@ export interface SettingsMap {
   theme: ThemePreference;
   ratesUpdatedAt: string | null;
   lastBackupAt: string | null;
+  /** "salt:sha256(salt + pin)", null when the PIN lock is off. */
+  pin: string | null;
 }
 
 export const settingsRepository = {

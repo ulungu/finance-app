@@ -1,5 +1,5 @@
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavigationThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
@@ -7,6 +7,7 @@ import { DatabaseProvider } from '@/db/DatabaseProvider';
 import { t } from '@/i18n';
 import { refreshRatesIfStale } from '@/services/rates/ratesService';
 import { FiltersProvider } from '@/state/FiltersProvider';
+import { LockProvider } from '@/state/LockProvider';
 import { settingsRepository } from '@/repositories/settings';
 import { FONT_ASSETS, fontFamilyFor, ThemeProvider, useTheme, useThemeContext } from '@/theme';
 
@@ -20,8 +21,22 @@ function RootStack() {
     void settingsRepository.get('theme').then((p) => p && setPreference(p));
   }, [setPreference]);
 
+  // Navigation containers (tab bar, modals, screen backgrounds) follow the app palette in both themes.
+  const base = theme.dark ? DarkTheme : DefaultTheme;
+  const navigationTheme = {
+    ...base,
+    colors: {
+      ...base.colors,
+      primary: theme.colors.primary,
+      background: theme.colors.background,
+      card: theme.colors.surface,
+      text: theme.colors.text,
+      border: theme.colors.border,
+    },
+  };
+
   return (
-    <>
+    <NavigationThemeProvider value={navigationTheme}>
       <StatusBar style={theme.dark ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
@@ -39,8 +54,10 @@ function RootStack() {
         <Stack.Screen name="category/[id]" options={{ title: t.categories.form.editTitle }} />
         <Stack.Screen name="debt/[id]" options={{ title: t.debts.form.title }} />
         <Stack.Screen name="settings" options={{ title: t.settings.title }} />
+        <Stack.Screen name="data" options={{ title: t.data.title }} />
+        <Stack.Screen name="about" options={{ title: t.about.title }} />
       </Stack>
-    </>
+    </NavigationThemeProvider>
   );
 }
 
@@ -50,9 +67,11 @@ export default function RootLayout() {
   return (
     <ThemeProvider>
       <DatabaseProvider>
-        <FiltersProvider>
-          <RootStack />
-        </FiltersProvider>
+        <LockProvider>
+          <FiltersProvider>
+            <RootStack />
+          </FiltersProvider>
+        </LockProvider>
       </DatabaseProvider>
     </ThemeProvider>
   );

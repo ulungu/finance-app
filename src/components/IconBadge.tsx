@@ -2,6 +2,8 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
 import { View } from 'react-native';
 
+import { useTheme } from '@/theme';
+
 export type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
 /**
@@ -25,6 +27,7 @@ export function IconBadge({
   background?: string;
   star?: boolean;
 }) {
+  const theme = useTheme();
   return (
     <View
       style={{
@@ -48,7 +51,7 @@ export function IconBadge({
             borderRadius: 9,
             backgroundColor: '#F2B233',
             borderWidth: 2,
-            borderColor: '#FFFFFF',
+            borderColor: theme.colors.surface,
             alignItems: 'center',
             justifyContent: 'center',
           }}
