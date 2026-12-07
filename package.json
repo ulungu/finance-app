@@ -35,13 +35,15 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
-    "start": "expo start",
+    "start": "expo start --go",
     "android": "expo start --android",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
     "db:generate": "drizzle-kit generate",
-    "doctor": "npx expo-doctor"
+    "doctor": "npx expo-doctor",
+    "start:tunnel": "expo start --go --tunnel",
+    "start:dev": "expo start --dev-client"
   },
   "private": true
 }

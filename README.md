@@ -14,7 +14,9 @@ Android, один телефон, данные локально в SQLite. Пл�
 
 ```
 npm install
-npm start          # dev-сервер; открыть в Expo Go или dev-сборке на телефоне
+npm start          # dev-сервер для Expo Go (сканировать QR из самого Expo Go)
+npm run start:tunnel  # то же, если телефон в другой сети
+npm run start:dev  # для dev-сборки (нужна для входа в Google)
 npm run typecheck  # проверка типов
 ```
 
