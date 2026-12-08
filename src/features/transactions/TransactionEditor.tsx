@@ -207,15 +207,16 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
 
   const soft = { expense: theme.colors.expenseSoft, income: theme.colors.incomeSoft, transfer: theme.colors.primarySoft }[type];
   const ink = { expense: theme.colors.expenseInk, income: theme.colors.incomeInk, transfer: theme.colors.primaryInk }[type];
-  const tabColor = { expense: theme.colors.expense, income: theme.colors.income, transfer: theme.colors.primary }[type];
-
+  
   const accountItems = (excludeId?: string | null): PickerItem[] =>
     (accounts ?? [])
       .filter((a) => !a.archived && a.id !== excludeId)
       .map((a) => ({ id: a.id, title: a.name, icon: a.icon, color: a.color, right: formatMoney(a.balance, a.currency) }));
-  const categoryItems: PickerItem[] = (categories ?? [])
+  // No expense/income switch: expense categories first, then income ones marked as such;
+  // picking an income category makes the operation an income.
+  const categoryItems: PickerItem[] = (allCategories ?? [])
     .filter((c) => !c.archived)
-    .map((c) => ({ id: c.id, title: c.name, icon: c.icon, color: c.color }));
+    .map((c) => ({ id: c.id, title: c.name, icon: c.icon, color: c.color, right: c.kind === 'income' ? tt.types.income : undefined }));
   const today = toIsoDate(new Date());
   const dateItems: PickerItem[] = Array.from({ length: 31 }, (_, i) => {
     const d = addDays(today, -i);
@@ -239,14 +240,6 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
     fontSize: 15,
   } as const;
 
-  function switchType(next: EntryType | 'debt') {
-    if (next === 'debt') return inline ? router.push('/debt/new') : router.replace('/debt/new');
-    setType(next);
-    setError(null);
-    setRateText(null);
-    setCredited(null);
-  }
-
   const dateLabel = (() => {
     const [y, m, d] = date.split('-').map(Number) as [number, number, number];
     const short = new Date(y, m - 1, d).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }).replace('.', '');
@@ -259,67 +252,6 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
     <View style={{ backgroundColor: inline ? 'transparent' : theme.colors.surface }}>
       {!inline && <SheetGrabber />}
       <View style={{ paddingHorizontal: inline ? 0 : 14, paddingTop: inline ? 0 : 4, gap: 8 }}>
-        <View
-          accessibilityRole="tablist"
-          style={{ flexDirection: 'row', gap: 4, backgroundColor: inline ? theme.colors.surface : theme.colors.muted, borderRadius: 20, padding: 3 }}
-        >
-          {(['expense', 'income', 'transfer', 'debt'] as const).map((k) => {
-            const on = k === type;
-            const disabled = Boolean(id) && k !== type;
-            return (
-              <Pressable
-                key={k}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: on, disabled }}
-                disabled={disabled}
-                onPress={() => switchType(k)}
-                style={{
-                  flex: 1,
-                  height: inline ? 38 : 34,
-                  borderRadius: 17,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: on ? tabColor : 'transparent',
-                  opacity: disabled ? 0.4 : 1,
-                }}
-              >
-                <ThemedText style={{ fontSize: 14, fontWeight: on ? '600' : '500', color: on ? theme.colors.onPrimary : theme.colors.textMuted }}>
-                  {k === 'debt' ? tt.debtTab : tt.types[k]}
-                </ThemedText>
-              </Pressable>
-            );
-          })}
-        </View>
-
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 10,
-            backgroundColor: soft,
-            borderRadius: 20,
-            paddingVertical: 8,
-            paddingHorizontal: 14,
-            minHeight: 64,
-          }}
-        >
-          <View style={{ flexShrink: 1 }}>
-            <ThemedText style={{ fontSize: 13, color: ink }}>{tt.amountOf[type]}</ThemedText>
-            <ThemedText numberOfLines={1} style={{ fontSize: 13, color: ink }}>{hasOperator(expr) ? expr : ' '}</ThemedText>
-          </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-            <ThemedText style={{ fontSize: 38, lineHeight: 44, fontWeight: '600', letterSpacing: -1, color: ink }}>
-              {formatNumber(amountMajor)}
-            </ThemedText>
-            {account && (
-              <View style={{ height: 30, paddingHorizontal: 10, borderRadius: 15, backgroundColor: theme.colors.surface, justifyContent: 'center' }}>
-                <ThemedText style={{ fontSize: 13, fontWeight: '600' }}>{CURRENCY_INFO[account.currency].symbol}</ThemedText>
-              </View>
-            )}
-          </View>
-        </View>
-
         <View style={{ flexDirection: 'row', gap: 6 }}>
           {halves.map((h) => (
             <Pressable
@@ -378,6 +310,35 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
             })}
           </ScrollView>
         )}
+
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+            backgroundColor: soft,
+            borderRadius: 20,
+            paddingVertical: 8,
+            paddingHorizontal: 14,
+            minHeight: 64,
+          }}
+        >
+          <View style={{ flexShrink: 1 }}>
+            <ThemedText style={{ fontSize: 13, color: ink }}>{tt.amountOf[type]}</ThemedText>
+            <ThemedText numberOfLines={1} style={{ fontSize: 13, color: ink }}>{hasOperator(expr) ? expr : ' '}</ThemedText>
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+            <ThemedText style={{ fontSize: 38, lineHeight: 44, fontWeight: '600', letterSpacing: -1, color: ink }}>
+              {formatNumber(amountMajor)}
+            </ThemedText>
+            {account && (
+              <View style={{ height: 30, paddingHorizontal: 10, borderRadius: 15, backgroundColor: theme.colors.surface, justifyContent: 'center' }}>
+                <ThemedText style={{ fontSize: 13, fontWeight: '600' }}>{CURRENCY_INFO[account.currency].symbol}</ThemedText>
+              </View>
+            )}
+          </View>
+        </View>
 
         {cross && account && toAccount && (
           <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -485,6 +446,8 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
         items={categoryItems}
         onClose={() => setPicker(null)}
         onPick={(pid) => {
+          const kind = allCategories?.find((c) => c.id === pid)?.kind;
+          if (kind && type !== 'transfer') setType(kind === 'income' ? 'income' : 'expense');
           setCategoryId(pid);
           setSubcategoryId(null);
           setError(null);

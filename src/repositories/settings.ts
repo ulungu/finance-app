@@ -31,9 +31,10 @@ export const settingsRepository = {
 
   async set<K extends keyof SettingsMap>(key: K, value: SettingsMap[K]): Promise<void> {
     const json = JSON.stringify(value);
-    await db
-      .insert(settings)
-      .values({ key, value: json })
-      .onConflictDoUpdate({ target: settings.key, set: { value: json } });
+    // No upsert here: SQLite lets an upsert's ON CONFLICT override the sync triggers'
+    // INSERT OR REPLACE into sync_outbox, which then fails with a UNIQUE error.
+    const [row] = await db.select({ key: settings.key }).from(settings).where(eq(settings.key, key));
+    if (row) await db.update(settings).set({ value: json }).where(eq(settings.key, key));
+    else await db.insert(settings).values({ key, value: json });
   },
 };

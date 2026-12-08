@@ -37,12 +37,10 @@ export const ratesRepository = {
   },
 
   async save(date: string, currency: CurrencyCode, rateToPrb: number, source: RateSource): Promise<void> {
-    await db
-      .insert(rates)
-      .values({ date, currency, rateToPrb, source })
-      .onConflictDoUpdate({
-        target: [rates.date, rates.currency],
-        set: { rateToPrb, source, updatedAt: nowIso() },
-      });
+    // No upsert: see settingsRepository.set (sync triggers and ON CONFLICT do not mix).
+    const where = and(eq(rates.date, date), eq(rates.currency, currency));
+    const [row] = await db.select({ date: rates.date }).from(rates).where(where);
+    if (row) await db.update(rates).set({ rateToPrb, source, updatedAt: nowIso() }).where(where);
+    else await db.insert(rates).values({ date, currency, rateToPrb, source });
   },
 };

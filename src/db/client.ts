@@ -26,14 +26,21 @@ if (Platform.OS !== 'web') real = openNow();
 /** Waits until the database can be used (web: the SQLite worker has loaded). */
 export async function prepareDatabase(): Promise<void> {
   if (real) return;
-  await openDatabaseAsync(DATABASE_NAME);
+  // Wait for the worker with a throwaway in-memory database: opening finance.db twice would
+  // take a second OPFS access handle on the same file, which the browser refuses.
+  const probe = await openDatabaseAsync(':memory:');
+  await probe.closeAsync();
   real = openNow();
 }
 
 /** The app database. On the web it may only be touched after prepareDatabase() has resolved. */
 export const db: Db = new Proxy({} as Db, {
   get(_target, key) {
-    if (!real) throw new Error('Database is not ready yet');
+    if (!real) {
+      // Dev tools (fast refresh) inspect module exports before the database is open.
+      if (typeof key === 'symbol' || key.startsWith('$$') || key.startsWith('__')) return undefined;
+      throw new Error('Database is not ready yet');
+    }
     const value = (real as unknown as Record<PropertyKey, unknown>)[key];
     return typeof value === 'function' ? (value as (...a: unknown[]) => unknown).bind(real) : value;
   },
