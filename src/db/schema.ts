@@ -154,6 +154,32 @@ export const rates = sqliteTable(
 export const settings = sqliteTable('settings', {
   key: text('key').primaryKey(),
   value: text('value').notNull(),
+  /** Set by a trigger when a synced (portable) setting changes; see drizzle/0002 and services/sync. */
+  updatedAt: text('updated_at').notNull().default('1970-01-01T00:00:00.000Z'),
+});
+
+/**
+ * Rows changed on this phone and not yet sent to Supabase. Filled by SQLite triggers (drizzle/0002),
+ * so repositories need no changes. `rowKey` is the id; for rates "date|currency", for settings the key.
+ * `version` grows with every change, so a row edited again while a push is in flight stays queued.
+ */
+export const syncOutbox = sqliteTable(
+  'sync_outbox',
+  {
+    tbl: text('tbl').notNull(),
+    rowKey: text('row_key').notNull(),
+    version: integer('version').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.tbl, t.rowKey] })],
+);
+
+/**
+ * Device-bound sync bookkeeping (user the data is linked to, last pull time, ...).
+ * While a row with key "applying" exists the outbox triggers are silent: used when writing rows from the cloud.
+ */
+export const syncState = sqliteTable('sync_state', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
 });
 
 export type Account = typeof accounts.$inferSelect;

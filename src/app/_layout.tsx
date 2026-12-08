@@ -10,6 +10,7 @@ import { FiltersProvider } from '@/state/FiltersProvider';
 import { GoogleProvider } from '@/state/GoogleProvider';
 import { LockProvider } from '@/state/LockProvider';
 import { PrefsProvider } from '@/state/PrefsProvider';
+import { SyncProvider } from '@/state/SyncProvider';
 import { settingsRepository } from '@/repositories/settings';
 import { FONT_ASSETS, fontFamilyFor, ThemeProvider, useTheme, useThemeContext } from '@/theme';
 
@@ -82,11 +83,13 @@ export default function RootLayout() {
       <DatabaseProvider>
         <LockProvider>
           <GoogleProvider>
-            <PrefsProvider>
-              <FiltersProvider>
-                <RootStack />
-              </FiltersProvider>
-            </PrefsProvider>
+            <SyncProvider>
+              <PrefsProvider>
+                <FiltersProvider>
+                  <RootStack />
+                </FiltersProvider>
+              </PrefsProvider>
+            </SyncProvider>
           </GoogleProvider>
         </LockProvider>
       </DatabaseProvider>

@@ -1,0 +1,167 @@
+/**
+ * Supabase account and sync state for the UI (side menu status, sign-in screen, "Синхронизировать" button).
+ *
+ * Sync runs: on start, when the app comes back to the screen, a few seconds after a local change,
+ * every few minutes while open, and on `syncNow()`. Without network it just retries later.
+ *
+ * First sign-in on a phone: if both the phone and the cloud already have data, `linkChoice` is set and the UI
+ * must ask the person and call `link('merge' | 'cloud' | 'phone')`. Otherwise linking happens by itself.
+ */
+import { addDatabaseChangeListener } from 'expo-sqlite';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AppState } from 'react-native';
+
+import { cloudAuth, type CloudUser } from '@/services/supabase/auth';
+import { syncService, type LinkInfo, type LinkMode, type SyncOutcome } from '@/services/sync/syncService';
+
+const AFTER_CHANGE_MS = 3_000;
+const PERIODIC_MS = 5 * 60_000;
+
+export type SyncStatus = 'off' | 'idle' | 'syncing' | 'error';
+
+interface SyncContextValue {
+  /** False when the Supabase keys are not in .env.local: sync is hidden, the app works on the phone only. */
+  configured: boolean;
+  user: CloudUser | null;
+  status: SyncStatus;
+  /** Last error text (network, server), cleared by the next successful sync. */
+  error: string | null;
+  lastSyncAt: string | null;
+  /** Changes made on the phone and not yet in the cloud. */
+  pending: number;
+  /** Set when the first sync needs the person's choice (both sides have data). */
+  linkChoice: LinkInfo | null;
+  signInWithGoogle: () => Promise<CloudUser | null>;
+  signInWithEmail: (email: string, password: string) => Promise<CloudUser>;
+  /** Null result: confirm the address from the letter, then sign in. */
+  signUpWithEmail: (email: string, password: string) => Promise<CloudUser | null>;
+  signOut: () => Promise<void>;
+  syncNow: () => Promise<void>;
+  link: (mode: LinkMode) => Promise<void>;
+}
+
+const SyncContext = createContext<SyncContextValue | null>(null);
+
+function message(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
+export function SyncProvider({ children }: { children: ReactNode }) {
+  const configured = cloudAuth.isConfigured();
+  const [user, setUser] = useState<CloudUser | null>(null);
+  const [status, setStatus] = useState<SyncStatus>(configured ? 'idle' : 'off');
+  const [error, setError] = useState<string | null>(null);
+  const [lastSyncAt, setLastSyncAt] = useState<string | null>(null);
+  const [pending, setPending] = useState(0);
+  const [linkChoice, setLinkChoice] = useState<LinkInfo | null>(null);
+  const userRef = useRef<CloudUser | null>(null);
+
+  const refreshCounters = useCallback(async () => {
+    setPending(await syncService.pendingCount());
+    setLastSyncAt((await syncService.lastSyncAt()) ?? null);
+  }, []);
+
+  const run = useCallback(
+    async (action: () => Promise<SyncOutcome>) => {
+      if (!configured || !userRef.current) return;
+      setStatus('syncing');
+      try {
+        let outcome = await action();
+        if (outcome.kind === 'needsLink') {
+          const info = await syncService.inspectLink();
+          if (info.suggested) outcome = await syncService.link(info.suggested);
+          else setLinkChoice(info);
+        }
+        if (outcome.kind === 'done') {
+          setLinkChoice(null);
+          setError(null);
+        }
+        setStatus('idle');
+      } catch (e) {
+        setError(message(e));
+        setStatus('error');
+      }
+      await refreshCounters();
+    },
+    [configured, refreshCounters],
+  );
+
+  const syncNow = useCallback(() => run(() => syncService.syncNow()), [run]);
+  const link = useCallback((mode: LinkMode) => run(() => syncService.link(mode)), [run]);
+
+  // Session: restore on start, follow sign-in / sign-out.
+  useEffect(() => {
+    if (!configured) return;
+    void cloudAuth.currentUser().then((u) => {
+      void refreshCounters();
+      userRef.current = u;
+      setUser(u);
+      if (u) void syncNow();
+    });
+    return cloudAuth.onChange((u) => {
+      const changed = u?.id !== userRef.current?.id;
+      userRef.current = u;
+      setUser(u);
+      if (changed && u) void syncNow();
+    });
+  }, [configured, refreshCounters, syncNow]);
+
+  // Triggers: back to the screen, local changes (outbox writes), periodic.
+  useEffect(() => {
+    if (!configured) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const appState = AppState.addEventListener('change', (s) => {
+      if (s === 'active') void syncNow();
+    });
+    const dbSub = addDatabaseChangeListener((e) => {
+      if (e.tableName !== 'sync_outbox') return;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        void refreshCounters();
+        void syncNow();
+      }, AFTER_CHANGE_MS);
+    });
+    const interval = setInterval(() => void syncNow(), PERIODIC_MS);
+    return () => {
+      clearTimeout(timer);
+      clearInterval(interval);
+      appState.remove();
+      dbSub.remove();
+    };
+  }, [configured, refreshCounters, syncNow]);
+
+  const signOut = useCallback(async () => {
+    await cloudAuth.signOut();
+    await syncService.unlink();
+    setLinkChoice(null);
+    setError(null);
+    await refreshCounters();
+  }, [refreshCounters]);
+
+  const value = useMemo<SyncContextValue>(
+    () => ({
+      configured,
+      user,
+      status,
+      error,
+      lastSyncAt,
+      pending,
+      linkChoice,
+      signInWithGoogle: cloudAuth.signInWithGoogle,
+      signInWithEmail: cloudAuth.signInWithEmail,
+      signUpWithEmail: cloudAuth.signUpWithEmail,
+      signOut,
+      syncNow,
+      link,
+    }),
+    [configured, user, status, error, lastSyncAt, pending, linkChoice, signOut, syncNow, link],
+  );
+
+  return <SyncContext.Provider value={value}>{children}</SyncContext.Provider>;
+}
+
+export function useSync(): SyncContextValue {
+  const ctx = useContext(SyncContext);
+  if (!ctx) throw new Error('useSync must be used inside SyncProvider');
+  return ctx;
+}

@@ -15,6 +15,13 @@
       "when": 1796649199227,
       "tag": "0001_third_unicorn",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796759060421,
+      "tag": "0002_sync",
+      "breakpoints": true
     }
   ]
 }
