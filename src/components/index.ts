@@ -20,3 +20,6 @@ export * from './TopBar';
 export * from './EmptyState';
 export * from './PinPad';
 export * from './SideMenu';
+export * from './LineIcon';
+export * from './TabBar';
+export * from './Sheet';

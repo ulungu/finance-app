@@ -29,7 +29,8 @@
     ],
     "scheme": "financeapp",
     "platforms": [
-      "android"
+      "android",
+      "web"
     ],
     "experiments": {
       "typedRoutes": true

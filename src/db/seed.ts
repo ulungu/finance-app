@@ -5,21 +5,21 @@ import type { Db } from './client';
 import { categories, settings, type NewCategory } from './schema';
 
 const DEFAULT_EXPENSE: [string, string, string][] = [
-  ['Продукты', 'cart', '#E07A2F'],
-  ['Кафе', 'coffee', '#B5651D'],
-  ['Транспорт', 'bus', '#3F8FD2'],
-  ['Дом', 'home', '#7D5BC6'],
-  ['Связь', 'phone', '#2CA6A4'],
-  ['Здоровье', 'heart', '#D2365F'],
-  ['Одежда', 'tshirt-crew', '#C14E9B'],
-  ['Развлечения', 'filmstrip', '#E0A82F'],
-  ['Подарки', 'gift', '#E05C5C'],
+  ['Продукты', 'cart', '#5F8F66'],
+  ['Кафе', 'coffee', '#A9794A'],
+  ['Транспорт', 'bus', '#55799F'],
+  ['Дом', 'home', '#7C6DAE'],
+  ['Связь', 'phone', '#4D8C91'],
+  ['Здоровье', 'heart', '#A85C6E'],
+  ['Одежда', 'tshirt-crew', '#6B8794'],
+  ['Развлечения', 'filmstrip', '#94812F'],
+  ['Подарки', 'gift', '#B06C93'],
 ];
 
 const DEFAULT_INCOME: [string, string, string][] = [
-  ['Зарплата', 'briefcase', '#0B8A71'],
-  ['Подработка', 'tools', '#3BA55C'],
-  ['Подарки', 'gift', '#E05C5C'],
+  ['Зарплата', 'briefcase', '#2E7558'],
+  ['Подработка', 'tools', '#7F8A45'],
+  ['Подарки', 'gift', '#B06C93'],
 ];
 
 /** Fills an empty database with starter categories and default settings. Safe to call on every start. */

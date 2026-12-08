@@ -1,5 +1,4 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Modal, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -12,6 +11,9 @@ import { Button } from './Button';
 import { FormField } from './FormField';
 import { ListRow } from './ListRow';
 import { IconBadge } from './IconBadge';
+import { LineIcon } from './LineIcon';
+import { SheetGrabber } from './Sheet';
+import { SquareIconButton } from './TopBar';
 import { ThemedText } from './ThemedText';
 
 function short(iso: string): string {
@@ -26,7 +28,7 @@ export function periodLabel(p: Period): string {
       return humanDate(p.from);
     case 'month': {
       const [y, m] = p.from.split('-').map(Number) as [number, number];
-      const s = new Date(y, m - 1, 1).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
+      const s = new Date(y, m - 1, 1).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' }).replace(/\s*г\.?$/, '');
       return s.charAt(0).toUpperCase() + s.slice(1);
     }
     case 'year':
@@ -62,16 +64,17 @@ function PeriodSheet({ value, onPick, onClose }: { value: Period; onPick: (p: Pe
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' }} onPress={onClose} />
+      <Pressable style={{ flex: 1, backgroundColor: theme.colors.scrim }} onPress={onClose} />
       <View
         style={{
-          backgroundColor: theme.colors.background,
-          borderTopLeftRadius: theme.radius.lg,
-          borderTopRightRadius: theme.radius.lg,
+          backgroundColor: theme.colors.surface,
+          borderTopLeftRadius: theme.radius.sheet,
+          borderTopRightRadius: theme.radius.sheet,
           paddingBottom: insets.bottom + theme.spacing.md,
         }}
       >
-        <ThemedText variant="title" style={{ textAlign: 'center', padding: theme.spacing.lg }}>
+        <SheetGrabber />
+        <ThemedText variant="title" style={{ fontSize: 20, padding: theme.spacing.lg, paddingTop: 8 }}>
           {t.period.title}
         </ThemedText>
         {options.map((o) => (
@@ -100,52 +103,29 @@ function PeriodSheet({ value, onPick, onClose }: { value: Period; onPick: (p: Pe
   );
 }
 
-/** « [📅 period ▾] » row: double chevrons shift the period, the chip opens the picker (prototype `.per`). */
-export function PeriodSwitcher() {
+/**
+ * Period row (style Б): «Декабрь 2026 ▾» on the left opens the picker, ‹ › on the right shift the period.
+ * `extra` goes before the arrows (the feed puts its search button there).
+ */
+export function PeriodSwitcher({ extra, compact = false }: { extra?: ReactNode; compact?: boolean }) {
   const theme = useTheme();
   const { period, setPeriod } = useFilters();
   const [open, setOpen] = useState(false);
   const canShift = period.kind !== 'all' && period.kind !== 'range';
-  const arrow = {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-    opacity: canShift ? 1 : 0.3,
-  };
   return (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingHorizontal: 4,
-        marginBottom: theme.spacing.sm,
-      }}
-    >
-      <Pressable style={arrow} disabled={!canShift} onPress={() => setPeriod(shiftPeriod(period, -1))}>
-        <MaterialCommunityIcons name="chevron-double-left" size={24} color={theme.colors.textMuted} />
-      </Pressable>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingTop: compact ? 0 : 6, paddingBottom: compact ? 0 : 10 }}>
       <Pressable
         onPress={() => setOpen(true)}
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 8,
-          height: 44,
-          paddingHorizontal: 18,
-          borderRadius: 22,
-          backgroundColor: theme.colors.primarySoft,
-        }}
+        accessibilityRole="button"
+        style={{ height: 40, paddingHorizontal: 6, flexDirection: 'row', alignItems: 'center', gap: 6 }}
       >
-        <MaterialCommunityIcons name="calendar-blank-outline" size={18} color={theme.colors.primaryInk} />
-        <ThemedText style={{ fontWeight: '600', color: theme.colors.primaryInk }}>{periodLabel(period)}</ThemedText>
-        <MaterialCommunityIcons name="chevron-down" size={18} color={theme.colors.primaryInk} />
+        <ThemedText style={{ fontWeight: '600', fontSize: 17 }}>{periodLabel(period)}</ThemedText>
+        <LineIcon name="chevronDown" size={16} strokeWidth={2} color={theme.colors.text} />
       </Pressable>
-      <Pressable style={arrow} disabled={!canShift} onPress={() => setPeriod(shiftPeriod(period, 1))}>
-        <MaterialCommunityIcons name="chevron-double-right" size={24} color={theme.colors.textMuted} />
-      </Pressable>
+      <View style={{ flex: 1 }} />
+      {extra}
+      <SquareIconButton icon="chevronLeft" label="Предыдущий период" disabled={!canShift} onPress={() => setPeriod(shiftPeriod(period, -1))} />
+      <SquareIconButton icon="chevronRight" label="Следующий период" disabled={!canShift} onPress={() => setPeriod(shiftPeriod(period, 1))} />
       {open && (
         <PeriodSheet
           value={period}

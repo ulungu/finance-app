@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { DatabaseProvider } from '@/db/DatabaseProvider';
 import { t } from '@/i18n';
 import { refreshRatesIfStale } from '@/services/rates/ratesService';
+import { LinkChoiceDialog } from '@/features/sync/LinkChoiceDialog';
 import { FiltersProvider } from '@/state/FiltersProvider';
 import { GoogleProvider } from '@/state/GoogleProvider';
 import { LockProvider } from '@/state/LockProvider';
@@ -41,9 +42,10 @@ function RootStack() {
   return (
     <NavigationThemeProvider value={navigationTheme}>
       <StatusBar style={theme.dark ? 'light' : 'dark'} />
+      <LinkChoiceDialog />
       <Stack
         screenOptions={{
-          headerStyle: { backgroundColor: theme.colors.surface },
+          headerStyle: { backgroundColor: theme.colors.background },
           headerTintColor: theme.colors.text,
           headerShadowVisible: false,
           headerTitleStyle: { fontFamily: fontFamilyFor('600') },
@@ -58,8 +60,9 @@ function RootStack() {
             // Bottom sheet over the current screen, as in the prototype.
             presentation: 'formSheet',
             sheetAllowedDetents: 'fitToContents',
-            sheetGrabberVisible: true,
-            sheetCornerRadius: 24,
+            sheetGrabberVisible: false,
+            sheetCornerRadius: 28,
+            contentStyle: { backgroundColor: theme.colors.surface },
             headerShown: false,
             title: t.transaction.new,
           }}

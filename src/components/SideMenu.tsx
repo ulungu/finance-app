@@ -1,15 +1,18 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Animated, Modal, Pressable, View } from 'react-native';
+import { Animated, Modal, Pressable, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { formatWhen } from '@/features/backup/when';
 import { useBackupNow } from '@/features/backup/useBackupActions';
 import { fmt, t } from '@/i18n';
 import { useGoogle } from '@/state/GoogleProvider';
+import { useSync } from '@/state/SyncProvider';
 import { useTheme } from '@/theme';
-import { IconBadge, type IconName } from './IconBadge';
+import { Button } from './Button';
+import type { IconName } from './IconBadge';
+import { LineIcon } from './LineIcon';
 import { ThemedText } from './ThemedText';
 
 function MenuItem({
@@ -30,36 +33,149 @@ function MenuItem({
     <Pressable
       onPress={onPress}
       disabled={disabled}
+      accessibilityRole="button"
       android_ripple={{ color: theme.colors.border }}
       style={{
         flexDirection: 'row',
         alignItems: 'center',
         gap: 14,
         paddingHorizontal: 10,
-        paddingVertical: 12,
-        minHeight: 50,
+        paddingVertical: 10,
+        minHeight: 52,
         borderRadius: 14,
         opacity: disabled ? 0.55 : 1,
       }}
     >
-      <MaterialCommunityIcons name={icon as IconName} size={24} color={theme.colors.text} />
+      <MaterialCommunityIcons name={icon as IconName} size={22} color={theme.colors.primary} />
       <View style={{ flex: 1 }}>
-        <ThemedText style={{ fontWeight: '600' }}>{title}</ThemedText>
-        {hint ? <ThemedText style={{ fontSize: 12.5, fontWeight: '500', color: theme.colors.textMuted }}>{hint}</ThemedText> : null}
+        <ThemedText style={{ fontSize: 15, fontWeight: '500' }}>{title}</ThemedText>
+        {hint ? <ThemedText style={{ fontSize: 12.5, color: theme.colors.textMuted }}>{hint}</ThemedText> : null}
       </View>
     </Pressable>
   );
 }
 
-/** Drawer opened by the profile icon: account and sync status, Данные, Настройки, О программе. */
+/** Rounded sage block inside the menu (style Б «Копия в Google Таблице»). */
+function MenuCard({ title, status, statusColor, children }: { title: string; status: string; statusColor?: string; children?: React.ReactNode }) {
+  const theme = useTheme();
+  return (
+    <View style={{ backgroundColor: theme.colors.background, borderRadius: 20, padding: 14, gap: 10, marginBottom: 10 }}>
+      <View>
+        <ThemedText style={{ fontSize: 15, fontWeight: '600' }}>{title}</ThemedText>
+        <ThemedText style={{ fontSize: 13, color: statusColor ?? theme.colors.textMuted }}>{status}</ThemedText>
+      </View>
+      {children}
+    </View>
+  );
+}
+
+/** Supabase sign-in and sync status. Hidden when the cloud keys are not configured. */
+function CloudCard() {
+  const theme = useTheme();
+  const sync = useSync();
+  const [emailOpen, setEmailOpen] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  if (!sync.configured) return null;
+
+  async function run(action: () => Promise<unknown>) {
+    setBusy(true);
+    setNote(null);
+    try {
+      await action();
+    } catch (e) {
+      setNote(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const input = {
+    fontFamily: 'Onest_400Regular',
+    height: 44,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    backgroundColor: theme.colors.surface,
+    color: theme.colors.text,
+    fontSize: 15,
+  } as const;
+
+  if (!sync.user) {
+    return (
+      <MenuCard title={t.menu.cloud} status={note ?? t.menu.cloudHint} statusColor={note ? theme.colors.expense : undefined}>
+        <Button title={t.menu.cloudGoogle} disabled={busy} onPress={() => void run(sync.signInWithGoogle)} />
+        {emailOpen ? (
+          <View style={{ gap: 8 }}>
+            <TextInput value={email} onChangeText={setEmail} placeholder={t.menu.email} accessibilityLabel={t.menu.email} placeholderTextColor={theme.colors.textMuted} autoCapitalize="none" keyboardType="email-address" style={input} />
+            <TextInput value={password} onChangeText={setPassword} placeholder={t.menu.password} accessibilityLabel={t.menu.password} placeholderTextColor={theme.colors.textMuted} secureTextEntry style={input} />
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <View style={{ flex: 1 }}>
+                <Button kind="soft" title={t.menu.signInEmail} disabled={busy} onPress={() => void run(() => sync.signInWithEmail(email, password))} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Button
+                  kind="plain"
+                  title={t.menu.signUpEmail}
+                  disabled={busy}
+                  onPress={() =>
+                    void run(async () => {
+                      const u = await sync.signUpWithEmail(email, password);
+                      if (!u) setNote(t.menu.checkMail);
+                    })
+                  }
+                />
+              </View>
+            </View>
+          </View>
+        ) : (
+          <Button kind="soft" title={t.menu.cloudEmail} onPress={() => setEmailOpen(true)} />
+        )}
+      </MenuCard>
+    );
+  }
+
+  const status =
+    sync.status === 'error'
+      ? (sync.error ?? '')
+      : sync.status === 'syncing'
+        ? t.menu.syncing
+        : sync.pending > 0
+          ? fmt(t.menu.pending, { count: sync.pending })
+          : sync.lastSyncAt
+            ? fmt(t.menu.cloudSyncedAt, { when: formatWhen(sync.lastSyncAt) })
+            : t.menu.notSyncedYet;
+  return (
+    <MenuCard
+      title={fmt(t.menu.signedInAs, { email: sync.user.email ?? '' })}
+      status={note ?? status}
+      statusColor={sync.status === 'error' || note ? theme.colors.expense : undefined}
+    >
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flex: 1 }}>
+          <Button title={t.menu.syncNow} disabled={busy || sync.status === 'syncing'} onPress={() => void run(sync.syncNow)} />
+        </View>
+        <Button kind="plain" title={t.menu.signOut} disabled={busy} onPress={() => void run(sync.signOut)} />
+      </View>
+    </MenuCard>
+  );
+}
+
+/** Drawer opened by the avatar (style Б «Боковое меню»): profile, sync, Google copy, Данные, Настройки, О программе. */
 export function SideMenu({ onClose }: { onClose: () => void }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [slide] = useState(() => new Animated.Value(-1));
   const google = useGoogle();
+  const sync = useSync();
   const backupNow = useBackupNow();
-  const status = !google.user
-    ? t.menu.syncOff
+  const name = google.user?.name ?? google.user?.email ?? sync.user?.email ?? null;
+  const letter = name?.trim().charAt(0).toUpperCase() ?? '';
+  const sheetStatus = !google.user
+    ? google.available
+      ? t.menu.signInHint
+      : t.menu.signInUnavailable
     : google.lastBackupAt
       ? fmt(t.menu.syncedAt, { when: formatWhen(google.lastBackupAt) })
       : t.menu.noBackupYet;
@@ -75,53 +191,59 @@ export function SideMenu({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
-      <View style={{ flex: 1, flexDirection: 'row', backgroundColor: 'rgba(25,25,40,0.42)' }}>
+      <View style={{ flex: 1, flexDirection: 'row', backgroundColor: theme.colors.scrim }}>
         <Animated.View
           style={{
-            width: '82%',
+            width: '84%',
+            maxWidth: 360,
             backgroundColor: theme.colors.surface,
+            borderTopRightRadius: 28,
+            borderBottomRightRadius: 28,
             paddingTop: insets.top + 24,
             paddingBottom: insets.bottom + 16,
             paddingHorizontal: 14,
             transform: [{ translateX: slide.interpolate({ inputRange: [-1, 0], outputRange: [-400, 0] }) }],
           }}
         >
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 10, paddingTop: 4, paddingBottom: 18 }}>
-            <IconBadge icon="account" color={theme.colors.primary} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 6, paddingBottom: 18 }}>
+            <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: theme.colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}>
+              {letter ? (
+                <ThemedText style={{ fontSize: 18, fontWeight: '600', color: theme.colors.primaryInk }}>{letter}</ThemedText>
+              ) : (
+                <MaterialCommunityIcons name="account-outline" size={24} color={theme.colors.primaryInk} />
+              )}
+            </View>
             <View style={{ flex: 1 }}>
-              <ThemedText numberOfLines={1} style={{ fontWeight: '500' }}>
-                {google.user ? (google.user.name ?? google.user.email) : t.menu.guest}
+              <ThemedText numberOfLines={1} style={{ fontSize: 17, fontWeight: '600' }}>{name ?? t.menu.guest}</ThemedText>
+              <ThemedText numberOfLines={1} style={{ fontSize: 13, color: theme.colors.textMuted }}>
+                {google.user ? t.menu.signIn.replace('Войти', 'Вход') : sync.user ? t.menu.cloud : t.menu.syncOff}
               </ThemedText>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <MaterialCommunityIcons name={google.user ? 'cloud-check-outline' : 'cloud-off-outline'} size={14} color={theme.colors.textMuted} />
-                <ThemedText variant="caption" numberOfLines={1}>
-                  {status}
-                </ThemedText>
-              </View>
             </View>
           </View>
-          {google.user ? (
-            <MenuItem
-              icon="cloud-upload-outline"
-              title={google.busy ? t.data.backingUp : t.menu.backupNow}
-              hint={t.menu.backupHint}
-              disabled={google.busy}
-              onPress={() => void backupNow()}
-            />
-          ) : (
-            <MenuItem
-              icon="login"
-              title={t.menu.signIn}
-              hint={google.available ? t.menu.signInHint : t.menu.signInUnavailable}
-              disabled={!google.available}
-              onPress={() => go('/data')}
-            />
-          )}
+
+          <CloudCard />
+
+          <MenuCard title={t.menu.googleSheet} status={sheetStatus}>
+            {google.user ? (
+              <Button kind="soft" title={google.busy ? t.data.backingUp : t.menu.backupNow} disabled={google.busy} onPress={() => void backupNow()} />
+            ) : google.available ? (
+              <Button kind="soft" title={t.menu.signIn} onPress={() => go('/data')} />
+            ) : null}
+          </MenuCard>
+
           <MenuItem icon="database-outline" title={t.menu.data} hint={t.menu.dataHint} onPress={() => go('/data')} />
           <MenuItem icon="cog-outline" title={t.menu.settings} onPress={() => go('/settings')} />
           <MenuItem icon="information-outline" title={t.menu.about} onPress={() => go('/about')} />
+
+          <View style={{ flex: 1 }} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 6 }}>
+            <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: theme.colors.primary, alignItems: 'center', justifyContent: 'center' }}>
+              <LineIcon name="logo" size={14} strokeWidth={2} color={theme.colors.onPrimary} />
+            </View>
+            <ThemedText style={{ fontSize: 13, color: theme.colors.textMuted }}>{t.menu.version}</ThemedText>
+          </View>
         </Animated.View>
-        <Pressable style={{ flex: 1 }} onPress={onClose} />
+        <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Закрыть меню" />
       </View>
     </Modal>
   );

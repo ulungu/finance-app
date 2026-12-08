@@ -1,31 +1,32 @@
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { Card, EmptyState, IconBadge, PeriodSwitcher, ThemedText } from '@/components';
+import { Card, EmptyState, PeriodSwitcher, SegmentedControl, ThemedText, lineIcon } from '@/components';
 import { sumInCurrency } from '@/domain/accounts';
 import { progressPercent, type BudgetTarget } from '@/domain/budget';
-import { formatMoney, type Minor } from '@/domain/money';
-import { monthOf, toIsoDate } from '@/domain/period';
+import { formatMoneyWhole, type Minor } from '@/domain/money';
+import { monthOf, monthRange, toIsoDate } from '@/domain/period';
 import { useDbQuery, useMainCurrency, useRates } from '@/hooks';
 import { fmt, t } from '@/i18n';
 import { accountsRepository } from '@/repositories/accounts';
 import { budgetsRepository } from '@/repositories/budgets';
 import { categoriesRepository } from '@/repositories/categories';
 import { useFilters } from '@/state/FiltersProvider';
-import { useTheme } from '@/theme';
+import { useTheme, withAlpha } from '@/theme';
 import { BudgetSheet } from './BudgetSheet';
 import { useMonthTotals } from './useMonthTotals';
 
-/** Row whose background fills as the plan is reached (prototype `.brow`). */
+/** Budget row (style Б): its own rounded strip, filled from the left as the plan is reached. */
 function BudgetRow({
   icon,
   color,
   name,
   done,
   plan,
-  label,
   overspendIsBad,
+  setLabel,
   onPress,
 }: {
   icon: string;
@@ -33,63 +34,89 @@ function BudgetRow({
   name: string;
   done: Minor;
   plan: Minor;
-  label: string;
   overspendIsBad: boolean;
+  setLabel: string;
   onPress: () => void;
 }) {
   const theme = useTheme();
-  const main = useMainCurrency();
-  const over = overspendIsBad && plan > 0 && done > plan;
-  const fill = over ? theme.colors.expense : color;
+  const shown = theme.cat(color);
+  const none = plan === 0;
+  const over = plan > 0 && done > plan;
+  const bad = over && overspendIsBad;
+  const note = none
+    ? setLabel
+    : over
+      ? overspendIsBad
+        ? fmt(t.budget.rowOver, { amount: formatMoneyWhole(done - plan) })
+        : t.budget.rowDone
+      : fmt(t.budget.rowLeft, { amount: formatMoneyWhole(plan - done) });
+  const noteColor = none ? theme.colors.primary : bad ? theme.colors.expense : theme.colors.textMuted;
   return (
     <Pressable
       onPress={onPress}
-      android_ripple={{ color: theme.colors.border }}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: theme.spacing.lg, paddingVertical: 10, minHeight: 62, overflow: 'hidden' }}
+      accessibilityRole="button"
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        minHeight: 56,
+        paddingVertical: 8,
+        paddingHorizontal: 14,
+        borderRadius: 18,
+        backgroundColor: theme.colors.surface,
+        overflow: 'hidden',
+      }}
     >
       <View
         style={{
           position: 'absolute',
           left: 0,
-          top: 4,
-          bottom: 4,
-          width: `${progressPercent(done, plan)}%`,
-          backgroundColor: fill,
-          opacity: 0.18,
-          borderTopRightRadius: 16,
-          borderBottomRightRadius: 16,
+          top: 0,
+          bottom: 0,
+          width: `${none ? 0 : progressPercent(done, plan)}%`,
+          backgroundColor: bad ? theme.colors.expenseSoft : withAlpha(shown, theme.dark ? 0.22 : 0.15),
         }}
       />
-      <IconBadge icon={icon} color={color} />
+      <View style={{ width: 24, alignItems: 'center' }}>
+        <MaterialCommunityIcons name={lineIcon(icon)} size={22} color={shown} />
+      </View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <ThemedText numberOfLines={1} style={{ fontWeight: '500' }}>
+        <ThemedText numberOfLines={1} style={{ fontSize: 15, fontWeight: '500' }}>
           {name}
         </ThemedText>
-        <ThemedText numberOfLines={1} style={{ fontSize: theme.fontSize.sm, fontWeight: '600', color: over ? theme.colors.expense : color }}>
-          {formatMoney(done, main)}
-          {over ? ` · ${t.budget.exceeded}` : ''}
+        <ThemedText numberOfLines={1} style={{ fontSize: 12, color: noteColor, fontWeight: none || bad ? '600' : '400' }}>
+          {note}
         </ThemedText>
       </View>
       <View style={{ alignItems: 'flex-end' }}>
-        <ThemedText style={{ fontWeight: '500', color: plan ? theme.colors.text : theme.colors.textMuted }}>
-          {plan ? formatMoney(Math.max(plan - done, 0), main) : '—'}
-        </ThemedText>
-        <ThemedText variant="caption">
-          {label} {plan ? formatMoney(plan, main) : t.budget.notSet}
+        <ThemedText style={{ fontSize: 15, fontWeight: '600' }}>{formatMoneyWhole(done)}</ThemedText>
+        <ThemedText style={{ fontSize: 12, color: theme.colors.textMuted }}>
+          {none ? t.budget.noPlan : fmt(t.budget.of, { amount: formatMoneyWhole(plan) })}
         </ThemedText>
       </View>
     </Pressable>
   );
 }
 
-function SectionTitle({ title }: { title: string }) {
+function Stat({ label, value, color }: { label: string; value: string; color?: string }) {
   const theme = useTheme();
   return (
-    <ThemedText style={{ paddingHorizontal: 6, paddingTop: 14, paddingBottom: 6, fontWeight: '600', color: theme.colors.primary }}>
-      {title}
-    </ThemedText>
+    <View style={{ flex: 1 }}>
+      <ThemedText style={{ fontSize: 12, color: theme.colors.textMuted }}>{label}</ThemedText>
+      <ThemedText numberOfLines={1} style={{ fontSize: 18, fontWeight: '600', color: color ?? theme.colors.text }}>{value}</ThemedText>
+    </View>
   );
 }
+
+function daysWord(n: number): string {
+  const m10 = n % 10;
+  const m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return 'день';
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return 'дня';
+  return 'дней';
+}
+
+type Section = 'expense' | 'savings' | 'income';
 
 interface Editing {
   target: BudgetTarget;
@@ -111,6 +138,7 @@ export function BudgetView() {
   // The budget is monthly: take the month the selected period starts in (the current one for «всё время»).
   const month = monthOf(period.from ?? toIsoDate(new Date()));
   const [editing, setEditing] = useState<Editing | null>(null);
+  const [section, setSection] = useState<Section>('expense');
 
   const { data: expenseCats } = useDbQuery(() => categoriesRepository.listTopLevel('expense'));
   const { data: incomeCats } = useDbQuery(() => categoriesRepository.listTopLevel('income'));
@@ -130,11 +158,41 @@ export function BudgetView() {
   if (!expenseCats || !incomeCats || !accounts || !limits) return <PeriodSwitcher />;
 
   const limit = (key: string) => limits.get(key) ?? 0;
-  const budgetTotal = expenseCats.reduce((s, c) => s + limit(c.id), 0);
-  const spentTotal = expenseCats.reduce((s, c) => s + (spent.get(c.id) ?? 0), 0);
 
   const edit = (target: BudgetTarget, title: string, caption: string, key: string) =>
     setEditing({ target, title, caption, initial: limit(key) });
+
+  const rows =
+    section === 'expense'
+      ? expenseCats.map((c) => ({ key: c.id, icon: c.icon, color: c.color, name: c.name, done: spent.get(c.id) ?? 0, plan: limit(c.id), onPress: () => edit({ categoryId: c.id }, c.name, t.budget.sheetTitle, c.id) }))
+      : section === 'savings'
+        ? savings.map((a) => ({ key: a.id, icon: a.icon, color: a.color, name: a.name, done: saved.get(a.id) ?? 0, plan: limit(`a:${a.id}`), onPress: () => edit({ accountId: a.id }, a.name, t.budget.sheetPlan, `a:${a.id}`) }))
+        : incomeCats.map((c) => ({ key: c.id, icon: c.icon, color: c.color, name: c.name, done: received.get(c.id) ?? 0, plan: limit(c.id), onPress: () => edit({ categoryId: c.id }, c.name, t.budget.sheetExpect, c.id) }));
+  const planTotal = rows.reduce((s, r) => s + r.plan, 0);
+  const doneTotal = rows.reduce((s, r) => s + r.done, 0);
+  const rest = planTotal - doneTotal;
+
+  // «До конца месяца N дней»: only while the month being shown is the current one.
+  const todayIso = toIsoDate(new Date());
+  const current = monthOf(todayIso) === month;
+  const { to: monthEnd } = monthRange(month);
+  const daysLeft = current && monthEnd ? Math.round((Date.parse(monthEnd) - Date.parse(todayIso)) / 86400000) + 1 : 0;
+
+  const empty =
+    section === 'expense' ? (
+      <EmptyState compact icon="shape-outline" title={t.budget.noExpenseCategories} text={t.budget.noExpenseCategoriesText} />
+    ) : section === 'savings' ? (
+      <EmptyState
+        compact
+        icon="piggy-bank-outline"
+        title={t.budget.noSavings}
+        text={t.budget.noSavingsText}
+        action={t.budget.addSavings}
+        onAction={() => router.push({ pathname: '/account/[id]', params: { id: 'new' } })}
+      />
+    ) : (
+      <EmptyState compact icon="cash-plus" title={t.budget.noIncomeCategories} text={t.budget.noIncomeCategoriesText} />
+    );
 
   return (
     <View>
@@ -145,112 +203,61 @@ export function BudgetView() {
         </ThemedText>
       )}
 
-      {/* Summary: whole expense budget */}
-      <Card style={{ paddingVertical: 0 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: theme.spacing.lg, paddingVertical: 12, minHeight: 70, overflow: 'hidden' }}>
-          <View
-            style={{
-              position: 'absolute',
-              left: 0,
-              top: 4,
-              bottom: 4,
-              width: `${budgetTotal ? Math.min(spentTotal / budgetTotal, 1) * 100 : 0}%`,
-              backgroundColor: theme.colors.expense,
-              opacity: 0.18,
-              borderTopRightRadius: 16,
-              borderBottomRightRadius: 16,
-            }}
-          />
-          <View style={{ flex: 1 }}>
-            <ThemedText style={{ fontSize: 17, fontWeight: '500' }}>{t.budget.expenses}</ThemedText>
-            <ThemedText variant="caption">
-              {t.budget.spent}{' '}
-              <ThemedText style={{ fontSize: theme.fontSize.sm, fontWeight: '600', color: theme.colors.expense }}>
-                {formatMoney(spentTotal, main)}
-              </ThemedText>
-            </ThemedText>
+      <SegmentedControl<Section>
+        value={section}
+        onChange={setSection}
+        segments={[
+          { value: 'expense', label: t.budget.expenses },
+          { value: 'savings', label: t.budget.savings },
+          { value: 'income', label: t.budget.income },
+        ]}
+      />
+
+      <View style={{ gap: 10 }}>
+        <View style={{ backgroundColor: theme.colors.surface, borderRadius: theme.radius.card, paddingVertical: 14, paddingHorizontal: 16, gap: 8 }}>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Stat label={t.budget.plan} value={formatMoneyWhole(planTotal)} />
+            <Stat
+              label={section === 'expense' ? t.budget.spentCap : section === 'savings' ? t.budget.savedCap : t.budget.receivedCap}
+              value={formatMoneyWhole(doneTotal)}
+            />
+            <Stat
+              label={section === 'expense' ? t.budget.canSpend : t.budget.remaining}
+              value={formatMoneyWhole(Math.max(rest, 0))}
+              color={section === 'expense' && planTotal > 0 ? (rest >= 0 ? theme.colors.positive : theme.colors.expense) : undefined}
+            />
           </View>
-          <View style={{ alignItems: 'flex-end' }}>
-            <ThemedText style={{ fontSize: theme.fontSize.lg, fontWeight: '600', color: theme.colors.expense }}>
-              {formatMoney(Math.max(budgetTotal - spentTotal, 0), main)}
+          {section === 'expense' && daysLeft > 0 && rest > 0 && (
+            <ThemedText style={{ fontSize: 13, color: theme.colors.textMuted }}>
+              {fmt(t.budget.perDay, { days: daysLeft, word: daysWord(daysLeft), amount: formatMoneyWhole(Math.floor(rest / daysLeft)) })}
             </ThemedText>
-            <ThemedText variant="caption">{fmt(t.budget.leftOf, { total: formatMoney(budgetTotal, main) })}</ThemedText>
-          </View>
+          )}
         </View>
-      </Card>
 
-      <Card>
-        {expenseCats.length === 0 ? (
-          <EmptyState compact icon="shape-outline" title={t.budget.noExpenseCategories} text={t.budget.noExpenseCategoriesText} />
+        {rows.length === 0 ? (
+          <Card>{empty}</Card>
         ) : (
-          expenseCats.map((c) => (
-            <BudgetRow
-              key={c.id}
-              icon={c.icon}
-              color={c.color}
-              name={c.name}
-              done={spent.get(c.id) ?? 0}
-              plan={limit(c.id)}
-              label={t.budget.labelBudget}
-              overspendIsBad
-              onPress={() => edit({ categoryId: c.id }, c.name, t.budget.sheetTitle, c.id)}
-            />
-          ))
+          <View style={{ gap: 6 }}>
+            {rows.map((r) => (
+              <BudgetRow
+                key={r.key}
+                icon={r.icon}
+                color={r.color}
+                name={r.name}
+                done={r.done}
+                plan={r.plan}
+                overspendIsBad={section === 'expense'}
+                setLabel={section === 'expense' ? t.budget.rowSet : t.budget.rowSetPlan}
+                onPress={r.onPress}
+              />
+            ))}
+          </View>
         )}
-      </Card>
 
-      <SectionTitle title={t.budget.savings} />
-      <Card>
-        {savings.length === 0 ? (
-          <EmptyState
-            compact
-            icon="piggy-bank-outline"
-            title={t.budget.noSavings}
-            text={t.budget.noSavingsText}
-            action={t.budget.addSavings}
-            onAction={() => router.push({ pathname: '/account/[id]', params: { id: 'new' } })}
-          />
-        ) : (
-          savings.map((a) => (
-            <BudgetRow
-              key={a.id}
-              icon={a.icon}
-              color={a.color}
-              name={a.name}
-              done={saved.get(a.id) ?? 0}
-              plan={limit(`a:${a.id}`)}
-              label={t.budget.labelPlan}
-              overspendIsBad={false}
-              onPress={() => edit({ accountId: a.id }, a.name, t.budget.sheetPlan, `a:${a.id}`)}
-            />
-          ))
-        )}
-      </Card>
-
-      <SectionTitle title={t.budget.income} />
-      <Card>
-        {incomeCats.length === 0 ? (
-          <EmptyState compact icon="cash-plus" title={t.budget.noIncomeCategories} text={t.budget.noIncomeCategoriesText} />
-        ) : (
-          incomeCats.map((c) => (
-            <BudgetRow
-              key={c.id}
-              icon={c.icon}
-              color={c.color}
-              name={c.name}
-              done={received.get(c.id) ?? 0}
-              plan={limit(c.id)}
-              label={t.budget.labelExpect}
-              overspendIsBad={false}
-              onPress={() => edit({ categoryId: c.id }, c.name, t.budget.sheetExpect, c.id)}
-            />
-          ))
-        )}
-      </Card>
-
-      <ThemedText style={{ fontSize: 12, color: theme.colors.textMuted, textAlign: 'center', paddingHorizontal: theme.spacing.lg, paddingBottom: theme.spacing.md }}>
-        {t.budget.hint}
-      </ThemedText>
+        <ThemedText style={{ fontSize: 12, color: theme.colors.textMuted, textAlign: 'center', paddingHorizontal: theme.spacing.lg, paddingBottom: theme.spacing.md }}>
+          {t.budget.hint}
+        </ThemedText>
+      </View>
 
       {editing && (
         <BudgetSheet

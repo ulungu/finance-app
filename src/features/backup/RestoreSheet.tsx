@@ -53,13 +53,13 @@ export function RestoreSheet({
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' }} onPress={onClose} />
+      <Pressable style={{ flex: 1, backgroundColor: theme.colors.scrim }} onPress={onClose} />
       <View
         style={{
           maxHeight: '80%',
           backgroundColor: theme.colors.background,
-          borderTopLeftRadius: theme.radius.lg,
-          borderTopRightRadius: theme.radius.lg,
+          borderTopLeftRadius: theme.radius.sheet,
+          borderTopRightRadius: theme.radius.sheet,
           padding: theme.spacing.lg,
           paddingBottom: insets.bottom + theme.spacing.lg,
         }}

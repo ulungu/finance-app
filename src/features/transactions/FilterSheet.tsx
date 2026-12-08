@@ -75,13 +75,13 @@ export function FilterSheet({
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' }} onPress={onClose} />
+      <Pressable style={{ flex: 1, backgroundColor: theme.colors.scrim }} onPress={onClose} />
       <View
         style={{
           maxHeight: '85%',
           backgroundColor: theme.colors.background,
-          borderTopLeftRadius: theme.radius.lg,
-          borderTopRightRadius: theme.radius.lg,
+          borderTopLeftRadius: theme.radius.sheet,
+          borderTopRightRadius: theme.radius.sheet,
           paddingBottom: insets.bottom + theme.spacing.md,
         }}
       >
@@ -94,7 +94,7 @@ export function FilterSheet({
             placeholder={t.feed.search}
             placeholderTextColor={theme.colors.textMuted}
             style={{
-            fontFamily: 'Manrope_400Regular',
+            fontFamily: 'Onest_400Regular',
               marginTop: theme.spacing.lg,
               backgroundColor: theme.colors.surface,
               borderRadius: theme.radius.md,

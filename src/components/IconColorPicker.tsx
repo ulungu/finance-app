@@ -1,14 +1,11 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Pressable, View } from 'react-native';
 
-import { useTheme } from '@/theme';
+import { CATEGORY_PALETTE, useTheme, withAlpha } from '@/theme';
 import type { IconName } from './IconBadge';
 
-/** Colors from the prototype palette. */
-export const PICKER_COLORS = [
-  '#3B8FE0', '#4652B8', '#E0457A', '#EF9A2C', '#3FA466', '#E5534B', '#18A9BE', '#7B5B4B',
-  '#B95ACB', '#0E9479', '#5C9E3A', '#5562C9', '#2FA6C2', '#D97C2B', '#8E6BD6', '#C2416E',
-];
+/** Colours of style Б (stored as the light variant; the dark theme shows its twin). */
+export const PICKER_COLORS = CATEGORY_PALETTE.map(([light]) => light);
 
 export function IconColorPicker({
   icons,
@@ -24,6 +21,7 @@ export function IconColorPicker({
   onColor: (c: string) => void;
 }) {
   const theme = useTheme();
+  const shown = theme.cat(color);
   return (
     <View style={{ gap: theme.spacing.md }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>
@@ -36,15 +34,15 @@ export function IconColorPicker({
               style={{
                 width: 44,
                 height: 44,
-                borderRadius: 22,
+                borderRadius: 14,
                 alignItems: 'center',
                 justifyContent: 'center',
-                backgroundColor: active ? color : theme.colors.surface,
-                borderWidth: 1,
-                borderColor: active ? color : theme.colors.border,
+                backgroundColor: active ? withAlpha(shown, 0.16) : theme.colors.muted,
+                borderWidth: 1.5,
+                borderColor: active ? shown : 'transparent',
               }}
             >
-              <MaterialCommunityIcons name={i as IconName} size={22} color={active ? '#FFFFFF' : theme.colors.textMuted} />
+              <MaterialCommunityIcons name={i as IconName} size={22} color={active ? shown : theme.colors.textMuted} />
             </Pressable>
           );
         })}
@@ -58,8 +56,8 @@ export function IconColorPicker({
               width: 32,
               height: 32,
               borderRadius: 16,
-              backgroundColor: c,
-              borderWidth: c === color ? 3 : 0,
+              backgroundColor: theme.cat(c),
+              borderWidth: theme.cat(c) === shown ? 3 : 0,
               borderColor: theme.colors.text,
             }}
           />

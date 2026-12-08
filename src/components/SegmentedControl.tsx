@@ -8,7 +8,7 @@ export interface Segment<T extends string> {
   label: string;
 }
 
-/** White strip with equal buttons; the active one is tinted (prototype `.seg`). */
+/** Sage track with equal tabs; the active one is a light pill (style Б «Счета / Мои финансы / Долги»). */
 export function SegmentedControl<T extends string>({
   segments,
   value,
@@ -21,14 +21,14 @@ export function SegmentedControl<T extends string>({
   const theme = useTheme();
   return (
     <View
+      accessibilityRole="tablist"
       style={{
         flexDirection: 'row',
-        backgroundColor: theme.colors.surface,
-        borderRadius: theme.radius.md,
-        padding: 4,
-        marginHorizontal: 4,
-        marginTop: 4,
-        marginBottom: theme.spacing.md,
+        gap: 4,
+        backgroundColor: theme.colors.surface2,
+        borderRadius: 20,
+        padding: 3,
+        marginBottom: 12,
       }}
     >
       {segments.map((s) => {
@@ -36,18 +36,21 @@ export function SegmentedControl<T extends string>({
         return (
           <Pressable
             key={s.value}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
             onPress={() => onChange(s.value)}
             style={{
               flex: 1,
-              height: 38,
+              height: 36,
               alignItems: 'center',
               justifyContent: 'center',
-              borderRadius: theme.radius.sm,
-              backgroundColor: active ? theme.colors.primarySoft : 'transparent',
+              borderRadius: 17,
+              backgroundColor: active ? theme.colors.surface : 'transparent',
             }}
           >
             <ThemedText
-              style={{ fontSize: 14, fontWeight: '600', color: active ? theme.colors.primaryInk : theme.colors.textMuted }}
+              numberOfLines={1}
+              style={{ fontSize: 14, fontWeight: active ? '600' : '500', color: active ? theme.colors.text : theme.colors.textMuted }}
             >
               {s.label}
             </ThemedText>

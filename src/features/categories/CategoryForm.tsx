@@ -170,7 +170,7 @@ export function CategoryForm({ id, initialKind }: { id: string; initialKind: Cat
             placeholderTextColor={theme.colors.textMuted}
             returnKeyType="done"
             style={{
-            fontFamily: 'Manrope_400Regular', flex: 1, paddingVertical: theme.spacing.md, color: theme.colors.text, fontSize: theme.fontSize.md }}
+            fontFamily: 'Onest_400Regular', flex: 1, paddingVertical: theme.spacing.md, color: theme.colors.text, fontSize: theme.fontSize.md }}
           />
           {newSub.trim() ? (
             <Pressable onPress={addSub} hitSlop={8}>

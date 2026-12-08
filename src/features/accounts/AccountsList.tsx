@@ -2,10 +2,10 @@ import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { Card, CardHeader, EmptyState, IconBadge, ListRow, ThemedText } from '@/components';
+import { Card, CardHeader, EmptyState, IconBadge, LineIcon, ThemedText } from '@/components';
 import { ACCOUNT_GROUPS, goalProgress, sumInCurrency } from '@/domain/accounts';
 import { CURRENCY_INFO, type CurrencyCode } from '@/domain/currency';
-import { formatMoney } from '@/domain/money';
+import { formatMoney, formatNumber, toMajor } from '@/domain/money';
 import type { RateTable } from '@/domain/rates';
 import { useDbQuery, useMainCurrency, useRates } from '@/hooks';
 import { fmt, t } from '@/i18n';
@@ -21,38 +21,76 @@ function subtitle(a: AccountWithBalance): string {
   return parts.join(' · ');
 }
 
-/** Savings goal: «24% · цель 50 000 $» and a thin progress bar in the account colour. */
+/** Savings goal: «Цель 15 000, накоплено 30 %» and a thin progress bar in the account colour. */
 function GoalProgress({ a, pct }: { a: AccountWithBalance; pct: number }) {
   const theme = useTheme();
   const reached = pct >= 100;
   return (
-    <View style={{ marginTop: 2, gap: 4 }}>
-      <ThemedText variant="caption" numberOfLines={1}>
-        {reached ? t.accounts.goalReached : `${pct}%`} · {t.accounts.goal} {formatMoney(a.goalAmount ?? 0, a.currency)}
+    <View style={{ gap: 3 }}>
+      <ThemedText numberOfLines={1} style={{ fontSize: 13, color: theme.colors.textMuted }}>
+        {reached ? t.accounts.goalReached : `${pct} %`} · {t.accounts.goal} {formatMoney(a.goalAmount ?? 0, a.currency)}
         {a.includeInTotal ? '' : ` · ${t.accounts.notInTotal}`}
       </ThemedText>
-      <View style={{ height: 6, borderRadius: 3, backgroundColor: theme.colors.muted, overflow: 'hidden' }}>
-        <View style={{ width: `${pct}%`, height: 6, borderRadius: 3, backgroundColor: reached ? theme.colors.income : a.color }} />
+      <View style={{ height: 6, borderRadius: 3, backgroundColor: theme.colors.surface2, overflow: 'hidden' }}>
+        <View style={{ width: `${pct}%`, height: 6, borderRadius: 3, backgroundColor: reached ? theme.colors.income : theme.cat(a.color) }} />
       </View>
     </View>
   );
 }
 
+/** Account row (style Б): tinted icon with the gold star for the main account, amount with its currency under it. */
 function AccountRow({ a, onPress }: { a: AccountWithBalance; onPress?: () => void }) {
   const theme = useTheme();
   const pct = a.type === 'savings' ? goalProgress(a.balance, a.goalAmount) : null;
   return (
-    <ListRow
-      left={<IconBadge icon={a.icon} color={a.color} shape="square" star={a.isMain} />}
-      title={a.name}
-      subtitle={pct === null ? subtitle(a) : <GoalProgress a={a} pct={pct} />}
+    <Pressable
       onPress={onPress ?? (() => router.push({ pathname: '/account/[id]', params: { id: a.id } }))}
-      right={
-        <ThemedText style={{ color: a.balance < 0 ? theme.colors.expense : theme.colors.income, fontWeight: '500' }}>
-          {formatMoney(a.balance, a.currency)}
+      accessibilityRole="button"
+      android_ripple={{ color: theme.colors.border }}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 8, minHeight: 60 }}
+    >
+      <IconBadge icon={a.icon} color={a.color} star={a.isMain} />
+      <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+        <ThemedText numberOfLines={1} style={{ fontSize: 15, fontWeight: '500' }}>{a.name}</ThemedText>
+        {pct === null ? (
+          <ThemedText numberOfLines={1} style={{ fontSize: 13, color: theme.colors.textMuted }}>{subtitle(a)}</ThemedText>
+        ) : (
+          <GoalProgress a={a} pct={pct} />
+        )}
+      </View>
+      <View style={{ alignItems: 'flex-end' }}>
+        <ThemedText style={{ fontSize: 16, fontWeight: '600', color: a.balance < 0 ? theme.colors.expense : theme.colors.text }}>
+          {a.balance < 0 ? '−' : ''}{formatNumber(toMajor(Math.abs(a.balance)))}
         </ThemedText>
-      }
-    />
+        <ThemedText style={{ fontSize: 12, color: theme.colors.textMuted }}>{CURRENCY_INFO[a.currency].symbol}</ThemedText>
+      </View>
+    </Pressable>
+  );
+}
+
+/** Dashed «+ Добавить счёт» button under the groups (style Б). */
+export function DashedAddButton({ title, onPress }: { title: string; onPress: () => void }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      style={{
+        height: 48,
+        borderRadius: 18,
+        borderWidth: 1.5,
+        borderStyle: 'dashed',
+        borderColor: theme.colors.outline,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 8,
+        marginBottom: 10,
+      }}
+    >
+      <LineIcon name="plus" size={18} strokeWidth={2} color={theme.colors.primary} />
+      <ThemedText style={{ fontSize: 15, fontWeight: '600', color: theme.colors.primary }}>{title}</ThemedText>
+    </Pressable>
   );
 }
 
@@ -122,8 +160,8 @@ export function AccountsList() {
           <Card key={type}>
             <CardHeader
               title={title}
-              right={formatMoney(sum.total, main)}
-              rightColor={sum.total < 0 ? theme.colors.expense : theme.colors.income}
+              right={list.some((a) => a.includeInTotal) ? formatNumber(toMajor(sum.total)) : t.accounts.notInTotal}
+              rightColor={!list.some((a) => a.includeInTotal) ? theme.colors.textMuted : sum.total < 0 ? theme.colors.expense : theme.colors.text}
             />
             {list.map((a) => (
               <AccountRow key={a.id} a={a} onPress={() => setSelectedId(a.id)} />
@@ -133,9 +171,7 @@ export function AccountsList() {
       })}
 
       {active.length > 0 && (
-        <Card>
-          <AddRow title={t.accounts.add} onPress={() => router.push({ pathname: '/account/[id]', params: { id: 'new' } })} />
-        </Card>
+        <DashedAddButton title={t.accounts.add} onPress={() => router.push({ pathname: '/account/[id]', params: { id: 'new' } })} />
       )}
 
       {archived.length > 0 && (

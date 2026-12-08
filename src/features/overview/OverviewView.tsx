@@ -1,8 +1,9 @@
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { Card, Donut, EmptyState, IconBadge, PeriodSwitcher, ThemedText } from '@/components';
-import { formatMoney } from '@/domain/money';
+import { Card, Donut, EmptyState, PeriodSwitcher, ThemedText, lineIcon } from '@/components';
+import { formatMoney, formatNumber, toMajor } from '@/domain/money';
 import { computeOverview, type OverviewKind } from '@/domain/overview';
 import { useMainCurrency, useRates } from '@/hooks';
 import { fmt, t } from '@/i18n';
@@ -26,27 +27,27 @@ export function OverviewView() {
   const [more, setMore] = useState(false);
 
   const o = useMemo(() => computeOverview(txs ?? [], kind, period, main, rates), [txs, kind, period, main, rates]);
-  const colorOf = (id: string) => categoryById.get(id)?.color ?? theme.colors.transfer;
-  const kindColor = kind === 'expense' ? theme.colors.expense : theme.colors.income;
+  const colorOf = (id: string) => theme.cat(categoryById.get(id)?.color ?? theme.colors.transfer);
   const top = more ? o.top : o.top.slice(0, TOP_COLLAPSED);
   // Budgets are monthly: the month the selected period starts in (the current one for «всё время»).
   const month = monthOf(period.from ?? toIsoDate(new Date()));
 
-  const tile = (k: OverviewKind, label: string, value: number, color: string, soft: string) => (
+  const tile = (k: OverviewKind, label: string, value: number, color: string) => (
     <Pressable
       onPress={() => setKind(k)}
+      accessibilityRole="tab"
+      accessibilityState={{ selected: kind === k }}
       style={{
         flex: 1,
-        padding: theme.spacing.md,
-        borderRadius: theme.radius.lg,
-        backgroundColor: kind === k ? soft : theme.colors.surface,
-        borderWidth: 2,
-        borderColor: kind === k ? color : 'transparent',
+        paddingVertical: 10,
+        paddingHorizontal: 14,
+        borderRadius: 18,
+        backgroundColor: kind === k ? theme.colors.surface : 'transparent',
       }}
     >
-      <ThemedText variant="caption">{label}</ThemedText>
-      <ThemedText style={{ color, fontWeight: theme.fontWeight.bold, fontSize: theme.fontSize.lg }}>
-        {formatMoney(value, main)}
+      <ThemedText style={{ fontSize: 13, color: theme.colors.textMuted }}>{label}</ThemedText>
+      <ThemedText numberOfLines={1} style={{ color, fontWeight: '600', fontSize: 18 }}>
+        {k === 'expense' ? '−' : '+'}{formatNumber(toMajor(value))}
       </ThemedText>
     </Pressable>
   );
@@ -55,24 +56,29 @@ export function OverviewView() {
     <View>
       <PeriodSwitcher />
 
-      <Card style={{ flexDirection: 'row', alignItems: 'center', padding: theme.spacing.lg }}>
-        <View style={{ flex: 1 }}>
-          <ThemedText variant="caption">{t.overview.balance}</ThemedText>
-          <ThemedText variant="title" style={{ color: o.balance < 0 ? theme.colors.expense : theme.colors.text }}>
-            {formatMoney(o.balance, main)}
-          </ThemedText>
-          <ThemedText variant="caption">{t.overview.kept}</ThemedText>
-        </View>
-        <Donut size={60} stroke={6} segments={[{ value: o.keptPercent ?? 0, color: theme.colors.income }, { value: 100 - (o.keptPercent ?? 0), color: 'transparent' }]}>
-          <ThemedText style={{ fontSize: theme.fontSize.sm, fontWeight: theme.fontWeight.bold }}>
-            {o.keptPercent == null ? '—' : `${o.keptPercent}%`}
-          </ThemedText>
+      <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16 }}>
+        <Donut
+          size={64}
+          stroke={8}
+          segments={[
+            { value: Math.max(o.keptPercent ?? 0, 0), color: theme.colors.income },
+            { value: 100 - Math.max(o.keptPercent ?? 0, 0), color: theme.colors.surface2 },
+          ]}
+        >
+          <ThemedText style={{ fontSize: 13, fontWeight: '600' }}>{o.keptPercent == null ? '—' : `${o.keptPercent} %`}</ThemedText>
         </Donut>
+        <View style={{ flex: 1 }}>
+          <ThemedText style={{ fontSize: 13, color: theme.colors.textMuted }}>{t.overview.kept}</ThemedText>
+          <ThemedText style={{ fontSize: 24, fontWeight: '600', color: o.balance < 0 ? theme.colors.expense : theme.colors.text }}>
+            {formatNumber(toMajor(o.balance))}
+            <ThemedText style={{ fontSize: 14, fontWeight: '500', color: theme.colors.textMuted }}> {main}</ThemedText>
+          </ThemedText>
+        </View>
       </Card>
 
-      <View style={{ flexDirection: 'row', gap: theme.spacing.md, marginBottom: theme.spacing.md }}>
-        {tile('expense', t.categories.expense, o.expense, theme.colors.expense, theme.colors.expenseSoft)}
-        {tile('income', t.categories.income, o.income, theme.colors.income, theme.colors.incomeSoft)}
+      <View accessibilityRole="tablist" style={{ flexDirection: 'row', gap: 4, padding: 3, borderRadius: 20, backgroundColor: theme.colors.surface2, marginBottom: 10 }}>
+        {tile('expense', t.categories.expense, o.expense, theme.colors.expense)}
+        {tile('income', t.categories.income, o.income, theme.colors.income)}
       </View>
 
       <Card style={{ padding: theme.spacing.lg }}>
@@ -97,20 +103,20 @@ export function OverviewView() {
         <Card style={{ paddingVertical: theme.spacing.sm }}>
           {top.map((row) => {
             const c = categoryById.get(row.categoryId);
-            const color = c?.color ?? theme.colors.transfer;
+            const color = theme.cat(c?.color ?? theme.colors.transfer);
             return (
               <View
                 key={row.categoryId}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md, paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.sm }}
               >
-                <IconBadge icon={c?.icon ?? 'help-circle-outline'} color={color} size={36} />
+                <MaterialCommunityIcons name={lineIcon(c?.icon ?? 'help-circle-outline')} size={20} color={color} />
                 <View style={{ flex: 1, gap: theme.spacing.xs }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                     <ThemedText numberOfLines={1} style={{ flex: 1 }}>{c?.name ?? t.overview.noCategory}</ThemedText>
-                    <ThemedText style={{ color: kindColor }}>{formatMoney(row.value, main)}</ThemedText>
+                    <ThemedText style={{ fontWeight: '600' }}>{formatMoney(row.value, main)}</ThemedText>
                   </View>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
-                    <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: theme.colors.border, overflow: 'hidden' }}>
+                    <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: theme.colors.surface2, overflow: 'hidden' }}>
                       <View style={{ width: `${row.share * 100}%`, height: 6, backgroundColor: color }} />
                     </View>
                     <ThemedText variant="caption" style={{ width: 40, textAlign: 'right' }}>

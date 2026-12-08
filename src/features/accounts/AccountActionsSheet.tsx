@@ -58,12 +58,12 @@ export function AccountActionsSheet({
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' }} onPress={onClose} />
+      <Pressable style={{ flex: 1, backgroundColor: theme.colors.scrim }} onPress={onClose} />
       <View
         style={{
           backgroundColor: theme.colors.background,
-          borderTopLeftRadius: theme.radius.lg,
-          borderTopRightRadius: theme.radius.lg,
+          borderTopLeftRadius: theme.radius.sheet,
+          borderTopRightRadius: theme.radius.sheet,
           overflow: 'hidden',
           paddingBottom: insets.bottom + theme.spacing.md,
         }}

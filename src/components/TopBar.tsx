@@ -3,33 +3,106 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useGoogle } from '@/state/GoogleProvider';
+import { useSync } from '@/state/SyncProvider';
 import { useTheme } from '@/theme';
 import { AccountHeader } from './AccountHeader';
 import type { IconName } from './IconBadge';
+import { LineIcon, type LineIconName } from './LineIcon';
 import { SideMenu } from './SideMenu';
+import { ThemedText } from './ThemedText';
 
-/** Round 44px icon button used in the top bar (prototype `.ib`). */
+/** Round 44px icon button (header actions). */
 export function HeaderIconButton({ icon, onPress, active = false }: { icon: string; onPress: () => void; active?: boolean }) {
   const theme = useTheme();
   return (
     <Pressable
       onPress={onPress}
       hitSlop={4}
+      accessibilityRole="button"
       style={{
         width: 44,
         height: 44,
         borderRadius: 22,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: active ? theme.colors.primarySoft : 'transparent',
+        backgroundColor: active ? theme.colors.primarySoft : theme.colors.surface,
       }}
     >
-      <MaterialCommunityIcons name={icon as IconName} size={24} color={active ? theme.colors.primary : theme.colors.text} />
+      <MaterialCommunityIcons name={icon as IconName} size={22} color={active ? theme.colors.primaryInk : theme.colors.text} />
     </Pressable>
   );
 }
 
-/** Tab header: profile menu on the left, «Все счета» + total in the center, a per-tab action on the right. */
+/** 44×40 square-ish button of the period row (style Б: ‹ › and the magnifier). */
+export function SquareIconButton({
+  icon,
+  onPress,
+  label,
+  active = false,
+  disabled = false,
+  color,
+}: {
+  icon: LineIconName;
+  onPress: () => void;
+  label: string;
+  active?: boolean;
+  disabled?: boolean;
+  color?: string;
+}) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={{
+        width: 44,
+        height: 40,
+        borderRadius: 14,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: active ? theme.colors.primarySoft : theme.colors.surface,
+        opacity: disabled ? 0.35 : 1,
+      }}
+    >
+      <LineIcon name={icon} size={18} strokeWidth={2} color={active ? theme.colors.primaryInk : (color ?? theme.colors.textMuted)} />
+    </Pressable>
+  );
+}
+
+/** Round avatar with the first letter of the signed-in name; opens the side menu. */
+export function AvatarButton({ onPress, size = 44 }: { onPress: () => void; size?: number }) {
+  const theme = useTheme();
+  const google = useGoogle();
+  const sync = useSync();
+  const name = google.user?.name ?? google.user?.email ?? sync.user?.email ?? '';
+  const letter = name.trim().charAt(0).toUpperCase();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel="Меню"
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        backgroundColor: theme.colors.primarySoft,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      {letter ? (
+        <ThemedText style={{ fontSize: 16, fontWeight: '600', color: theme.colors.primaryInk }}>{letter}</ThemedText>
+      ) : (
+        <MaterialCommunityIcons name="account-outline" size={22} color={theme.colors.primaryInk} />
+      )}
+    </Pressable>
+  );
+}
+
+/** Tab header (style Б): «Все счета ▾» with the balance on the left, the avatar menu on the right. */
 export function TopBar({ right }: { right?: ReactNode }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -37,19 +110,76 @@ export function TopBar({ right }: { right?: ReactNode }) {
   return (
     <View
       style={{
-        paddingTop: insets.top + 6,
-        paddingBottom: 6,
-        paddingHorizontal: theme.spacing.sm,
+        paddingTop: insets.top + 18,
+        paddingBottom: 4,
+        paddingHorizontal: 20,
         flexDirection: 'row',
-        alignItems: 'center',
+        alignItems: 'flex-start',
+        gap: 8,
         backgroundColor: theme.colors.background,
       }}
     >
-      <HeaderIconButton icon="account-circle-outline" onPress={() => setMenuOpen(true)} />
-      <View style={{ flex: 1, alignItems: 'center' }}>
+      <View style={{ flex: 1 }}>
         <AccountHeader />
       </View>
-      <View style={{ width: 44, alignItems: 'center' }}>{right}</View>
+      {right}
+      <AvatarButton onPress={() => setMenuOpen(true)} />
+      {menuOpen && <SideMenu onClose={() => setMenuOpen(false)} />}
+    </View>
+  );
+}
+
+/** Desktop header (style Б, web): logo, section pills, balance and the avatar. */
+export function WebTopBar({
+  tabs,
+  active,
+  onTab,
+}: {
+  tabs: { name: string; title: string }[];
+  active: string;
+  onTab: (name: string) => void;
+}) {
+  const theme = useTheme();
+  const [menuOpen, setMenuOpen] = useState(false);
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        columnGap: 28,
+        rowGap: 16,
+        paddingTop: 18,
+        paddingHorizontal: 28,
+        paddingBottom: 20,
+        backgroundColor: theme.colors.background,
+      }}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: theme.colors.primary, alignItems: 'center', justifyContent: 'center' }}>
+          <LineIcon name="logo" size={20} strokeWidth={2} color={theme.colors.onPrimary} />
+        </View>
+        <ThemedText style={{ fontSize: 20, fontWeight: '600', letterSpacing: -0.4 }}>Финансы</ThemedText>
+      </View>
+      <View accessibilityRole="tablist" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, backgroundColor: theme.colors.surface, borderRadius: 22, padding: 4 }}>
+        {tabs.map((tab) => {
+          const on = tab.name === active;
+          return (
+            <Pressable
+              key={tab.name}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: on }}
+              onPress={() => onTab(tab.name)}
+              style={{ height: 40, paddingHorizontal: 16, borderRadius: 18, justifyContent: 'center', backgroundColor: on ? theme.colors.primarySoft : 'transparent' }}
+            >
+              <ThemedText style={{ fontSize: 15, fontWeight: '500', color: on ? theme.colors.primaryInk : theme.colors.textMuted }}>{tab.title}</ThemedText>
+            </Pressable>
+          );
+        })}
+      </View>
+      <View style={{ flex: 1 }} />
+      <AccountHeader inline />
+      <AvatarButton size={40} onPress={() => setMenuOpen(true)} />
       {menuOpen && <SideMenu onClose={() => setMenuOpen(false)} />}
     </View>
   );

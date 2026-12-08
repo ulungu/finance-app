@@ -5,7 +5,7 @@ import { useTheme } from '@/theme';
 
 import { ThemedText } from './ThemedText';
 
-/** White panel, radius 20 (prototype `.card`). */
+/** Light panel on the sage background, radius 22 (style Б). */
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const theme = useTheme();
   return (
@@ -13,9 +13,9 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
       style={[
         {
           backgroundColor: theme.colors.surface,
-          borderRadius: theme.radius.lg,
+          borderRadius: theme.radius.card,
           paddingVertical: 6,
-          marginBottom: theme.spacing.md,
+          marginBottom: 10,
           overflow: 'hidden',
         },
         style,
@@ -26,7 +26,7 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
   );
 }
 
-/** Group header inside a card: title on the left, amount on the right (prototype `.gh`). */
+/** Group header inside a card: title on the left, amount on the right. */
 export function CardHeader({ title, right, rightColor }: { title: string; right?: string; rightColor?: string }) {
   const theme = useTheme();
   return (
@@ -36,12 +36,14 @@ export function CardHeader({ title, right, rightColor }: { title: string; right?
         justifyContent: 'space-between',
         alignItems: 'baseline',
         paddingHorizontal: theme.spacing.lg,
-        paddingTop: theme.spacing.md,
-        paddingBottom: 6,
+        paddingTop: 10,
+        paddingBottom: 4,
       }}
     >
-      <ThemedText style={{ fontWeight: '600' }}>{title}</ThemedText>
-      {right != null && <ThemedText style={{ fontWeight: '600', color: rightColor ?? theme.colors.income }}>{right}</ThemedText>}
+      <ThemedText style={{ fontSize: 14, fontWeight: '600' }}>{title}</ThemedText>
+      {right != null && (
+        <ThemedText style={{ fontSize: 14, fontWeight: '600', color: rightColor ?? theme.colors.text }}>{right}</ThemedText>
+      )}
     </View>
   );
 }

@@ -33,9 +33,9 @@ export function ListRow({
         backgroundColor: highlighted ? theme.colors.primarySoft : undefined,
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 14,
+        gap: 12,
         paddingHorizontal: theme.spacing.lg,
-        paddingVertical: 9,
+        paddingVertical: 8,
         minHeight: 56,
       }}
     >

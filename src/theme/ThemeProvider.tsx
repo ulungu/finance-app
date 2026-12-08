@@ -3,6 +3,7 @@ import { useColorScheme } from 'react-native';
 
 import type { ThemePreference } from '@/domain/types';
 import { darkColors, lightColors, type ColorPalette } from './colors';
+import { catColor } from './palette';
 import { fontSize, fontWeight, radius, spacing } from './tokens';
 
 export interface Theme {
@@ -12,6 +13,8 @@ export interface Theme {
   radius: typeof radius;
   fontSize: typeof fontSize;
   fontWeight: typeof fontWeight;
+  /** Display colour of a stored category/account colour (style Б palette, lighter in the dark theme). */
+  cat: (color: string | null | undefined) => string;
 }
 
 interface ThemeContextValue {
@@ -37,6 +40,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         radius,
         fontSize,
         fontWeight,
+        cat: (c: string | null | undefined) => catColor(c, dark),
       },
       preference,
       setPreference,

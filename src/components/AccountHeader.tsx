@@ -2,19 +2,21 @@ import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { sumInCurrency } from '@/domain/accounts';
-import { formatMoney } from '@/domain/money';
+import { CURRENCY_INFO } from '@/domain/currency';
+import { formatMoney, formatNumber, toMajor } from '@/domain/money';
 import { useDbQuery, useMainCurrency, useRates } from '@/hooks';
 import { t } from '@/i18n';
 import { accountsRepository } from '@/repositories/accounts';
 import { useFilters } from '@/state/FiltersProvider';
 import { useTheme } from '@/theme';
 import { PickerSheet } from './PickerSheet';
+import { LineIcon } from './LineIcon';
 import { ThemedText } from './ThemedText';
 
 const ALL = '__all__';
 
 /** Header title: «Все счета» / selected account with its balance. Tapping picks the account filter. */
-export function AccountHeader() {
+export function AccountHeader({ inline = false }: { inline?: boolean }) {
   const theme = useTheme();
   const main = useMainCurrency();
   const rates = useRates();
@@ -34,13 +36,24 @@ export function AccountHeader() {
     [active, main, rates],
   );
 
+  const shownAmount = selected ? selected.balance : total;
+  const shownCurrency = selected ? selected.currency : main;
+
   return (
     <>
-      <Pressable onPress={() => setOpen(true)} hitSlop={8}>
-        <View style={{ alignItems: 'center' }}>
-          <ThemedText variant="caption" numberOfLines={1}>{(selected?.name ?? t.header.allAccounts) + ' ▾'}</ThemedText>
-          <ThemedText numberOfLines={1} style={{ fontWeight: '600', fontSize: theme.fontSize.xl }}>
-            {selected ? formatMoney(selected.balance, selected.currency) : formatMoney(total, main)}
+      <Pressable onPress={() => setOpen(true)} hitSlop={8} accessibilityRole="button">
+        <View style={inline ? { flexDirection: 'row', alignItems: 'baseline', gap: 8 } : { alignItems: 'flex-start' }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+            <ThemedText numberOfLines={1} style={{ fontSize: 14, fontWeight: inline ? '400' : '500', color: theme.colors.textMuted }}>
+              {selected?.name ?? t.header.allAccounts}
+            </ThemedText>
+            {!inline && <LineIcon name="chevronDown" size={14} strokeWidth={2.2} color={theme.colors.textMuted} />}
+          </View>
+          <ThemedText numberOfLines={1} style={{ fontSize: inline ? 22 : 28, fontWeight: '600', letterSpacing: -0.5 }}>
+            {formatNumber(toMajor(shownAmount))}
+            <ThemedText style={{ fontSize: inline ? 14 : 16, fontWeight: '500', color: theme.colors.textMuted }}>
+              {' '}{CURRENCY_INFO[shownCurrency].symbol}
+            </ThemedText>
           </ThemedText>
         </View>
       </Pressable>

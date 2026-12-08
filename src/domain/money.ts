@@ -44,7 +44,9 @@ export function formatNumber(value: number, maxFraction = 2, format: NumberForma
   const scale = 10 ** maxFraction;
   const rounded = Math.round(Math.abs(value) * scale);
   const int = Math.floor(rounded / scale);
-  const frac = maxFraction > 0 ? String(rounded % scale).padStart(maxFraction, '0').replace(/0+$/, '') : '';
+  let frac = maxFraction > 0 ? String(rounded % scale).padStart(maxFraction, '0').replace(/0+$/, '') : '';
+  // Money shows kopecks as two digits: 1 310,30, not 1 310,3 (whole amounts stay without them).
+  if (maxFraction === 2 && frac.length === 1) frac += '0';
   const intText = String(int).replace(/\B(?=(\d{3})+(?!\d))/g, group);
   const sign = value < 0 && rounded > 0 ? '-' : '';
   return sign + intText + (frac ? decimal + frac : '');

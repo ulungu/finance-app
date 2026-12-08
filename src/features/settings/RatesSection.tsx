@@ -88,7 +88,7 @@ export function RatesSection() {
                     keyboardType="decimal-pad"
                     autoFocus
                     style={{
-            fontFamily: 'Manrope_400Regular',
+            fontFamily: 'Onest_400Regular',
                       flex: 1,
                       backgroundColor: theme.colors.background,
                       borderRadius: theme.radius.sm,

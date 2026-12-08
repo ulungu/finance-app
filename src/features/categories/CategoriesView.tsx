@@ -1,41 +1,39 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { Card, Donut, IconBadge, ListRow, PeriodSwitcher, ThemedText, type IconName } from '@/components';
+import { Card, IconBadge, LineIcon, ListRow, PeriodSwitcher, SquareIconButton, ThemedText, lineIcon } from '@/components';
 import type { Category } from '@/db/schema';
-import { CURRENCY_INFO, type CurrencyCode } from '@/domain/currency';
-import { formatMoneyWhole } from '@/domain/money';
-import { monthOf, toIsoDate } from '@/domain/period';
-import type { CategoryKind } from '@/domain/types';
+import { formatMoneyWhole, type Minor } from '@/domain/money';
 import { useDbQuery } from '@/hooks';
 import { fmt, t } from '@/i18n';
-import { budgetsRepository } from '@/repositories/budgets';
 import { categoriesRepository } from '@/repositories/categories';
-import { useFilters } from '@/state/FiltersProvider';
-import { useTheme } from '@/theme';
+import { useTheme, withAlpha } from '@/theme';
 import { useCategoryTotals } from './useCategoryTotals';
 
-const TILE_HEIGHT = 132;
-const RING = 54;
+const TILE_HEIGHT = 88;
+const GAP = 8;
 
-/** Category tile: name, budget, ring filled from the bottom by the share of budget spent, amount. */
+/**
+ * Expense category tile (style Б): icon and share on top, name and amount below,
+ * the tile fills from the bottom by the amount relative to the biggest category.
+ */
 function CategoryTile({
   category,
   spent,
-  budget,
-  currency,
+  share,
+  fill,
   editing,
 }: {
   category: Category;
-  spent: number;
-  budget: number;
-  currency: CurrencyCode;
+  spent: Minor;
+  share: number;
+  fill: number;
   editing: boolean;
 }) {
   const theme = useTheme();
-  const pct = budget > 0 ? Math.min(spent / budget, 1) * 100 : spent > 0 ? 100 : 0;
+  const color = theme.cat(category.color);
   const openEdit = () => router.push({ pathname: '/category/[id]', params: { id: category.id } });
   const openNewOp = () =>
     router.push({ pathname: '/transaction/new', params: { type: category.kind, categoryId: category.id } });
@@ -43,193 +41,220 @@ function CategoryTile({
     <Pressable
       onPress={editing ? openEdit : openNewOp}
       onLongPress={openEdit}
-      style={{ flex: 1, minHeight: TILE_HEIGHT, alignItems: 'center', justifyContent: 'center', paddingVertical: 6, paddingHorizontal: 2 }}
+      accessibilityRole="button"
+      accessibilityLabel={`${category.name}, ${formatMoneyWhole(spent)}`}
+      style={{
+        height: TILE_HEIGHT,
+        borderRadius: 20,
+        backgroundColor: theme.colors.surface,
+        paddingVertical: 10,
+        paddingHorizontal: 12,
+        justifyContent: 'space-between',
+        overflow: 'hidden',
+        borderWidth: editing ? 1.5 : 0,
+        borderStyle: 'dashed',
+        borderColor: theme.colors.outline,
+      }}
     >
-      <ThemedText numberOfLines={1} style={{ fontSize: 15, maxWidth: '100%' }}>
-        {category.name}
-      </ThemedText>
-      <Amount minor={budget} currency={currency} color={`${theme.colors.textMuted}B3`} />
       <View
         style={{
-          width: RING + (editing ? 10 : 0),
-          height: RING + (editing ? 10 : 0),
-          marginVertical: editing ? -1 : 4,
-          borderRadius: RING,
-          borderWidth: editing ? 2 : 0,
-          borderStyle: 'dashed',
-          borderColor: theme.colors.primary,
-          alignItems: 'center',
-          justifyContent: 'center',
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: `${fill}%`,
+          backgroundColor: withAlpha(color, theme.colors.fillAlpha),
         }}
-      >
-        <View
-          style={{
-            width: RING,
-            height: RING,
-            borderRadius: RING / 2,
-            borderWidth: 2.5,
-            borderColor: category.color,
-            backgroundColor: `${category.color}59`,
-            overflow: 'hidden',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: `${pct}%`, backgroundColor: category.color }} />
-          <MaterialCommunityIcons name={category.icon as IconName} size={28} color="#FFFFFF" />
-        </View>
+      />
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <MaterialCommunityIcons name={editing ? 'pencil-outline' : lineIcon(category.icon)} size={22} color={color} />
+        {share > 0 && (
+          <ThemedText style={{ fontSize: 12, fontWeight: '500', color: theme.colors.textMuted }}>{share} %</ThemedText>
+        )}
       </View>
-      <Amount minor={spent} currency={currency} color={spent > 0 ? category.color : theme.colors.textMuted} />
+      <View>
+        <ThemedText numberOfLines={1} style={{ fontSize: 13, color: theme.colors.textMuted }}>
+          {category.name}
+        </ThemedText>
+        <ThemedText numberOfLines={1} style={{ fontSize: 16, fontWeight: '600', color: spent > 0 ? theme.colors.text : theme.colors.textMuted }}>
+          {formatMoneyWhole(spent)}
+        </ThemedText>
+      </View>
     </Pressable>
   );
 }
 
-/** "863 PRB": bold number, lighter currency, as on the reference screen. */
-function Amount({ minor, currency, color }: { minor: number; currency: CurrencyCode; color: string }) {
-  return (
-    <ThemedText numberOfLines={1} style={{ fontSize: 14, fontWeight: '700', color }}>
-      {formatMoneyWhole(minor)}
-      <ThemedText style={{ fontSize: 13, fontWeight: '400', color }}> {CURRENCY_INFO[currency].symbol}</ThemedText>
-    </ThemedText>
-  );
-}
-
-function AddTile({ kind }: { kind: CategoryKind }) {
+function AddTile() {
   const theme = useTheme();
   return (
     <Pressable
-      onPress={() => router.push({ pathname: '/category/[id]', params: { id: 'new', kind } })}
-      style={{ flex: 1, minHeight: TILE_HEIGHT, alignItems: 'center', justifyContent: 'center' }}
+      onPress={() => router.push({ pathname: '/category/[id]', params: { id: 'new', kind: 'expense' } })}
+      accessibilityRole="button"
+      accessibilityLabel={t.categories.add}
+      style={{
+        height: TILE_HEIGHT,
+        borderRadius: 20,
+        borderWidth: 1.5,
+        borderStyle: 'dashed',
+        borderColor: theme.colors.outline,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 4,
+      }}
     >
-      <View
-        style={{
-          width: RING,
-          height: RING,
-          borderRadius: RING / 2,
-          borderWidth: 2,
-          borderStyle: 'dashed',
-          borderColor: theme.colors.outline,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        <MaterialCommunityIcons name="plus" size={26} color={theme.colors.textMuted} />
-      </View>
+      <LineIcon name="plus" size={22} strokeWidth={2} color={theme.colors.primary} />
+      <ThemedText style={{ fontSize: 14, fontWeight: '600', color: theme.colors.primary }}>{t.categories.newShort}</ThemedText>
     </Pressable>
   );
 }
 
-const Empty = () => <View style={{ flex: 1, minHeight: TILE_HEIGHT }} />;
-
-function Row({ children }: { children: ReactNode }) {
-  return <View style={{ flexDirection: 'row' }}>{children}</View>;
-}
-
-/**
- * Prototype grid: four tiles on top, then the donut in the middle two columns with three tiles on each side,
- * then the rest four per row.
- */
-function CategoryGrid({ tiles, donut }: { tiles: ReactNode[]; donut: ReactNode }) {
-  const at = (i: number) => tiles[i] ?? <Empty key={`e${i}`} />;
-  const rest = tiles.slice(10);
-  const restRows: ReactNode[][] = [];
-  for (let i = 0; i < rest.length; i += 4) restRows.push(rest.slice(i, i + 4));
+/** Three tiles per row; the last row is padded with empty cells so tiles keep their width. */
+function TileGrid({ children }: { children: React.ReactNode[] }) {
+  const rows: React.ReactNode[][] = [];
+  for (let i = 0; i < children.length; i += 3) rows.push(children.slice(i, i + 3));
   return (
-    <View>
-      <Row>{[0, 1, 2, 3].map(at)}</Row>
-      <Row>
-        <View style={{ flex: 1 }}>{[4, 6, 8].map(at)}</View>
-        <View style={{ flex: 2, alignItems: 'center', justifyContent: 'flex-start', paddingTop: 20 }}>{donut}</View>
-        <View style={{ flex: 1 }}>{[5, 7, 9].map(at)}</View>
-      </Row>
-      {restRows.map((r, i) => (
-        <Row key={i}>
-          {r}
-          {Array.from({ length: 4 - r.length }, (_, j) => (
-            <Empty key={`p${j}`} />
+    <View style={{ gap: GAP }}>
+      {rows.map((r, i) => (
+        <View key={i} style={{ flexDirection: 'row', gap: GAP }}>
+          {[0, 1, 2].map((j) => (
+            <View key={j} style={{ flex: 1, minWidth: 0 }}>
+              {r[j] ?? null}
+            </View>
           ))}
-        </Row>
+        </View>
       ))}
     </View>
   );
 }
 
-export function CategoriesView({ editing }: { editing: boolean }) {
+/** «Потрачено 8 420 из 14 283 · осталось 41 %» with a colour strip of the categories. */
+function MonthSummary({ list, byCategory, spent, income }: { list: Category[]; byCategory: Map<string, Minor>; spent: Minor; income: Minor }) {
   const theme = useTheme();
-  const { period } = useFilters();
-  const [kind, setKind] = useState<CategoryKind>('expense');
-  const [showArchive, setShowArchive] = useState(false);
-  const [donutSize, setDonutSize] = useState(170);
-  const other: CategoryKind = kind === 'expense' ? 'income' : 'expense';
-
-  const { data: all } = useDbQuery(() => categoriesRepository.listTopLevel(kind, { includeArchived: true }), [kind]);
-  // Budgets are monthly: use the month the selected period starts in (or the current one for «всё время»).
-  const month = monthOf(period.from ?? toIsoDate(new Date()));
-  const { data: budgets } = useDbQuery(() => budgetsRepository.limitsFor(month), [month]);
-  const list = all?.filter((c) => !c.archived) ?? [];
-  const archived = all?.filter((c) => c.archived) ?? [];
-  const totals = useCategoryTotals(kind);
-  const otherTotals = useCategoryTotals(other);
-
-  const kindColor = kind === 'expense' ? theme.colors.expense : theme.colors.income;
-  const otherColor = kind === 'expense' ? theme.colors.income : theme.colors.expense;
-  const big = formatMoneyWhole(totals.total, totals.main);
-  const small = formatMoneyWhole(otherTotals.total, totals.main);
-
-  const tiles: ReactNode[] = [
-    ...list.map((c) => (
-      <CategoryTile
-        key={c.id}
-        category={c}
-        spent={totals.byCategory.get(c.id) ?? 0}
-        budget={budgets?.get(c.id) ?? 0}
-        currency={totals.main}
-        editing={editing}
-      />
-    )),
-    <AddTile key="__add" kind={kind} />,
-  ];
-
-  const donut = (
-    <Pressable
-      onPress={() => setKind(other)}
-      onLayout={(e) => setDonutSize(Math.min(210, Math.floor(e.nativeEvent.layout.width) - 4))}
-      style={{ width: '100%', aspectRatio: 1, maxHeight: TILE_HEIGHT * 3, alignItems: 'center', justifyContent: 'center' }}
-    >
-      <Donut
-        size={donutSize}
-        stroke={Math.round(donutSize / 15)}
-        segments={list.map((c) => ({ value: totals.byCategory.get(c.id) ?? 0, color: c.color }))}
-      >
-        <ThemedText style={{ fontSize: 17 }}>
-          {kind === 'expense' ? t.categories.expense : t.categories.income}
+  const base = Math.max(spent, income);
+  const leftPct = income > 0 ? Math.round(((income - spent) / income) * 100) : null;
+  const parts = list.map((c) => ({ id: c.id, value: byCategory.get(c.id) ?? 0, color: theme.cat(c.color) })).filter((p) => p.value > 0);
+  return (
+    <View style={{ backgroundColor: theme.colors.surface, borderRadius: theme.radius.card, paddingTop: 14, paddingBottom: 16, paddingHorizontal: 16, gap: 10 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+        <ThemedText style={{ fontSize: 14, color: theme.colors.textMuted, flexShrink: 1 }}>
+          {t.categories.spent}{' '}
+          <ThemedText style={{ fontSize: 22, fontWeight: '600' }}>{formatMoneyWhole(spent)}</ThemedText>
+          {income > 0 ? ` ${t.categories.of} ${formatMoneyWhole(income)}` : ''}
         </ThemedText>
-        <ThemedText style={{ fontSize: big.length > 11 ? 18 : 22, fontWeight: '600', color: kindColor }}>{big}</ThemedText>
-        <ThemedText style={{ fontSize: small.length > 11 ? 15 : 18, fontWeight: '500', color: otherColor }}>{small}</ThemedText>
-        <MaterialCommunityIcons name="swap-horizontal" size={16} color={theme.colors.textMuted} style={{ marginTop: 4 }} />
-      </Donut>
-    </Pressable>
+        {leftPct != null && (
+          <ThemedText style={{ fontSize: 14, fontWeight: '600', color: leftPct >= 0 ? theme.colors.income : theme.colors.expense }}>
+            {leftPct >= 0 ? fmt(t.categories.left, { pct: leftPct }) : t.categories.over}
+          </ThemedText>
+        )}
+      </View>
+      <View style={{ flexDirection: 'row', height: 10, borderRadius: 5, overflow: 'hidden', gap: 2, backgroundColor: theme.colors.surface2 }}>
+        {parts.map((p) => (
+          <View key={p.id} style={{ flex: p.value, backgroundColor: p.color }} />
+        ))}
+        {base > spent && <View style={{ flex: base - spent, backgroundColor: theme.colors.surface2 }} />}
+      </View>
+    </View>
   );
+}
+
+export function CategoriesView({ editing, onToggleEdit }: { editing: boolean; onToggleEdit: () => void }) {
+  const theme = useTheme();
+  const [showArchive, setShowArchive] = useState(false);
+
+  const { data: expense } = useDbQuery(() => categoriesRepository.listTopLevel('expense', { includeArchived: true }));
+  const { data: income } = useDbQuery(() => categoriesRepository.listTopLevel('income', { includeArchived: true }));
+  const list = expense?.filter((c) => !c.archived) ?? [];
+  const incomeList = income?.filter((c) => !c.archived) ?? [];
+  const archived = [...(expense ?? []), ...(income ?? [])].filter((c) => c.archived);
+  const totals = useCategoryTotals('expense');
+  const incomeTotals = useCategoryTotals('income');
+
+  const max = Math.max(0, ...list.map((c) => totals.byCategory.get(c.id) ?? 0));
+  const missing = [...new Set([...totals.missingRates, ...incomeTotals.missingRates])];
 
   return (
-    <View>
-      <PeriodSwitcher />
+    <View style={{ gap: 10 }}>
+      <PeriodSwitcher
+        extra={
+          <SquareIconButton
+            icon={editing ? 'check' : 'pencil'}
+            label={editing ? t.categories.done : t.categories.editAction}
+            active={editing}
+            color={theme.colors.text}
+            onPress={onToggleEdit}
+          />
+        }
+      />
 
-      {totals.missingRates.length > 0 && (
-        <ThemedText variant="caption" style={{ color: theme.colors.debt, textAlign: 'center', marginBottom: theme.spacing.sm }}>
-          {fmt(t.accounts.missingRates, { list: totals.missingRates.join(', ') })}
+      {missing.length > 0 && (
+        <ThemedText variant="caption" style={{ color: theme.colors.debt, textAlign: 'center' }}>
+          {fmt(t.accounts.missingRates, { list: missing.join(', ') })}
         </ThemedText>
       )}
 
-      {all && <CategoryGrid tiles={tiles} donut={donut} />}
+      <MonthSummary list={list} byCategory={totals.byCategory} spent={totals.total} income={incomeTotals.total} />
 
-      <ThemedText style={{ fontSize: 12, color: theme.colors.textMuted, textAlign: 'center', paddingHorizontal: theme.spacing.lg, paddingTop: 4, paddingBottom: theme.spacing.md }}>
-        {editing
-          ? t.categories.hintEdit
-          : fmt(t.categories.hintTap, {
-              other: kind === 'expense' ? t.categories.hintOtherIncome : t.categories.hintOtherExpense,
-              done: kind === 'expense' ? t.categories.hintSpent : t.categories.hintReceived,
-            })}
+      {expense && (
+        <TileGrid>
+          {[
+            ...list.map((c) => {
+              const spent = totals.byCategory.get(c.id) ?? 0;
+              return (
+                <CategoryTile
+                  key={c.id}
+                  category={c}
+                  spent={spent}
+                  share={totals.total > 0 && spent > 0 ? Math.max(1, Math.round((spent / totals.total) * 100)) : 0}
+                  fill={max > 0 ? Math.round((spent / max) * 100) : 0}
+                  editing={editing}
+                />
+              );
+            }),
+            <AddTile key="__add" />,
+          ]}
+        </TileGrid>
+      )}
+
+      {income && (
+        <View style={{ backgroundColor: theme.colors.surface, borderRadius: 20, paddingVertical: 4 }}>
+          {incomeList.map((c) => {
+            const got = incomeTotals.byCategory.get(c.id) ?? 0;
+            return (
+              <Pressable
+                key={c.id}
+                onPress={() =>
+                  editing
+                    ? router.push({ pathname: '/category/[id]', params: { id: c.id } })
+                    : router.push({ pathname: '/transaction/new', params: { type: 'income', categoryId: c.id } })
+                }
+                onLongPress={() => router.push({ pathname: '/category/[id]', params: { id: c.id } })}
+                accessibilityRole="button"
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, minHeight: 60 }}
+              >
+                <MaterialCommunityIcons name={editing ? 'pencil-outline' : lineIcon(c.icon)} size={22} color={theme.cat(c.color)} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <ThemedText style={{ fontSize: 13, color: theme.colors.textMuted }}>{t.categories.incomeLabel}</ThemedText>
+                  <ThemedText numberOfLines={1} style={{ fontSize: 15, fontWeight: '600' }}>{c.name}</ThemedText>
+                </View>
+                <ThemedText style={{ fontSize: 18, fontWeight: '600', color: got > 0 ? theme.colors.income : theme.colors.textMuted }}>
+                  {got > 0 ? '+' : ''}{formatMoneyWhole(got)}
+                </ThemedText>
+              </Pressable>
+            );
+          })}
+          <Pressable
+            onPress={() => router.push({ pathname: '/category/[id]', params: { id: 'new', kind: 'income' } })}
+            accessibilityRole="button"
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, minHeight: 48 }}
+          >
+            <LineIcon name="plus" size={20} strokeWidth={2} color={theme.colors.primary} />
+            <ThemedText style={{ fontSize: 14, fontWeight: '600', color: theme.colors.primary }}>{t.categories.addIncome}</ThemedText>
+          </Pressable>
+        </View>
+      )}
+
+      <ThemedText style={{ fontSize: 12, color: theme.colors.textMuted, textAlign: 'center', paddingHorizontal: theme.spacing.lg }}>
+        {editing ? t.categories.hintEdit : t.categories.hintTiles}
       </ThemedText>
 
       {archived.length > 0 && (

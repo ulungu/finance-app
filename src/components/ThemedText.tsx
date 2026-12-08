@@ -4,7 +4,7 @@ import { fontFamilyFor, useTheme } from '@/theme';
 
 type Variant = 'body' | 'title' | 'caption';
 
-/** Text in Manrope; fontWeight in styles is translated to the matching font file. */
+/** Text in Onest; fontWeight in styles is translated to the matching font file. */
 export function ThemedText({ variant = 'body', style, ...rest }: TextProps & { variant?: Variant }) {
   const theme = useTheme();
   const base = {

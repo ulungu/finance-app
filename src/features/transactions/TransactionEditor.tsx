@@ -1,13 +1,13 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { EmptyState, Keypad, PickerSheet, ThemedText, type IconName, type PickerItem } from '@/components';
+import { Button, EmptyState, Keypad, PickerSheet, lineIcon, SheetGrabber, ThemedText, type PickerItem } from '@/components';
 import { evaluate, exprFromAmount, hasOperator, pressKey, type CalcKey } from '@/domain/calculator';
 import { CURRENCY_INFO } from '@/domain/currency';
-import { formatMoney, parseAmount, toMajor, toMinor, type Minor } from '@/domain/money';
+import { formatMoney, formatNumber, parseAmount, toMajor, toMinor, type Minor } from '@/domain/money';
 import { addDays, humanDate, toIsoDate } from '@/domain/period';
 import { crossRate } from '@/domain/rates';
 import { buildTransaction, creditedAmount, isCrossCurrency, type DraftError } from '@/domain/transactionDraft';
@@ -17,7 +17,7 @@ import { fmt, t } from '@/i18n';
 import { accountsRepository } from '@/repositories/accounts';
 import { categoriesRepository } from '@/repositories/categories';
 import { transactionsRepository } from '@/repositories/transactions';
-import { useTheme } from '@/theme';
+import { useTheme, withAlpha } from '@/theme';
 
 const tt = t.transaction;
 
@@ -35,11 +35,14 @@ export interface TransactionEditorProps {
   initialType?: EntryType;
   initialCategoryId?: string;
   initialAccountId?: string;
+  /** Desktop: the form sits on the page instead of a sheet; after saving it calls onSaved instead of closing. */
+  inline?: boolean;
+  onSaved?: () => void;
 }
 
-type Picker = 'account' | 'toAccount' | 'category' | null;
+type Picker = 'account' | 'toAccount' | 'category' | 'date' | null;
 
-export function TransactionEditor({ id, initialType = 'expense', initialCategoryId, initialAccountId }: TransactionEditorProps) {
+export function TransactionEditor({ id, initialType = 'expense', initialCategoryId, initialAccountId, inline = false, onSaved }: TransactionEditorProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const rates = useRates();
@@ -158,7 +161,8 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
     try {
       if (id) await transactionsRepository.update(id, record);
       else await transactionsRepository.create(record);
-      router.back();
+      if (onSaved) onSaved();
+      else router.back();
     } finally {
       setSaving(false);
     }
@@ -201,105 +205,183 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
     );
   }
 
-  const accent = { expense: theme.colors.expense, income: theme.colors.income, transfer: theme.colors.primary }[type];
-  const muted = '#A9A7B8';
+  const soft = { expense: theme.colors.expenseSoft, income: theme.colors.incomeSoft, transfer: theme.colors.primarySoft }[type];
+  const ink = { expense: theme.colors.expenseInk, income: theme.colors.incomeInk, transfer: theme.colors.primaryInk }[type];
+  const tabColor = { expense: theme.colors.expense, income: theme.colors.income, transfer: theme.colors.primary }[type];
 
   const accountItems = (excludeId?: string | null): PickerItem[] =>
     (accounts ?? [])
       .filter((a) => !a.archived && a.id !== excludeId)
       .map((a) => ({ id: a.id, title: a.name, icon: a.icon, color: a.color, right: formatMoney(a.balance, a.currency) }));
-  // Expense categories first, then income ones marked as such; picking an income category makes an income.
-  const categoryItems: PickerItem[] = (allCategories ?? [])
+  const categoryItems: PickerItem[] = (categories ?? [])
     .filter((c) => !c.archived)
-    .map((c) => ({ id: c.id, title: c.name, icon: c.icon, color: c.color, right: c.kind === 'income' ? tt.types.income : undefined }));
+    .map((c) => ({ id: c.id, title: c.name, icon: c.icon, color: c.color }));
+  const today = toIsoDate(new Date());
+  const dateItems: PickerItem[] = Array.from({ length: 31 }, (_, i) => {
+    const d = addDays(today, -i);
+    return { id: d, title: humanDate(d), icon: 'calendar-blank-outline', color: theme.colors.primary };
+  });
 
-  const accountHalf = { label: type === 'income' ? tt.toAccount : tt.fromAccount, item: account, picker: 'account' as const };
-  const otherHalf =
+  const halves: { label: string; item: { name: string; icon: string; color: string } | null; picker: Exclude<Picker, null> }[] = [
+    { label: type === 'income' ? tt.toAccount : tt.fromAccount, item: account, picker: 'account' },
     type === 'transfer'
-      ? { label: tt.toAccount, item: toAccount, picker: 'toAccount' as const }
-      : { label: type === 'income' ? tt.fromCategory : tt.toCategory, item: category, picker: 'category' as const };
-  const halves = type === 'income' ? [otherHalf, accountHalf] : [accountHalf, otherHalf];
+      ? { label: tt.toAccount, item: toAccount, picker: 'toAccount' }
+      : { label: tt.category, item: category, picker: 'category' },
+  ];
 
+  const inputStyle = {
+    fontFamily: 'Onest_400Regular',
+    backgroundColor: theme.colors.muted,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    height: 42,
+    color: theme.colors.text,
+    fontSize: 15,
+  } as const;
+
+  function switchType(next: EntryType | 'debt') {
+    if (next === 'debt') return inline ? router.push('/debt/new') : router.replace('/debt/new');
+    setType(next);
+    setError(null);
+    setRateText(null);
+    setCredited(null);
+  }
+
+  const dateLabel = (() => {
+    const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+    const short = new Date(y, m - 1, d).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }).replace('.', '');
+    const h = humanDate(date);
+    return h === 'Сегодня' || h === 'Вчера' ? `${h}, ${short}` : short;
+  })();
 
   return (
-    // The sheet is sized to its content (fitToContents), so nothing here may stretch with flex.
-    <View style={{ backgroundColor: theme.colors.background }}>
-      {/* Opened as a bottom sheet over the current screen, so the title row lives here. */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.md }}>
-        <ThemedText variant="title" style={{ flex: 1 }}>
-          {id ? tt.edit : tt.new}
-        </ThemedText>
-        {id && (
-          <Pressable onPress={remove} hitSlop={8} style={{ paddingHorizontal: theme.spacing.sm }}>
-            <MaterialCommunityIcons name="trash-can-outline" size={22} color={theme.colors.expense} />
-          </Pressable>
-        )}
-      </View>
+    // As a sheet it is sized to its content (fitToContents), so nothing here may stretch with flex.
+    <View style={{ backgroundColor: inline ? 'transparent' : theme.colors.surface }}>
+      {!inline && <SheetGrabber />}
+      <View style={{ paddingHorizontal: inline ? 0 : 14, paddingTop: inline ? 0 : 4, gap: 8 }}>
+        <View
+          accessibilityRole="tablist"
+          style={{ flexDirection: 'row', gap: 4, backgroundColor: inline ? theme.colors.surface : theme.colors.muted, borderRadius: 20, padding: 3 }}
+        >
+          {(['expense', 'income', 'transfer', 'debt'] as const).map((k) => {
+            const on = k === type;
+            const disabled = Boolean(id) && k !== type;
+            return (
+              <Pressable
+                key={k}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: on, disabled }}
+                disabled={disabled}
+                onPress={() => switchType(k)}
+                style={{
+                  flex: 1,
+                  height: inline ? 38 : 34,
+                  borderRadius: 17,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: on ? tabColor : 'transparent',
+                  opacity: disabled ? 0.4 : 1,
+                }}
+              >
+                <ThemedText style={{ fontSize: 14, fontWeight: on ? '600' : '500', color: on ? theme.colors.onPrimary : theme.colors.textMuted }}>
+                  {k === 'debt' ? tt.debtTab : tt.types[k]}
+                </ThemedText>
+              </Pressable>
+            );
+          })}
+        </View>
 
-      <View style={{ paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.sm, gap: theme.spacing.sm }}>
-        <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+            backgroundColor: soft,
+            borderRadius: 20,
+            paddingVertical: 8,
+            paddingHorizontal: 14,
+            minHeight: 64,
+          }}
+        >
+          <View style={{ flexShrink: 1 }}>
+            <ThemedText style={{ fontSize: 13, color: ink }}>{tt.amountOf[type]}</ThemedText>
+            <ThemedText numberOfLines={1} style={{ fontSize: 13, color: ink }}>{hasOperator(expr) ? expr : ' '}</ThemedText>
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+            <ThemedText style={{ fontSize: 38, lineHeight: 44, fontWeight: '600', letterSpacing: -1, color: ink }}>
+              {formatNumber(amountMajor)}
+            </ThemedText>
+            {account && (
+              <View style={{ height: 30, paddingHorizontal: 10, borderRadius: 15, backgroundColor: theme.colors.surface, justifyContent: 'center' }}>
+                <ThemedText style={{ fontSize: 13, fontWeight: '600' }}>{CURRENCY_INFO[account.currency].symbol}</ThemedText>
+              </View>
+            )}
+          </View>
+        </View>
+
+        <View style={{ flexDirection: 'row', gap: 6 }}>
           {halves.map((h) => (
             <Pressable
               key={h.picker}
               onPress={() => setPicker(h.picker)}
+              accessibilityRole="button"
               style={{
                 flex: 1,
-                backgroundColor: h.item?.color ?? muted,
-                borderRadius: theme.radius.md,
-                padding: theme.spacing.md,
-                gap: theme.spacing.xs,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 8,
+                paddingVertical: 6,
+                paddingHorizontal: 10,
+                minHeight: 52,
+                borderRadius: 16,
+                backgroundColor: inline ? theme.colors.surface : theme.colors.muted,
               }}
             >
-              <ThemedText style={{ color: '#FFFFFFCC', fontSize: theme.fontSize.xs }}>{h.label}</ThemedText>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs }}>
-                {h.item && <MaterialCommunityIcons name={h.item.icon as IconName} size={18} color="#FFFFFF" />}
-                <ThemedText numberOfLines={1} style={{ color: '#FFFFFF', fontWeight: theme.fontWeight.medium, flexShrink: 1 }}>
-                  {h.item?.name ?? tt.choose}
-                </ThemedText>
+              <MaterialCommunityIcons
+                name={lineIcon(h.item?.icon ?? 'help-circle-outline')}
+                size={20}
+                color={h.item ? theme.cat(h.item.color) : theme.colors.textMuted}
+              />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <ThemedText style={{ fontSize: 12, color: theme.colors.textMuted }}>{h.label}</ThemedText>
+                <ThemedText numberOfLines={1} style={{ fontSize: 15, fontWeight: '600' }}>{h.item?.name ?? tt.choose}</ThemedText>
               </View>
             </Pressable>
           ))}
         </View>
 
         {type !== 'transfer' && subcategories && subcategories.length > 0 && (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: theme.spacing.sm }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginRight: inline ? 0 : -14 }} contentContainerStyle={{ gap: 6, paddingRight: 14 }}>
             {subcategories.map((s) => {
               const on = s.id === subcategoryId;
+              const c = theme.cat(category?.color ?? s.color);
               return (
                 <Pressable
                   key={s.id}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
                   onPress={() => setSubcategoryId(on ? null : s.id)}
                   style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: theme.spacing.xs,
-                    paddingHorizontal: theme.spacing.md,
-                    paddingVertical: theme.spacing.xs,
-                    borderRadius: theme.radius.pill,
-                    borderWidth: 1,
-                    borderColor: on ? s.color : theme.colors.border,
-                    backgroundColor: on ? `${s.color}22` : theme.colors.surface,
+                    height: 32,
+                    paddingHorizontal: 12,
+                    borderRadius: 16,
+                    justifyContent: 'center',
+                    borderWidth: 1.5,
+                    borderColor: on ? c : 'transparent',
+                    backgroundColor: on ? withAlpha(c, 0.18) : inline ? theme.colors.surface : theme.colors.muted,
                   }}
                 >
-                  <MaterialCommunityIcons name={s.icon as IconName} size={16} color={s.color} />
-                  <ThemedText style={{ fontSize: theme.fontSize.sm }}>{s.name}</ThemedText>
+                  <ThemedText style={{ fontSize: 13, fontWeight: on ? '600' : '400', color: theme.colors.text }}>{s.name}</ThemedText>
                 </Pressable>
               );
             })}
-          </View>
+          </ScrollView>
         )}
 
-        <View style={{ alignItems: 'center' }}>
-          <ThemedText variant="caption" style={{ color: accent }}>{tt.types[type]}</ThemedText>
-          <ThemedText style={{ fontSize: theme.fontSize.xxl + 6, fontWeight: theme.fontWeight.bold, color: accent }}>
-            {formatMoney(amountMinor, account?.currency)}
-          </ThemedText>
-          <ThemedText variant="caption">{hasOperator(expr) ? expr : ' '}</ThemedText>
-        </View>
-
         {cross && account && toAccount && (
-          <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
-            <View style={{ flex: 1, gap: theme.spacing.xs }}>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            <View style={{ flex: 1, gap: 4 }}>
               <ThemedText variant="caption">{fmt(tt.rate, { from: account.currency, to: toAccount.currency })}</ThemedText>
               <TextInput
                 value={rateText}
@@ -308,16 +390,10 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
                   setCredited(null);
                 }}
                 keyboardType="decimal-pad"
-                style={{
-            fontFamily: 'Manrope_400Regular',
-                  backgroundColor: theme.colors.surface,
-                  borderRadius: theme.radius.md,
-                  padding: theme.spacing.md,
-                  color: theme.colors.text,
-                }}
+                style={inputStyle}
               />
             </View>
-            <View style={{ flex: 1, gap: theme.spacing.xs }}>
+            <View style={{ flex: 1, gap: 4 }}>
               <ThemedText variant="caption">{fmt(tt.credited, { symbol: CURRENCY_INFO[toAccount.currency].symbol })}</ThemedText>
               <TextInput
                 value={creditedValue != null ? exprFromAmount(toMajor(creditedValue)) : ''}
@@ -327,45 +403,31 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
                   if (m != null && amountMinor > 0) setRateText(String(Math.round((m / amountMinor) * 10000) / 10000).replace('.', ','));
                 }}
                 keyboardType="decimal-pad"
-                style={{
-            fontFamily: 'Manrope_400Regular',
-                  backgroundColor: theme.colors.surface,
-                  borderRadius: theme.radius.md,
-                  padding: theme.spacing.md,
-                  color: theme.colors.text,
-                }}
+                style={inputStyle}
               />
             </View>
           </View>
         )}
 
-        <TextInput
-          value={note}
-          onChangeText={setNote}
-          placeholder={tt.note}
-          placeholderTextColor={theme.colors.textMuted}
-          style={{
-            fontFamily: 'Manrope_400Regular',
-            backgroundColor: theme.colors.surface,
-            borderRadius: theme.radius.md,
-            padding: theme.spacing.md,
-            color: theme.colors.text,
-            fontSize: theme.fontSize.md,
-          }}
-        />
-
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: theme.spacing.lg }}>
-          <Pressable onPress={() => setDate((d) => addDays(d, -1))} hitSlop={8}>
-            <MaterialCommunityIcons name="chevron-left" size={26} color={theme.colors.text} />
-          </Pressable>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.xs }}>
-            <MaterialCommunityIcons name="calendar-blank-outline" size={18} color={theme.colors.textMuted} />
-            <ThemedText>{humanDate(date)}</ThemedText>
-          </View>
-          <Pressable onPress={() => setDate((d) => addDays(d, 1))} hitSlop={8}>
-            <MaterialCommunityIcons name="chevron-right" size={26} color={theme.colors.text} />
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          <TextInput
+            value={note}
+            onChangeText={setNote}
+            placeholder={tt.note}
+            accessibilityLabel={tt.note}
+            placeholderTextColor={theme.colors.textMuted}
+            style={[inputStyle, { flex: 1, minWidth: 0 }, inline && { backgroundColor: theme.colors.surface }]}
+          />
+          <Pressable
+            onPress={() => setPicker('date')}
+            accessibilityRole="button"
+            style={{ height: 42, paddingHorizontal: 14, borderRadius: 14, backgroundColor: theme.colors.primarySoft, justifyContent: 'center' }}
+          >
+            <ThemedText style={{ fontSize: 14, fontWeight: '600', color: theme.colors.primaryInk }}>{dateLabel}</ThemedText>
           </Pressable>
         </View>
+
+        <Keypad onKey={onKey} />
 
         {error && (
           <ThemedText style={{ color: theme.colors.expense, textAlign: 'center' }}>
@@ -374,10 +436,22 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
               : ERROR_TEXT[error]}
           </ThemedText>
         )}
-      </View>
 
-      <View style={{ padding: theme.spacing.md, paddingBottom: insets.bottom + theme.spacing.md }}>
-        <Keypad onKey={onKey} onSubmit={save} accent={accent} submitDisabled={saving} />
+        <View style={{ flexDirection: 'row', gap: 8, paddingBottom: inline ? 0 : insets.bottom + 14 }}>
+          {id && (
+            <Pressable
+              onPress={remove}
+              accessibilityRole="button"
+              accessibilityLabel={tt.delete}
+              style={{ width: 50, height: 50, borderRadius: 25, backgroundColor: theme.colors.expenseSoft, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <MaterialCommunityIcons name="trash-can-outline" size={22} color={theme.colors.expense} />
+            </Pressable>
+          )}
+          <View style={{ flex: 1 }}>
+            <Button title={tt.saveAs[type]} onPress={save} disabled={saving} />
+          </View>
+        </View>
       </View>
 
       <PickerSheet
@@ -411,11 +485,19 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
         items={categoryItems}
         onClose={() => setPicker(null)}
         onPick={(pid) => {
-          const picked = allCategories?.find((c) => c.id === pid);
-          if (picked && type !== 'transfer') setType(picked.kind);
           setCategoryId(pid);
           setSubcategoryId(null);
           setError(null);
+          setPicker(null);
+        }}
+      />
+      <PickerSheet
+        visible={picker === 'date'}
+        title={tt.chooseDate}
+        items={dateItems}
+        onClose={() => setPicker(null)}
+        onPick={(d) => {
+          setDate(d);
           setPicker(null);
         }}
       />

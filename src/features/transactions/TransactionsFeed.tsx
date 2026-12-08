@@ -1,56 +1,62 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { useMemo, useState, type ReactNode } from 'react';
+import { Pressable, ScrollView, View } from 'react-native';
 
-import { Card, EmptyState, PeriodSwitcher, ThemedText } from '@/components';
+import { EmptyState, PeriodSwitcher, SquareIconButton, ThemedText } from '@/components';
 import { EMPTY_FILTER, groupByDay, isFilterActive, matchesFilter, totals, type FeedFilter } from '@/domain/feed';
-import { formatMoney } from '@/domain/money';
+import { formatNumber, toMajor } from '@/domain/money';
 import { addDays, toIsoDate } from '@/domain/period';
 import { useMainCurrency, useRates } from '@/hooks';
-import { fmt, t } from '@/i18n';
+import { t } from '@/i18n';
+import { useFilters } from '@/state/FiltersProvider';
 import { useTheme } from '@/theme';
 import { FilterSheet } from './FilterSheet';
 import { TransactionRow, type Selection } from './TransactionRow';
 import { useFeedData } from './useFeedData';
 
 const WEEKDAYS = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
+const WD_SHORT = ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'];
 const MONTHS_GEN = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'];
 
-/** «07  СЕГОДНЯ / ДЕКАБРЯ 2026 ……… net» (prototype `.dh`). */
-function DayHeader({ date, net, first }: { date: string; net: number; first: boolean }) {
+function signed(minor: number): string {
+  if (minor === 0) return '0';
+  return (minor < 0 ? '−' : '+') + formatNumber(toMajor(Math.abs(minor)));
+}
+
+/** One day of the feed (style Б): big date on the left, «Сегодня ……… −231,40» and the operations on the right. */
+function DaySection({ date, net, wide, children }: { date: string; net: number; wide: boolean; children: ReactNode }) {
   const theme = useTheme();
-  const main = useMainCurrency();
+  const { period } = useFilters();
   const [y, m, d] = date.split('-').map(Number) as [number, number, number];
   const dt = new Date(y, m - 1, d);
   const today = toIsoDate(new Date());
-  const label = date === today ? 'сегодня' : date === addDays(today, -1) ? 'вчера' : WEEKDAYS[dt.getDay()]!;
+  const wd = WEEKDAYS[dt.getDay()]!;
+  let label = date === today ? t.feed.today : date === addDays(today, -1) ? t.feed.yesterday : wd.charAt(0).toUpperCase() + wd.slice(1);
+  // Outside a single month the day number alone is ambiguous.
+  if (period.kind !== 'month' && period.kind !== 'week' && period.kind !== 'day') label += `, ${d} ${MONTHS_GEN[m - 1]} ${y}`;
   return (
     <View
       style={{
         flexDirection: 'row',
-        alignItems: 'center',
-        gap: 10,
-        paddingHorizontal: theme.spacing.lg,
-        paddingTop: 14,
-        paddingBottom: 4,
-        borderTopWidth: first ? 0 : 1,
-        borderTopColor: theme.colors.border,
+        paddingTop: 10,
+        paddingBottom: wide ? 8 : 6,
+        paddingRight: wide ? 20 : 16,
+        paddingLeft: wide ? 4 : 6,
+        borderBottomWidth: 1,
+        borderBottomColor: theme.colors.surface2,
       }}
     >
-      <ThemedText style={{ fontSize: 30, lineHeight: 34, fontWeight: '300', color: theme.colors.primary }}>
-        {String(d).padStart(2, '0')}
-      </ThemedText>
-      <View style={{ flex: 1 }}>
-        <ThemedText style={{ fontSize: 11, fontWeight: '600', color: theme.colors.textMuted }}>{label.toUpperCase()}</ThemedText>
-        <ThemedText style={{ fontSize: 12.5, fontWeight: '600' }}>
-          {`${MONTHS_GEN[m - 1]!.toUpperCase()} ${y}`}
-        </ThemedText>
+      <View style={{ width: wide ? 72 : 58, alignItems: 'center', paddingTop: 4 }}>
+        <ThemedText style={{ fontSize: wide ? 28 : 26, lineHeight: wide ? 30 : 28, fontWeight: '600' }}>{d}</ThemedText>
+        <ThemedText style={{ fontSize: 13, color: theme.colors.textMuted }}>{WD_SHORT[dt.getDay()]}</ThemedText>
       </View>
-      {net !== 0 && (
-        <ThemedText style={{ fontWeight: '500', color: net < 0 ? theme.colors.expense : theme.colors.income }}>
-          {formatMoney(Math.abs(net), main)}
-        </ThemedText>
-      )}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 2 }}>
+          <ThemedText style={{ fontSize: 13, color: theme.colors.textMuted }}>{label}</ThemedText>
+          {net !== 0 && <ThemedText style={{ fontSize: 13, color: theme.colors.textMuted }}>{signed(net)}</ThemedText>}
+        </View>
+        {children}
+      </View>
     </View>
   );
 }
@@ -59,10 +65,12 @@ export function TransactionsFeed({
   filterOpen,
   setFilterOpen,
   selection,
+  wide = false,
 }: {
   filterOpen: boolean;
   setFilterOpen: (v: boolean) => void;
   selection: Selection;
+  wide?: boolean;
 }) {
   const theme = useTheme();
   const main = useMainCurrency();
@@ -84,39 +92,8 @@ export function TransactionsFeed({
     .filter(Boolean)
     .join(', ');
 
-  return (
-    <View>
-      <PeriodSwitcher />
-
-      {active && (
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: 8,
-            marginBottom: 10,
-            paddingVertical: 8,
-            paddingLeft: 14,
-            paddingRight: 8,
-            borderRadius: theme.radius.md,
-            backgroundColor: theme.colors.primarySoft,
-          }}
-        >
-          <MaterialCommunityIcons name="filter-outline" size={18} color={theme.colors.primaryInk} />
-          <View style={{ flex: 1 }}>
-            <ThemedText numberOfLines={2} style={{ fontSize: theme.fontSize.sm, fontWeight: '600', color: theme.colors.primaryInk }}>
-              {filterSummary}
-            </ThemedText>
-            <ThemedText style={{ fontSize: theme.fontSize.sm, fontWeight: '500', color: theme.colors.primaryInk }}>
-              {fmt(t.feed.totals, { expense: formatMoney(sums.expense, main), income: formatMoney(sums.income, main) })}
-            </ThemedText>
-          </View>
-          <Pressable onPress={() => setFilter(EMPTY_FILTER)} hitSlop={8} style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>
-            <MaterialCommunityIcons name="close" size={20} color={theme.colors.primaryInk} />
-          </Pressable>
-        </View>
-      )}
-
+  const content = (
+    <>
       {txs && groups.length === 0 && (
         active ? (
           <EmptyState
@@ -130,41 +107,112 @@ export function TransactionsFeed({
           <EmptyState icon="receipt-text-outline" title={t.feed.emptyTitle} text={t.feed.empty} />
         )
       )}
-
-      {groups.length > 0 && (
-        <Card>
-          {groups.map((g, i) => (
-            <View key={g.date}>
-              <DayHeader date={g.date} net={g.net} first={i === 0} />
-              {g.items.map((tx) => (
-                <TransactionRow
-                  key={tx.id}
-                  tx={tx}
-                  accountById={accountById}
-                  categoryById={categoryById}
-                  debtById={debtById}
-                  selection={selection}
-                />
-              ))}
-            </View>
+      {groups.map((g) => (
+        <DaySection key={g.date} date={g.date} net={g.net} wide={wide}>
+          {g.items.map((tx) => (
+            <TransactionRow
+              key={tx.id}
+              tx={tx}
+              accountById={accountById}
+              categoryById={categoryById}
+              debtById={debtById}
+              selection={selection}
+              wide={wide}
+            />
           ))}
-        </Card>
-      )}
-      <View style={{ height: 80 }} />
+        </DaySection>
+      ))}
+    </>
+  );
 
-      {filterOpen && (
-      <FilterSheet
-        visible
-        value={filter}
-        accounts={accounts}
-        categories={categories}
-        onClose={() => setFilterOpen(false)}
-        onApply={(f) => {
-          setFilter(f);
-          setFilterOpen(false);
-        }}
-      />
-      )}
+  const filterChip = active && (
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        marginBottom: 10,
+        paddingVertical: 8,
+        paddingLeft: 14,
+        paddingRight: 8,
+        borderRadius: theme.radius.md,
+        backgroundColor: theme.colors.primarySoft,
+      }}
+    >
+      <MaterialCommunityIcons name="filter-outline" size={18} color={theme.colors.primaryInk} />
+      <ThemedText numberOfLines={2} style={{ flex: 1, fontSize: theme.fontSize.sm, fontWeight: '600', color: theme.colors.primaryInk }}>
+        {filterSummary}
+      </ThemedText>
+      <Pressable onPress={() => setFilter(EMPTY_FILTER)} hitSlop={8} accessibilityLabel={t.feed.resetFilter} style={{ width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>
+        <MaterialCommunityIcons name="close" size={20} color={theme.colors.primaryInk} />
+      </Pressable>
     </View>
+  );
+
+  const sheet = filterOpen && (
+    <FilterSheet
+      visible
+      value={filter}
+      accounts={accounts}
+      categories={categories}
+      onClose={() => setFilterOpen(false)}
+      onApply={(f) => {
+        setFilter(f);
+        setFilterOpen(false);
+      }}
+    />
+  );
+
+  const totalsLine = (
+    <View style={{ flexDirection: 'row', gap: 18, paddingHorizontal: wide ? 18 : 6, paddingTop: 2, paddingBottom: 12 }}>
+      <ThemedText style={{ fontSize: 14, color: theme.colors.textMuted }}>
+        {t.feed.expenses} <ThemedText style={{ fontSize: 14, fontWeight: '600', color: theme.colors.expense }}>{signed(-sums.expense)}</ThemedText>
+      </ThemedText>
+      <ThemedText style={{ fontSize: 14, color: theme.colors.textMuted }}>
+        {t.feed.incomes} <ThemedText style={{ fontSize: 14, fontWeight: '600', color: theme.colors.income }}>{signed(sums.income)}</ThemedText>
+      </ThemedText>
+    </View>
+  );
+
+  const searchButton = <SquareIconButton icon="search" label={t.feed.search} color={theme.colors.text} active={active} onPress={() => setFilterOpen(true)} />;
+
+  if (wide) {
+    // Desktop: a card of its own; the page scrolls as a whole.
+    return (
+      <View style={{ backgroundColor: theme.colors.surface, borderRadius: 26, paddingVertical: 8 }}>
+        <View style={{ paddingHorizontal: 18, paddingTop: 10 }}>
+          <PeriodSwitcher extra={searchButton} compact />
+        </View>
+        {totalsLine}
+        {active && <View style={{ paddingHorizontal: 18 }}>{filterChip}</View>}
+        <View style={{ borderTopWidth: 1, borderTopColor: theme.colors.surface2 }}>{content}</View>
+        {sheet}
+      </View>
+    );
+  }
+
+  return (
+    <ScrollView style={{ flex: 1, backgroundColor: theme.colors.background }} contentContainerStyle={{ flexGrow: 1 }}>
+      <View style={{ paddingHorizontal: 14 }}>
+        <PeriodSwitcher extra={searchButton} />
+      </View>
+      <View style={{ paddingHorizontal: 14 }}>
+        {totalsLine}
+        {filterChip}
+      </View>
+      <View
+        style={{
+          flexGrow: 1,
+          backgroundColor: theme.colors.surface,
+          borderTopLeftRadius: 28,
+          borderTopRightRadius: 28,
+          paddingTop: 6,
+          paddingBottom: 96,
+        }}
+      >
+        {content}
+      </View>
+      {sheet}
+    </ScrollView>
   );
 }

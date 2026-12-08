@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/theme';
 import { IconBadge } from './IconBadge';
 import { ListRow } from './ListRow';
+import { SheetGrabber } from './Sheet';
 import { ThemedText } from './ThemedText';
 
 export interface PickerItem {
@@ -33,17 +34,18 @@ export function PickerSheet({
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)' }} onPress={onClose} />
+      <Pressable style={{ flex: 1, backgroundColor: theme.colors.scrim }} onPress={onClose} />
       <View
         style={{
           maxHeight: '70%',
-          backgroundColor: theme.colors.background,
-          borderTopLeftRadius: theme.radius.lg,
-          borderTopRightRadius: theme.radius.lg,
+          backgroundColor: theme.colors.surface,
+          borderTopLeftRadius: theme.radius.sheet,
+          borderTopRightRadius: theme.radius.sheet,
           paddingBottom: insets.bottom + theme.spacing.md,
         }}
       >
-        <ThemedText variant="title" style={{ textAlign: 'center', padding: theme.spacing.lg }}>
+        <SheetGrabber />
+        <ThemedText variant="title" style={{ fontSize: 20, padding: theme.spacing.lg, paddingTop: 8 }}>
           {title}
         </ThemedText>
         <FlatList
