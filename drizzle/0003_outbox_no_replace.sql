@@ -2,7 +2,6 @@
 -- (e.g. INSERT ... ON CONFLICT DO UPDATE in a repository) overrides OR REPLACE inside a trigger, so a second
 -- change of a queued row failed with "UNIQUE constraint failed: sync_outbox". Now the trigger never conflicts:
 -- it bumps the version of a queued row or inserts a new one. Versions only grow (needed by syncRepository.ack).
---> statement-breakpoint
 DROP TRIGGER IF EXISTS `sync_accounts_ins`;
 --> statement-breakpoint
 CREATE TRIGGER `sync_accounts_ins` AFTER INSERT ON `accounts`
