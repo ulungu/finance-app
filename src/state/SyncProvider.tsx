@@ -16,6 +16,8 @@ import { syncService, type LinkInfo, type LinkMode, type SyncOutcome } from '@/s
 
 const AFTER_CHANGE_MS = 3_000;
 const PERIODIC_MS = 5 * 60_000;
+/** While changes wait (no network) or the last sync failed, retry this often. */
+const RETRY_MS = 30_000;
 
 export type SyncStatus = 'off' | 'idle' | 'syncing' | 'error';
 
@@ -129,6 +131,14 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       dbSub.remove();
     };
   }, [configured, refreshCounters, syncNow]);
+
+  // Offline: as soon as the network is back, the queued changes go out (within RETRY_MS).
+  const waiting = Boolean(user) && (status === 'error' || pending > 0);
+  useEffect(() => {
+    if (!waiting) return;
+    const retry = setInterval(() => void syncNow(), RETRY_MS);
+    return () => clearInterval(retry);
+  }, [waiting, syncNow]);
 
   const signOut = useCallback(async () => {
     await cloudAuth.signOut();

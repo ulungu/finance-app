@@ -37,6 +37,11 @@ export interface SyncStateMap {
   lastPullAt: string;
   /** Finish time of the last successful sync on this phone. */
   lastSyncAt: string;
+  /**
+   * "1" after a restore from the Google Sheets backup: the next sync replaces the cloud copy with the phone's
+   * (otherwise rows missing from the backup would come back from the cloud).
+   */
+  replaceCloudPending: string;
 }
 
 /** WHERE clause selecting rows of `table` by their outbox keys. */
@@ -105,6 +110,10 @@ export const syncRepository = {
 
   async setState<K extends keyof SyncStateMap>(key: K, value: SyncStateMap[K]): Promise<void> {
     await db.insert(syncState).values({ key, value }).onConflictDoUpdate({ target: syncState.key, set: { value } });
+  },
+
+  async clearStateKey(key: keyof SyncStateMap): Promise<void> {
+    await db.delete(syncState).where(eq(syncState.key, key));
   },
 
   async clearState(): Promise<void> {

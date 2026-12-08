@@ -180,6 +180,7 @@ export const syncService = {
     }
 
     const at = new Date().toISOString();
+    await syncRepository.clearStateKey('replaceCloudPending');
     await syncRepository.setState('linkedUserId', uid);
     await syncRepository.setState('lastSyncAt', at);
     return { kind: 'done', pushed, pulled, at };
@@ -192,6 +193,7 @@ export const syncService = {
         const uid = await signedInUserId();
         if (!uid) return { kind: 'signedOut' };
         if ((await syncRepository.getState('linkedUserId')) !== uid) return { kind: 'needsLink' };
+        if (await syncRepository.getState('replaceCloudPending')) return await syncService.link('phone');
         const pushed = await pushOutbox();
         const pulled = await pull(false);
         const at = new Date().toISOString();
@@ -202,6 +204,11 @@ export const syncService = {
       }
     })();
     return running;
+  },
+
+  /** Called after a restore from the backup: the cloud will be replaced by the restored data on the next sync. */
+  async markRestored(): Promise<void> {
+    await syncRepository.setState('replaceCloudPending', '1');
   },
 
   /** Forgets the link (on sign-out). Local data and queued changes stay on the phone. */

@@ -10,6 +10,7 @@ import { newId } from '@/domain/id';
 import type { RateTable } from '@/domain/rates';
 import { backupRepository } from '@/repositories/backup';
 import { ratesRepository } from '@/repositories/rates';
+import { syncService } from '@/services/sync/syncService';
 import { settingsRepository } from '@/repositories/settings';
 import { sheetsClient, type SheetProps } from '@/services/google/sheetsClient';
 import { normHeader, parseNumber, type Cell } from './cells';
@@ -215,6 +216,7 @@ export const backupService = {
     const file = new File(Paths.document, `before-restore-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
     file.write(JSON.stringify(current));
     backupRepository.replaceAll(snapshot);
+    await syncService.markRestored();
     await settingsRepository.set('backupSpreadsheetId', id);
     await settingsRepository.set('lastBackupAt', new Date().toISOString());
   },
