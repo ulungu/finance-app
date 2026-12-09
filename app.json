@@ -8,7 +8,7 @@
     "userInterfaceStyle": "automatic",
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#2F6652",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -26,7 +26,20 @@
       "expo-font",
       "@react-native-google-signin/google-signin",
       "expo-web-browser",
-      "expo-updates"
+      "expo-updates",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 160,
+          "resizeMode": "contain",
+          "backgroundColor": "#EEF1EC",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#17211D"
+          }
+        }
+      ]
     ],
     "scheme": "financeapp",
     "platforms": [
