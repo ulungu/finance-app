@@ -5,7 +5,7 @@
 import { and, count, eq, getTableColumns, inArray, sql, type SQL } from 'drizzle-orm';
 
 import { db } from '@/db/client';
-import { accounts, budgets, debts, settings, syncOutbox, syncState, transactions } from '@/db/schema';
+import { accounts, budgets, categories, debts, settings, syncOutbox, syncState, transactions } from '@/db/schema';
 import {
   SOFT_DELETE_TABLES,
   SYNC_TABLES,
@@ -102,7 +102,95 @@ function applyInTx(tx: Tx, changes: CloudChanges): void {
   tx.delete(syncState).where(eq(syncState.key, 'applying')).run();
 }
 
+/** Categories with the same kind, parent and name (case and spaces ignored) are the same category. */
+function categoryKey(c: { kind: string; parentId: string | null; name: string }): string {
+  return `${c.kind}|${c.parentId ?? ''}|${c.name.trim().toLowerCase()}`;
+}
+
+/**
+ * One pass of mergeDuplicateCategories. Returns the number of categories removed.
+ * The keeper is the oldest copy (then the smaller id), so every device picks the same one.
+ */
+function mergeCategoriesPass(tx: Tx, at: string): number {
+  const live = tx
+    .select({
+      id: categories.id,
+      kind: categories.kind,
+      parentId: categories.parentId,
+      name: categories.name,
+      createdAt: categories.createdAt,
+    })
+    .from(categories)
+    .where(eq(categories.deleted, false))
+    .all();
+
+  const groups = new Map<string, typeof live>();
+  for (const c of live) groups.set(categoryKey(c), [...(groups.get(categoryKey(c)) ?? []), c]);
+
+  let removed = 0;
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    group.sort((a, b) => (a.createdAt === b.createdAt ? (a.id < b.id ? -1 : 1) : a.createdAt < b.createdAt ? -1 : 1));
+    const [first, ...dups] = group;
+    if (!first) continue;
+    const keeper = first.id;
+    for (const dup of dups) {
+      // Operations and subcategories move to the kept copy.
+      tx.update(transactions).set({ categoryId: keeper, updatedAt: at }).where(eq(transactions.categoryId, dup.id)).run();
+      tx.update(transactions)
+        .set({ subcategoryId: keeper, updatedAt: at })
+        .where(eq(transactions.subcategoryId, dup.id))
+        .run();
+      tx.update(categories).set({ parentId: keeper, updatedAt: at }).where(eq(categories.parentId, dup.id)).run();
+      // Plans: moved too, unless the kept copy already has a plan for that month.
+      const keeperMonths = new Set(
+        tx
+          .select({ month: budgets.month })
+          .from(budgets)
+          .where(and(eq(budgets.categoryId, keeper), eq(budgets.deleted, false)))
+          .all()
+          .map((b) => b.month),
+      );
+      const dupPlans = tx
+        .select({ id: budgets.id, month: budgets.month })
+        .from(budgets)
+        .where(eq(budgets.categoryId, dup.id))
+        .all();
+      for (const b of dupPlans) {
+        if (keeperMonths.has(b.month)) {
+          tx.update(budgets).set({ deleted: true, updatedAt: at }).where(eq(budgets.id, b.id)).run();
+        } else {
+          tx.update(budgets).set({ categoryId: keeper, updatedAt: at }).where(eq(budgets.id, b.id)).run();
+          keeperMonths.add(b.month);
+        }
+      }
+      tx.update(categories).set({ deleted: true, updatedAt: at }).where(eq(categories.id, dup.id)).run();
+      removed++;
+    }
+  }
+  return removed;
+}
+
 export const syncRepository = {
+  /**
+   * Merges categories that exist twice (e.g. starter categories created on two devices before they were linked):
+   * operations, plans and subcategories move to one copy, the other is marked deleted. The changes are queued
+   * for the cloud like any edit. Returns the number of categories removed.
+   */
+  mergeDuplicateCategories(): number {
+    const at = new Date().toISOString();
+    let total = 0;
+    db.transaction((tx) => {
+      // Merging parents can make their subcategories duplicates in turn: repeat until nothing changes.
+      for (let i = 0; i < 5; i++) {
+        const n = mergeCategoriesPass(tx, at);
+        total += n;
+        if (n === 0) break;
+      }
+    });
+    return total;
+  },
+
   async getState<K extends keyof SyncStateMap>(key: K): Promise<SyncStateMap[K] | undefined> {
     const [row] = await db.select().from(syncState).where(eq(syncState.key, key));
     return row?.value;

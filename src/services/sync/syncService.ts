@@ -122,19 +122,23 @@ async function pull(full: boolean): Promise<number> {
   const { serverTime, changes, count } = await fetchChanges(since);
   syncRepository.applyCloud(changes);
   await syncRepository.setState('lastPullAt', serverTime);
+  syncRepository.mergeDuplicateCategories();
   return count;
 }
 
-/** Counts live rows in the cloud tables that hold the person's own entries. */
-async function cloudHasData(): Promise<boolean> {
+/** Whether any of the given cloud tables has live rows. */
+async function cloudHasRows(tables: string[]): Promise<boolean> {
   const client = requireSupabase();
-  for (const table of ['accounts', 'transactions', 'debts', 'budgets']) {
+  for (const table of tables) {
     const { count, error } = await client.from(table).select('id', { count: 'exact', head: true }).eq('deleted', false);
     if (error) throw new Error(`${table}: ${error.message}`);
     if ((count ?? 0) > 0) return true;
   }
   return false;
 }
+
+/** Live rows in the cloud tables that hold the person's own entries (categories do not count). */
+const cloudHasData = () => cloudHasRows(['accounts', 'transactions', 'debts', 'budgets']);
 
 let running: Promise<SyncOutcome> | null = null;
 
@@ -147,11 +151,17 @@ export const syncService = {
 
   /** Looks at both sides before the first sync of this account on this phone. */
   async inspectLink(): Promise<LinkInfo> {
-    const [cloud, phone] = await Promise.all([cloudHasData(), syncRepository.hasUserData()]);
-    // Only starter categories on the phone: take the cloud copy so they do not appear twice.
-    // The web version is a window onto the cloud: it always takes the cloud copy without asking.
-    const suggested: LinkMode | null =
-      cloud && phone && Platform.OS !== 'web' ? null : cloud ? 'cloud' : 'merge';
+    const [cloud, cloudCategories, phone] = await Promise.all([
+      cloudHasData(),
+      cloudHasRows(['categories']),
+      syncRepository.hasUserData(),
+    ]);
+    // Only starter categories on the phone: take the cloud copy (even if the cloud has only categories)
+    // so they do not appear twice. The web version is a window onto the cloud: it always takes the cloud copy.
+    let suggested: LinkMode | null;
+    if (cloud && phone && Platform.OS !== 'web') suggested = null;
+    else if (cloud || (cloudCategories && (!phone || Platform.OS === 'web'))) suggested = 'cloud';
+    else suggested = 'merge';
     return { cloudHasData: cloud, phoneHasData: phone, suggested };
   },
 
@@ -171,6 +181,7 @@ export const syncService = {
       const { serverTime, changes, count } = await fetchChanges(null);
       syncRepository.replaceWithCloud(changes);
       await syncRepository.setState('lastPullAt', serverTime);
+      syncRepository.mergeDuplicateCategories();
       pulled = count;
     } else {
       // Rows edited from here on are queued again by the triggers, so nothing is lost.
