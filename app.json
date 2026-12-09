@@ -25,7 +25,8 @@
       "expo-status-bar",
       "expo-font",
       "@react-native-google-signin/google-signin",
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-updates"
     ],
     "scheme": "financeapp",
     "platforms": [
@@ -45,6 +46,14 @@
         "projectId": "daa7acf8-82b0-4ec4-a786-16e5bbf33242"
       }
     },
-    "owner": "ulungu"
+    "owner": "ulungu",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/daa7acf8-82b0-4ec4-a786-16e5bbf33242",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    }
   }
 }
