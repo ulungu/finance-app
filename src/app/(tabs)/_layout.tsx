@@ -1,9 +1,13 @@
-import { Tabs } from 'expo-router';
+import { Tabs, useSegments } from 'expo-router';
 
 import { TabBar, TopBar, WebTopBar } from '@/components';
+import { SwipeGestures } from '@/components/SwipeGestures';
 import { useIsWide } from '@/hooks/useIsWide';
 import { t } from '@/i18n';
 import { useTheme } from '@/theme';
+
+/** Tabs where a sideways swipe changes the period. */
+const PERIOD_TABS = new Set(['categories', 'transactions', 'budget', 'overview']);
 
 const TABS = [
   { name: 'accounts', title: t.tabs.accounts },
@@ -16,11 +20,14 @@ const TABS = [
 /**
  * Five sections. Phone: balance header on top, floating rounded tab bar at the bottom (style Б).
  * Wide web window: one desktop header with the sections as pills, no bottom bar.
+ * Phone: swipe from the left edge opens the side menu, a sideways swipe on period screens changes the period.
  */
 export default function TabsLayout() {
   const theme = useTheme();
   const wide = useIsWide();
-  return (
+  const segments = useSegments();
+  const current = segments[segments.length - 1] ?? '';
+  const tabs = (
     <Tabs
       tabBar={(props) => (wide ? null : <TabBar {...props} />)}
       screenOptions={{
@@ -38,4 +45,6 @@ export default function TabsLayout() {
       ))}
     </Tabs>
   );
+  if (wide) return tabs;
+  return <SwipeGestures periodScreen={PERIOD_TABS.has(current)}>{tabs}</SwipeGestures>;
 }
