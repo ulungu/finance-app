@@ -8,6 +8,7 @@
  * see `inspectLink` / `link`. Until then `syncNow` does nothing and reports `needsLink`.
  */
 import { File, Paths } from 'expo-file-system';
+import { Platform } from 'react-native';
 
 import { backupRepository } from '@/repositories/backup';
 import { syncRepository, type CloudChanges, type OutboxEntry } from '@/repositories/sync';
@@ -148,7 +149,9 @@ export const syncService = {
   async inspectLink(): Promise<LinkInfo> {
     const [cloud, phone] = await Promise.all([cloudHasData(), syncRepository.hasUserData()]);
     // Only starter categories on the phone: take the cloud copy so they do not appear twice.
-    const suggested: LinkMode | null = cloud && phone ? null : cloud ? 'cloud' : 'merge';
+    // The web version is a window onto the cloud: it always takes the cloud copy without asking.
+    const suggested: LinkMode | null =
+      cloud && phone && Platform.OS !== 'web' ? null : cloud ? 'cloud' : 'merge';
     return { cloudHasData: cloud, phoneHasData: phone, suggested };
   },
 
@@ -160,9 +163,11 @@ export const syncService = {
     let pushed = 0;
     let pulled = 0;
     if (mode === 'cloud') {
-      const current = await backupRepository.loadSnapshot();
-      const file = new File(Paths.document, `before-cloud-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
-      file.write(JSON.stringify(current));
+      if (Platform.OS !== 'web') {
+        const current = await backupRepository.loadSnapshot();
+        const file = new File(Paths.document, `before-cloud-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
+        file.write(JSON.stringify(current));
+      }
       const { serverTime, changes, count } = await fetchChanges(null);
       syncRepository.replaceWithCloud(changes);
       await syncRepository.setState('lastPullAt', serverTime);
@@ -214,6 +219,11 @@ export const syncService = {
   /** Forgets the link (on sign-out). Local data and queued changes stay on the phone. */
   async unlink(): Promise<void> {
     await syncRepository.clearState();
+  },
+
+  /** Web sign-out: the browser keeps no copy of the finances (the computer may be shared). */
+  forgetLocalData(): void {
+    syncRepository.replaceWithCloud({});
   },
 
   pendingCount: () => syncRepository.pendingCount(),

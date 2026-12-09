@@ -1,17 +1,19 @@
 import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavigationThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
+import { ActivityIndicator, Platform, View } from 'react-native';
 
 import { DatabaseProvider } from '@/db/DatabaseProvider';
 import { t } from '@/i18n';
 import { refreshRatesIfStale } from '@/services/rates/ratesService';
+import { WebSignIn } from '@/features/auth/WebSignIn';
 import { LinkChoiceDialog } from '@/features/sync/LinkChoiceDialog';
 import { FiltersProvider } from '@/state/FiltersProvider';
 import { GoogleProvider } from '@/state/GoogleProvider';
 import { LockProvider } from '@/state/LockProvider';
 import { PrefsProvider } from '@/state/PrefsProvider';
-import { SyncProvider } from '@/state/SyncProvider';
+import { SyncProvider, useSync } from '@/state/SyncProvider';
 import { settingsRepository } from '@/repositories/settings';
 import { FONT_ASSETS, fontFamilyFor, ThemeProvider, useTheme, useThemeContext } from '@/theme';
 
@@ -78,6 +80,25 @@ function RootStack() {
   );
 }
 
+/**
+ * Web: the site shows the finances only after sign-in, its data comes from the cloud.
+ * The phone works without an account, as before.
+ */
+function WebAuthGate({ children }: { children: ReactNode }) {
+  const sync = useSync();
+  const theme = useTheme();
+  if (Platform.OS !== 'web') return <>{children}</>;
+  if (!sync.authReady) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.background }}>
+        <ActivityIndicator />
+      </View>
+    );
+  }
+  if (!sync.user) return <WebSignIn />;
+  return <>{children}</>;
+}
+
 export default function RootLayout() {
   const [fontsLoaded] = useFonts(FONT_ASSETS);
   if (!fontsLoaded) return null;
@@ -89,7 +110,9 @@ export default function RootLayout() {
             <SyncProvider>
               <PrefsProvider>
                 <FiltersProvider>
-                  <RootStack />
+                  <WebAuthGate>
+                    <RootStack />
+                  </WebAuthGate>
                 </FiltersProvider>
               </PrefsProvider>
             </SyncProvider>

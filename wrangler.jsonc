@@ -1,0 +1,11 @@
+// Cloudflare Workers (static site only, no server code): the web version from dist/.
+// Build command on Cloudflare: npm run build:web ; deploy command: npx wrangler deploy
+{
+  "name": "finance-app",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // Expo Router pages (/overview, /auth-callback, …) are served by index.html.
+    "not_found_handling": "single-page-application"
+  }
+}

@@ -44,6 +44,8 @@
     "start": "expo start --go",
     "android": "expo start --android",
     "web": "expo start --web",
+    "build:web": "expo export -p web && node scripts/fix-web-export.js",
+    "serve:web": "node scripts/serve-dist.js",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
     "db:generate": "drizzle-kit generate",

@@ -1,0 +1,5 @@
+# Cloudflare Pages / Netlify: the web version keeps SQLite in the browser, which needs
+# SharedArrayBuffer, which browsers allow only on cross-origin isolated pages.
+/*
+  Cross-Origin-Embedder-Policy: credentialless
+  Cross-Origin-Opener-Policy: same-origin

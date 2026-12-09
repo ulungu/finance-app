@@ -9,7 +9,7 @@
  */
 import { addDatabaseChangeListener } from 'expo-sqlite';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { cloudAuth, type CloudUser } from '@/services/supabase/auth';
 import { syncService, type LinkInfo, type LinkMode, type SyncOutcome } from '@/services/sync/syncService';
@@ -24,6 +24,8 @@ export type SyncStatus = 'off' | 'idle' | 'syncing' | 'error';
 interface SyncContextValue {
   /** False when the Supabase keys are not in .env.local: sync is hidden, the app works on the phone only. */
   configured: boolean;
+  /** False until the saved session has been read (web: also until a Google return has been finished). */
+  authReady: boolean;
   user: CloudUser | null;
   status: SyncStatus;
   /** Last error text (network, server), cleared by the next successful sync. */
@@ -51,6 +53,7 @@ function message(e: unknown): string {
 export function SyncProvider({ children }: { children: ReactNode }) {
   const configured = cloudAuth.isConfigured();
   const [user, setUser] = useState<CloudUser | null>(null);
+  const [authReady, setAuthReady] = useState(!configured);
   const [status, setStatus] = useState<SyncStatus>(configured ? 'idle' : 'off');
   const [error, setError] = useState<string | null>(null);
   const [lastSyncAt, setLastSyncAt] = useState<string | null>(null);
@@ -98,6 +101,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       void refreshCounters();
       userRef.current = u;
       setUser(u);
+      setAuthReady(true);
       if (u) void syncNow();
     });
     return cloudAuth.onChange((u) => {
@@ -141,8 +145,17 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   }, [waiting, syncNow]);
 
   const signOut = useCallback(async () => {
+    const web = Platform.OS === 'web';
+    // Web: send the last edits up before the local copy is erased.
+    if (web) await syncService.syncNow().catch(() => undefined);
     await cloudAuth.signOut();
     await syncService.unlink();
+    if (web) {
+      syncService.forgetLocalData();
+      // Start clean: the page reloads to the sign-in screen with starter categories seeded again.
+      window.location.assign('/');
+      return;
+    }
     setLinkChoice(null);
     setError(null);
     await refreshCounters();
@@ -151,6 +164,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const value = useMemo<SyncContextValue>(
     () => ({
       configured,
+      authReady,
       user,
       status,
       error,
@@ -164,7 +178,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       syncNow,
       link,
     }),
-    [configured, user, status, error, lastSyncAt, pending, linkChoice, signOut, syncNow, link],
+    [configured, authReady, user, status, error, lastSyncAt, pending, linkChoice, signOut, syncNow, link],
   );
 
   return <SyncContext.Provider value={value}>{children}</SyncContext.Provider>;

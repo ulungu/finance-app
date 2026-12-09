@@ -5,6 +5,7 @@
  */
 import type { Session, User } from '@supabase/supabase-js';
 import * as Linking from 'expo-linking';
+import { Platform } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 
 import { requireSupabase, supabase } from './client';
@@ -14,6 +15,8 @@ export type CloudUser = Pick<User, 'id' | 'email'>;
 export const AUTH_CALLBACK_PATH = 'auth-callback';
 
 export function authRedirectUrl(): string {
+  // Web: the same site, whatever its address (localhost or the hosting domain).
+  if (Platform.OS === 'web') return `${window.location.origin}/${AUTH_CALLBACK_PATH}`;
   return Linking.createURL(AUTH_CALLBACK_PATH);
 }
 
@@ -39,10 +42,23 @@ export const cloudAuth = {
     return () => data.subscription.unsubscribe();
   },
 
-  /** Opens Google sign-in in the browser. Returns null if the person closed the window. */
+  /**
+   * Opens Google sign-in in the browser. Returns null if the person closed the window.
+   * Web: the whole page goes to Google and comes back to /auth-callback?code=…, where the Supabase
+   * client finishes the sign-in by itself (detectSessionInUrl). A popup would not work: the page is
+   * cross-origin isolated (COOP same-origin), so the popup cannot talk back to it.
+   */
   async signInWithGoogle(): Promise<CloudUser | null> {
     const client = requireSupabase();
     const redirectTo = authRedirectUrl();
+    if (Platform.OS === 'web') {
+      const { error } = await client.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo, queryParams: { prompt: 'select_account' } },
+      });
+      if (error) throw error;
+      return null; // the page is leaving for Google
+    }
     const { data, error } = await client.auth.signInWithOAuth({
       provider: 'google',
       options: {

@@ -3,7 +3,8 @@
  * (EXPO_PUBLIC_SUPABASE_URL / EXPO_PUBLIC_SUPABASE_KEY, see docs/supabase-setup.md).
  * Without them the app works as before, only on the phone: `supabase` is null.
  *
- * The session is kept in expo-sqlite's localStorage (works in Expo Go, no extra native module).
+ * The session is kept in expo-sqlite's localStorage on the phone (works in Expo Go, no extra native module)
+ * and in the browser's own localStorage on the web (it must survive the round trip to Google and back).
  */
 import 'expo-sqlite/localStorage/install';
 
@@ -17,7 +18,7 @@ export const supabase: SupabaseClient | null =
   url && key
     ? createClient(url, key, {
         auth: {
-          storage: localStorage,
+          storage: Platform.OS === 'web' ? window.localStorage : localStorage,
           autoRefreshToken: true,
           persistSession: true,
           detectSessionInUrl: Platform.OS === 'web',
