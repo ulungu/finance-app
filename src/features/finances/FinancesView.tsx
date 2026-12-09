@@ -10,6 +10,7 @@ import { fmt, t } from '@/i18n';
 import { accountsRepository } from '@/repositories/accounts';
 import { debtsRepository } from '@/repositories/debts';
 import { useTheme } from '@/theme';
+import { RATES_AUTOLOAD } from '@/services/rates/ratesService';
 
 const cell = { flex: 1, textAlign: 'right' } as const;
 
@@ -93,7 +94,7 @@ export function FinancesView() {
       </Card>
       {s.missingRates.length > 0 && (
         <ThemedText variant="caption" style={{ color: theme.colors.debt, marginBottom: theme.spacing.sm }}>
-          {fmt(t.accounts.missingRates, { list: s.missingRates.join(', ') })}
+          {fmt(RATES_AUTOLOAD ? t.accounts.missingRates : t.accounts.missingRatesWeb, { list: s.missingRates.join(', ') })}
         </ThemedText>
       )}
       <ThemedText variant="caption">{fmt(t.finances.hint, { main })}</ThemedText>

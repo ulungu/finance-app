@@ -8,7 +8,7 @@ import { useDbQuery } from '@/hooks';
 import { fmt, t } from '@/i18n';
 import { ratesRepository } from '@/repositories/rates';
 import { settingsRepository } from '@/repositories/settings';
-import { refreshRates, setManualRate } from '@/services/rates/ratesService';
+import { RATES_AUTOLOAD, refreshRates, setManualRate } from '@/services/rates/ratesService';
 import { useTheme } from '@/theme';
 
 const s = t.settings;
@@ -22,7 +22,7 @@ function formatRate(v: number): string {
   return String(Math.round(v * 10000) / 10000).replace('.', ',');
 }
 
-/** Курсы валют: last loaded rates, refresh from PRB, manual override. */
+/** Курсы валют: last loaded rates, refresh from PRB, manual override. On the web only the manual entry is offered. */
 export function RatesSection() {
   const theme = useTheme();
   const { data: latest } = useDbQuery(() => ratesRepository.latest());
@@ -115,16 +115,22 @@ export function RatesSection() {
           );
         })}
       </Card>
-      <ThemedText variant="caption">
-        {updatedAt ? fmt(s.updatedAt, { date: new Date(updatedAt).toLocaleString('ru-RU') }) : s.neverUpdated}
-      </ThemedText>
-      <Button title={status === 'loading' ? s.refreshing : s.refreshRates} onPress={refresh} disabled={status === 'loading'} />
-      {statusText && status !== 'loading' && (
-        <ThemedText variant="caption" style={{ color: status === 'fail' ? theme.colors.expense : theme.colors.income }}>
-          {statusText}
-        </ThemedText>
+      {RATES_AUTOLOAD ? (
+        <>
+          <ThemedText variant="caption">
+            {updatedAt ? fmt(s.updatedAt, { date: new Date(updatedAt).toLocaleString('ru-RU') }) : s.neverUpdated}
+          </ThemedText>
+          <Button title={status === 'loading' ? s.refreshing : s.refreshRates} onPress={refresh} disabled={status === 'loading'} />
+          {statusText && status !== 'loading' && (
+            <ThemedText variant="caption" style={{ color: status === 'fail' ? theme.colors.expense : theme.colors.income }}>
+              {statusText}
+            </ThemedText>
+          )}
+          <ThemedText variant="caption">{s.manualHint}</ThemedText>
+        </>
+      ) : (
+        <ThemedText variant="caption">{s.webRatesHint}</ThemedText>
       )}
-      <ThemedText variant="caption">{s.manualHint}</ThemedText>
     </View>
   );
 }

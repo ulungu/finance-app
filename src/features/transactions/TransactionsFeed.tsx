@@ -66,17 +66,24 @@ export function TransactionsFeed({
   setFilterOpen,
   selection,
   wide = false,
+  filter: outerFilter,
+  onFilterChange,
 }: {
   filterOpen: boolean;
   setFilterOpen: (v: boolean) => void;
   selection: Selection;
   wide?: boolean;
+  /** Optional controlled filter (the desktop categories panel sets the category). */
+  filter?: FeedFilter;
+  onFilterChange?: (f: FeedFilter) => void;
 }) {
   const theme = useTheme();
   const main = useMainCurrency();
   const rates = useRates();
   const { txs, accounts, categories, accountById, categoryById, debtById } = useFeedData();
-  const [filter, setFilter] = useState<FeedFilter>(EMPTY_FILTER);
+  const [innerFilter, setInnerFilter] = useState<FeedFilter>(EMPTY_FILTER);
+  const filter = outerFilter ?? innerFilter;
+  const setFilter = onFilterChange ?? setInnerFilter;
   const active = isFilterActive(filter);
 
   const filtered = useMemo(() => (txs ?? []).filter((x) => matchesFilter(x, filter)), [txs, filter]);

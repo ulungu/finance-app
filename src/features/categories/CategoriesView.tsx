@@ -11,6 +11,7 @@ import { fmt, t } from '@/i18n';
 import { categoriesRepository } from '@/repositories/categories';
 import { useTheme, withAlpha } from '@/theme';
 import { useCategoryTotals } from './useCategoryTotals';
+import { RATES_AUTOLOAD } from '@/services/rates/ratesService';
 
 const TILE_HEIGHT = 88;
 const GAP = 8;
@@ -188,7 +189,7 @@ export function CategoriesView({ editing, onToggleEdit }: { editing: boolean; on
 
       {missing.length > 0 && (
         <ThemedText variant="caption" style={{ color: theme.colors.debt, textAlign: 'center' }}>
-          {fmt(t.accounts.missingRates, { list: missing.join(', ') })}
+          {fmt(RATES_AUTOLOAD ? t.accounts.missingRates : t.accounts.missingRatesWeb, { list: missing.join(', ') })}
         </ThemedText>
       )}
 

@@ -12,6 +12,7 @@ import { fmt, t } from '@/i18n';
 import { accountsRepository, type AccountWithBalance } from '@/repositories/accounts';
 import { useTheme } from '@/theme';
 import { AccountActionsSheet } from './AccountActionsSheet';
+import { RATES_AUTOLOAD } from '@/services/rates/ratesService';
 
 function subtitle(a: AccountWithBalance): string {
   const parts: string[] = [];
@@ -138,7 +139,7 @@ export function AccountsList() {
     <View>
       {total.missingRates.length > 0 && (
         <ThemedText variant="caption" style={{ color: theme.colors.debt, textAlign: 'center', marginBottom: theme.spacing.sm }}>
-          {fmt(t.accounts.missingRates, { list: total.missingRates.join(', ') })}
+          {fmt(RATES_AUTOLOAD ? t.accounts.missingRates : t.accounts.missingRatesWeb, { list: total.missingRates.join(', ') })}
         </ThemedText>
       )}
 
