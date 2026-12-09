@@ -22,11 +22,12 @@ function formatRate(v: number): string {
   return String(Math.round(v * 10000) / 10000).replace('.', ',');
 }
 
-/** Курсы валют: last loaded rates, refresh from PRB, manual override. On the web only the manual entry is offered. */
+/** Курсы валют: last loaded rates, refresh from the bank (АПБ), manual override. On the web only the manual entry is offered. */
 export function RatesSection() {
   const theme = useTheme();
   const { data: latest } = useDbQuery(() => ratesRepository.latest());
   const { data: updatedAt } = useDbQuery(() => settingsRepository.get('ratesUpdatedAt'));
+  const { data: provider } = useDbQuery(() => settingsRepository.get('ratesProvider'));
   const [status, setStatus] = useState<'idle' | 'loading' | 'ok' | 'fail'>('idle');
   const [editing, setEditing] = useState<CurrencyCode | null>(null);
   const [draft, setDraft] = useState('');
@@ -73,7 +74,9 @@ export function RatesSection() {
               </View>
               {r && !isEditing && (
                 <ThemedText variant="caption" style={{ textAlign: 'right' }}>
-                  {fmt(r.source === 'bank' ? s.sourceBank : s.sourceManual, { date: shortDate(r.date) })}
+                  {r.source === 'bank'
+                    ? fmt(s.sourceBank, { bank: s.banks[provider ?? 'prb'], date: shortDate(r.date) })
+                    : fmt(s.sourceManual, { date: shortDate(r.date) })}
                 </ThemedText>
               )}
               {isEditing && (

@@ -6,11 +6,15 @@ import type { CurrencyCode } from '@/domain/currency';
 import type { NumberFormat } from '@/domain/money';
 import type { StartScreen, ThemePreference } from '@/domain/types';
 
+/** Bank the last loaded rates came from: АПБ, or ПРБ when the АПБ page could not be read. */
+export type RatesProvider = 'apb' | 'prb';
+
 /** Typed map of all known settings keys. */
 export interface SettingsMap {
   mainCurrency: CurrencyCode;
   theme: ThemePreference;
   ratesUpdatedAt: string | null;
+  ratesProvider: RatesProvider | null;
   lastBackupAt: string | null;
   /** "salt:sha256(salt + pin)", null when the PIN lock is off. */
   pin: string | null;
