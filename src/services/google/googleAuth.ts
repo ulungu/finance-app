@@ -18,16 +18,14 @@ let mod: GoogleSigninModule | null | undefined;
 function load(): GoogleSigninModule | null {
   if (mod !== undefined) return mod;
   if (Constants.executionEnvironment === ExecutionEnvironment.StoreClient) return (mod = null);
-  // ВРЕМЕННО отключено, чтобы проект открывался в Expo Go.
-  // Для своей сборки с входом в Google раскомментировать блок ниже и вернуть expo-dev-client (см. package.json).
-  // try {
-  //   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  //   mod = require('@react-native-google-signin/google-signin') as GoogleSigninModule;
-  //   mod.GoogleSignin.configure({ scopes: [DRIVE_FILE_SCOPE] });
-  // } catch {
-  //   mod = null;
-  // }
-  mod = null;
+  // Expo Go has no native module (checked above); the app's own build (APK) has it.
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    mod = require('@react-native-google-signin/google-signin') as GoogleSigninModule;
+    mod.GoogleSignin.configure({ scopes: [DRIVE_FILE_SCOPE] });
+  } catch {
+    mod = null;
+  }
   return mod;
 }
 
