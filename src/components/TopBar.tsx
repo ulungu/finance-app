@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { t } from '@/i18n';
 import { useGoogle } from '@/state/GoogleProvider';
+import { openEntry } from '@/state/entryModal';
 import { useSync } from '@/state/SyncProvider';
 import { useTheme } from '@/theme';
 import { AccountHeader } from './AccountHeader';
@@ -198,6 +199,13 @@ export function WebTopBar({
         })}
       </View>
       <View style={{ flex: 1 }} />
+      <Pressable
+        onPress={() => openEntry()}
+        accessibilityRole="button"
+        style={{ height: 40, paddingHorizontal: 18, borderRadius: 20, justifyContent: 'center', backgroundColor: theme.colors.primary }}
+      >
+        <ThemedText style={{ fontSize: 15, fontWeight: '600', color: theme.colors.onPrimary }}>{t.desk.addOperation}</ThemedText>
+      </Pressable>
       <AccountHeader inline />
       <AvatarButton size={40} onPress={() => setMenuOpen(true)} />
       {menuOpen && <SideMenu onClose={() => setMenuOpen(false)} />}

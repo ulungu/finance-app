@@ -15,6 +15,9 @@ import { budgetsRepository } from '@/repositories/budgets';
 import { categoriesRepository } from '@/repositories/categories';
 import { useFilters } from '@/state/FiltersProvider';
 import { useTheme, withAlpha } from '@/theme';
+import { monthShare } from '@/domain/analytics';
+import { useIsWide } from '@/hooks/useIsWide';
+import { BudgetBoard } from './BudgetBoard';
 import { BudgetSheet } from './BudgetSheet';
 import { useMonthTotals } from './useMonthTotals';
 
@@ -139,6 +142,7 @@ export function BudgetView() {
   const month = monthOf(period.from ?? toIsoDate(new Date()));
   const [editing, setEditing] = useState<Editing | null>(null);
   const [section, setSection] = useState<Section>('expense');
+  const wide = useIsWide();
 
   const { data: expenseCats } = useDbQuery(() => categoriesRepository.listTopLevel('expense'));
   const { data: incomeCats } = useDbQuery(() => categoriesRepository.listTopLevel('income'));
@@ -236,6 +240,8 @@ export function BudgetView() {
 
         {rows.length === 0 ? (
           <Card>{empty}</Card>
+        ) : wide ? (
+          <BudgetBoard rows={rows} section={section} month={month} share={monthShare(month, todayIso)} />
         ) : (
           <View style={{ gap: 6 }}>
             {rows.map((r) => (
@@ -254,9 +260,11 @@ export function BudgetView() {
           </View>
         )}
 
-        <ThemedText style={{ fontSize: 12, color: theme.colors.textMuted, textAlign: 'center', paddingHorizontal: theme.spacing.lg, paddingBottom: theme.spacing.md }}>
-          {t.budget.hint}
-        </ThemedText>
+        {!wide && (
+          <ThemedText style={{ fontSize: 12, color: theme.colors.textMuted, textAlign: 'center', paddingHorizontal: theme.spacing.lg, paddingBottom: theme.spacing.md }}>
+            {t.budget.hint}
+          </ThemedText>
+        )}
       </View>
 
       {editing && (

@@ -2,6 +2,7 @@ import { Tabs, useSegments } from 'expo-router';
 
 import { TabBar, TopBar, WebTopBar } from '@/components';
 import { SwipeGestures } from '@/components/SwipeGestures';
+import { EntryModal } from '@/features/transactions/EntryModal';
 import { useIsWide } from '@/hooks/useIsWide';
 import { t } from '@/i18n';
 import { useTheme } from '@/theme';
@@ -15,6 +16,14 @@ const TABS = [
   { name: 'transactions', title: t.tabs.transactions },
   { name: 'budget', title: t.tabs.budget },
   { name: 'overview', title: t.tabs.overview },
+];
+
+/** Wide web window: four sections; «Категории» live inside «Бюджет» there. */
+const WEB_TABS = [
+  { name: 'overview', title: t.tabs.overview },
+  { name: 'transactions', title: t.tabs.transactions },
+  { name: 'budget', title: t.tabs.budget },
+  { name: 'accounts', title: t.tabs.accounts },
 ];
 
 /**
@@ -33,7 +42,7 @@ export default function TabsLayout() {
       screenOptions={{
         header: ({ options, route, navigation }) =>
           wide ? (
-            <WebTopBar tabs={TABS} active={route.name} onTab={(name) => navigation.navigate(name)} />
+            <WebTopBar tabs={WEB_TABS} active={route.name} onTab={(name) => navigation.navigate(name)} />
           ) : (
             <TopBar right={options.headerRight?.({ tintColor: theme.colors.text, canGoBack: false })} />
           ),
@@ -45,6 +54,12 @@ export default function TabsLayout() {
       ))}
     </Tabs>
   );
-  if (wide) return tabs;
+  if (wide)
+    return (
+      <>
+        {tabs}
+        <EntryModal />
+      </>
+    );
   return <SwipeGestures periodScreen={PERIOD_TABS.has(current)}>{tabs}</SwipeGestures>;
 }

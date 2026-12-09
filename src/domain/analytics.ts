@@ -228,7 +228,7 @@ export interface CapitalPoint {
 }
 
 /** Change of an account's balance made by one operation (same rule as the account balance). */
-function movement(tx: AnTx, accountId: string): Minor {
+export function accountMovement(tx: Pick<AnTx, 'type' | 'accountId' | 'toAccountId' | 'amount' | 'accountAmount' | 'toAmount'>, accountId: string): Minor {
   let v = 0;
   if (tx.accountId === accountId) {
     const a = tx.accountAmount ?? tx.amount;
@@ -254,7 +254,7 @@ export function capitalHistory(
     let debts = 0;
     for (const a of accounts) {
       let bal = a.balance;
-      for (const tx of txs) if (tx.date > ends[i]!) bal -= movement(tx, a.id);
+      for (const tx of txs) if (tx.date > ends[i]!) bal -= accountMovement(tx, a.id);
       const v = convert(m.rates, bal, a.currency, m.main) ?? 0;
       if (v >= 0) assets += v;
       else debts -= v;
