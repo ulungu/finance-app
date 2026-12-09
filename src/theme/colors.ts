@@ -1,20 +1,20 @@
-/** Style Б «Шалфей и туман» from the approved design board (Дизайн приложения Финансы). */
+/** Style Б layout, light theme «Сталь» (canvas «Финансы: голубые и синие темы»). */
 export const lightColors = {
-  background: '#EEF1EC',
-  surface: '#FAFBF8',
+  background: '#EDF1F5',
+  surface: '#FAFCFE',
   /** Second-level fill: segmented control track, progress tracks, dividers between days. */
-  surface2: '#E2E8E0',
-  text: '#1F2B26',
-  textMuted: '#56655E',
-  border: '#D9E0D6',
-  primary: '#2F6652',
-  primarySoft: '#DCE8E0',
+  surface2: '#DFE6EE',
+  text: '#1B2733',
+  textMuted: '#536273',
+  border: '#D6DEE6',
+  primary: '#3A6795',
+  primarySoft: '#DCE5EF',
   /** Text on primarySoft (active tab pill, avatar, date chip). */
-  primaryInk: '#22503F',
+  primaryInk: '#27496C',
   /** Neutral fills: keypad keys, chips, inputs on a sheet. */
-  muted: '#EEF1EC',
+  muted: '#EDF1F5',
   /** Dashed outlines («Новая» tile, «Добавить счёт»). */
-  outline: '#2F6652',
+  outline: '#3A6795',
   expense: '#A3475B',
   expenseSoft: '#F4E4E6',
   /** Text on expenseSoft (amount card of the entry sheet). */
@@ -24,13 +24,13 @@ export const lightColors = {
   incomeInk: '#1F5A40',
   /** «Можно ещё» in the budget. */
   positive: '#24603F',
-  transfer: '#56655E',
-  transferSoft: '#E2E8E0',
+  transfer: '#536273',
+  transferSoft: '#DFE6EE',
   debt: '#7E5810',
   debtSoft: '#F1E8D6',
   star: '#C79A2E',
-  grabber: '#C9CFC7',
-  scrim: 'rgba(18, 30, 26, 0.42)',
+  grabber: '#C5CED8',
+  scrim: 'rgba(18, 28, 40, 0.42)',
   onPrimary: '#FFFFFF',
   /** Opacity of the share fill inside category tiles. */
   fillAlpha: 0.22,
@@ -40,17 +40,17 @@ export type ColorPalette = typeof lightColors;
 
 /** Dark green theme from the board (Б, тёмная тема). */
 export const darkColors: ColorPalette = {
-  background: '#17211D',
-  surface: '#1F2B26',
-  surface2: '#29372F',
-  text: '#E6EDE8',
-  textMuted: '#9DB0A6',
-  border: '#2F3D36',
-  primary: '#8CC7AE',
-  primarySoft: '#2C4A3D',
-  primaryInk: '#CBE9DB',
-  muted: '#29372F',
-  outline: '#8CC7AE',
+  background: '#17212B',
+  surface: '#212D3B',
+  surface2: '#2B3948',
+  text: '#E9EEF4',
+  textMuted: '#8FA1B5',
+  border: '#2E3C4C',
+  primary: '#6AB2F2',
+  primarySoft: '#23405E',
+  primaryInk: '#CFE5FA',
+  muted: '#2B3948',
+  outline: '#6AB2F2',
   expense: '#E59AA8',
   expenseSoft: '#4A2A31',
   expenseInk: '#F3C7CF',
@@ -58,14 +58,14 @@ export const darkColors: ColorPalette = {
   incomeSoft: '#23402F',
   incomeInk: '#BFE8D0',
   positive: '#86CFA9',
-  transfer: '#9DB0A6',
-  transferSoft: '#29372F',
+  transfer: '#8FA1B5',
+  transferSoft: '#2B3948',
   debt: '#E2B865',
   debtSoft: '#3D3420',
   star: '#D9AE4A',
-  grabber: '#45554C',
+  grabber: '#3D4B5C',
   scrim: 'rgba(0, 0, 0, 0.55)',
-  onPrimary: '#12201A',
+  onPrimary: '#0E1925',
   fillAlpha: 0.28,
 };
 
