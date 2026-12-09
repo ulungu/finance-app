@@ -8,7 +8,7 @@ import { useTheme } from '@/theme';
  * Base screen container on the sage background. Content sits 14px from the screen edges (style Б);
  * in a wide web window it is centred and limited in width.
  */
-export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
+export function Screen({ children, scroll = true, wideMaxWidth = 760 }: { children: ReactNode; scroll?: boolean; wideMaxWidth?: number }) {
   const theme = useTheme();
   const wide = useIsWide();
   const style = { backgroundColor: theme.colors.background };
@@ -21,7 +21,7 @@ export function Screen({ children, scroll = true }: { children: ReactNode; scrol
         paddingTop: 4,
         paddingBottom: 32,
         width: '100%',
-        maxWidth: wide ? 760 : undefined,
+        maxWidth: wide ? wideMaxWidth : undefined,
         alignSelf: 'center',
       }}
     >
