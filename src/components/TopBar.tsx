@@ -3,13 +3,14 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { t } from '@/i18n';
 import { useGoogle } from '@/state/GoogleProvider';
 import { useSync } from '@/state/SyncProvider';
 import { useTheme } from '@/theme';
 import { AccountHeader } from './AccountHeader';
 import type { IconName } from './IconBadge';
 import { LineIcon, type LineIconName } from './LineIcon';
-import { SideMenu } from './SideMenu';
+import { SideMenu, syncState } from './SideMenu';
 import { ThemedText } from './ThemedText';
 
 /** Round 44px icon button (header actions). */
@@ -79,6 +80,9 @@ export function AvatarButton({ onPress, size = 44 }: { onPress: () => void; size
   const sync = useSync();
   const name = google.user?.name ?? google.user?.email ?? sync.user?.email ?? '';
   const letter = name.trim().charAt(0).toUpperCase();
+  // A tiny dot only when something needs attention: grey = changes wait for the network, red = sync error.
+  const state = sync.user ? syncState(sync).kind : 'ok';
+  const dot = state === 'error' ? 'error' : state === 'offline' && sync.pending > 0 ? 'offline' : null;
   return (
     <Pressable
       onPress={onPress}
@@ -98,6 +102,22 @@ export function AvatarButton({ onPress, size = 44 }: { onPress: () => void; size
       ) : (
         <MaterialCommunityIcons name="account-outline" size={22} color={theme.colors.primaryInk} />
       )}
+      {dot ? (
+        <View
+          accessibilityLabel={dot === 'error' ? t.menu.syncError : t.menu.offline}
+          style={{
+            position: 'absolute',
+            right: 0,
+            bottom: 0,
+            width: 11,
+            height: 11,
+            borderRadius: 6,
+            borderWidth: 2,
+            borderColor: theme.colors.background,
+            backgroundColor: dot === 'error' ? theme.colors.expense : theme.colors.textMuted,
+          }}
+        />
+      ) : null}
     </Pressable>
   );
 }

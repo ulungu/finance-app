@@ -70,6 +70,25 @@ function MenuCard({ title, status, statusColor, children }: { title: string; sta
   );
 }
 
+type SyncView = { kind: 'ok' | 'busy' | 'waiting' | 'offline' | 'error'; icon: IconName; text: string };
+
+/** What the small sync status shows: all sent / sending / waiting for network / error. */
+export function syncState(sync: ReturnType<typeof useSync>): SyncView {
+  if (sync.status === 'error') return { kind: 'error', icon: 'cloud-alert-outline', text: `${t.menu.syncError} ${sync.error ?? ''}`.trim() };
+  if (sync.offline)
+    return {
+      kind: 'offline',
+      icon: 'cloud-off-outline',
+      text: sync.pending > 0 ? fmt(t.menu.offlinePending, { count: sync.pending }) : t.menu.offline,
+    };
+  if (sync.status === 'syncing' || sync.pending > 0) return { kind: 'busy', icon: 'cloud-sync-outline', text: t.menu.syncing };
+  return {
+    kind: 'ok',
+    icon: 'cloud-check-outline',
+    text: sync.lastSyncAt ? fmt(t.menu.cloudSyncedAt, { when: formatWhen(sync.lastSyncAt) }) : t.menu.notSyncedYet,
+  };
+}
+
 /** Supabase sign-in and sync status. Hidden when the cloud keys are not configured. */
 function CloudCard() {
   const theme = useTheme();
@@ -137,29 +156,25 @@ function CloudCard() {
     );
   }
 
-  const status =
-    sync.status === 'error'
-      ? (sync.error ?? '')
-      : sync.status === 'syncing'
-        ? t.menu.syncing
-        : sync.pending > 0
-          ? fmt(t.menu.pending, { count: sync.pending })
-          : sync.lastSyncAt
-            ? fmt(t.menu.cloudSyncedAt, { when: formatWhen(sync.lastSyncAt) })
-            : t.menu.notSyncedYet;
+  // Sync is automatic: only a small status line here, no button. A tap on an error tries again.
+  const state = syncState(sync);
+  const failed = state.kind === 'error' || Boolean(note);
   return (
-    <MenuCard
-      title={fmt(t.menu.signedInAs, { email: sync.user.email ?? '' })}
-      status={note ?? status}
-      statusColor={sync.status === 'error' || note ? theme.colors.expense : undefined}
-    >
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+    <View style={{ backgroundColor: theme.colors.background, borderRadius: 20, paddingVertical: 10, paddingLeft: 14, paddingRight: 6, marginBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <Pressable
+        onPress={state.kind === 'error' ? () => void run(sync.syncNow) : undefined}
+        disabled={state.kind !== 'error' || busy}
+        accessibilityRole={state.kind === 'error' ? 'button' : 'text'}
+        style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}
+      >
+        <MaterialCommunityIcons name={state.icon} size={20} color={failed ? theme.colors.expense : theme.colors.textMuted} />
         <View style={{ flex: 1 }}>
-          <Button title={t.menu.syncNow} disabled={busy || sync.status === 'syncing'} onPress={() => void run(sync.syncNow)} />
+          <ThemedText numberOfLines={1} style={{ fontSize: 14, fontWeight: '500' }}>{sync.user.email ?? t.menu.cloud}</ThemedText>
+          <ThemedText numberOfLines={2} style={{ fontSize: 12.5, color: failed ? theme.colors.expense : theme.colors.textMuted }}>{note ?? state.text}</ThemedText>
         </View>
-        <Button kind="plain" title={t.menu.signOut} disabled={busy} onPress={() => void run(sync.signOut)} />
-      </View>
-    </MenuCard>
+      </Pressable>
+      <Button kind="plain" title={t.menu.signOut} disabled={busy} onPress={() => void run(sync.signOut)} />
+    </View>
   );
 }
 

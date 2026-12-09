@@ -1,8 +1,10 @@
 /**
- * Supabase account and sync state for the UI (side menu status, sign-in screen, "Синхронизировать" button).
+ * Supabase account and sync state for the UI (small status in the side menu and on the avatar, sign-in screen).
  *
- * Sync runs: on start, when the app comes back to the screen, a few seconds after a local change,
- * every few minutes while open, and on `syncNow()`. Without network it just retries later.
+ * Sync is automatic, there is no button: every change is first saved on the device and queued (sync_outbox),
+ * and the queue goes out on start, when the app comes back to the screen, right after a local change,
+ * when the network returns (web: the `online` event; phone: a short retry while something waits),
+ * and every few minutes while open.
  *
  * First sign-in on a phone: if both the phone and the cloud already have data, `linkChoice` is set and the UI
  * must ask the person and call `link('merge' | 'cloud' | 'phone')`. Otherwise linking happens by itself.
@@ -14,10 +16,11 @@ import { AppState, Platform } from 'react-native';
 import { cloudAuth, type CloudUser } from '@/services/supabase/auth';
 import { syncService, type LinkInfo, type LinkMode, type SyncOutcome } from '@/services/sync/syncService';
 
-const AFTER_CHANGE_MS = 3_000;
+/** Short pause after a change, so a burst of edits goes out in one request. */
+const AFTER_CHANGE_MS = 800;
 const PERIODIC_MS = 5 * 60_000;
 /** While changes wait (no network) or the last sync failed, retry this often. */
-const RETRY_MS = 30_000;
+const RETRY_MS = 15_000;
 
 export type SyncStatus = 'off' | 'idle' | 'syncing' | 'error';
 
@@ -28,8 +31,10 @@ interface SyncContextValue {
   authReady: boolean;
   user: CloudUser | null;
   status: SyncStatus;
-  /** Last error text (network, server), cleared by the next successful sync. */
+  /** Last error text (server), cleared by the next successful sync. Network trouble shows as `offline` instead. */
   error: string | null;
+  /** No connection: queued changes wait and go out by themselves when the network is back. */
+  offline: boolean;
   lastSyncAt: string | null;
   /** Changes made on the phone and not yet in the cloud. */
   pending: number;
@@ -50,12 +55,20 @@ function message(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
+/** fetch failures look like this on Android (RN), Chrome, Firefox and Safari. */
+const NETWORK_ERROR = /network request failed|failed to fetch|networkerror|load failed|network error|timed? ?out|aborted/i;
+
+function browserOffline(): boolean {
+  return Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.onLine === false;
+}
+
 export function SyncProvider({ children }: { children: ReactNode }) {
   const configured = cloudAuth.isConfigured();
   const [user, setUser] = useState<CloudUser | null>(null);
   const [authReady, setAuthReady] = useState(!configured);
   const [status, setStatus] = useState<SyncStatus>(configured ? 'idle' : 'off');
   const [error, setError] = useState<string | null>(null);
+  const [offline, setOffline] = useState(browserOffline);
   const [lastSyncAt, setLastSyncAt] = useState<string | null>(null);
   const [pending, setPending] = useState(0);
   const [linkChoice, setLinkChoice] = useState<LinkInfo | null>(null);
@@ -81,10 +94,18 @@ export function SyncProvider({ children }: { children: ReactNode }) {
           setLinkChoice(null);
           setError(null);
         }
+        setOffline(false);
         setStatus('idle');
       } catch (e) {
-        setError(message(e));
-        setStatus('error');
+        const text = message(e);
+        if (browserOffline() || NETWORK_ERROR.test(text)) {
+          setOffline(true);
+          setError(null);
+          setStatus('idle');
+        } else {
+          setError(text);
+          setStatus('error');
+        }
       }
       await refreshCounters();
     },
@@ -128,16 +149,31 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       }, AFTER_CHANGE_MS);
     });
     const interval = setInterval(() => void syncNow(), PERIODIC_MS);
+    // Web: the browser says when the connection comes back or drops.
+    const web = Platform.OS === 'web' && typeof window !== 'undefined';
+    const onOnline = () => {
+      setOffline(false);
+      void syncNow();
+    };
+    const onOffline = () => setOffline(true);
+    if (web) {
+      window.addEventListener('online', onOnline);
+      window.addEventListener('offline', onOffline);
+    }
     return () => {
       clearTimeout(timer);
       clearInterval(interval);
       appState.remove();
       dbSub.remove();
+      if (web) {
+        window.removeEventListener('online', onOnline);
+        window.removeEventListener('offline', onOffline);
+      }
     };
   }, [configured, refreshCounters, syncNow]);
 
   // Offline: as soon as the network is back, the queued changes go out (within RETRY_MS).
-  const waiting = Boolean(user) && (status === 'error' || pending > 0);
+  const waiting = Boolean(user) && (status === 'error' || offline || pending > 0);
   useEffect(() => {
     if (!waiting) return;
     const retry = setInterval(() => void syncNow(), RETRY_MS);
@@ -168,6 +204,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       user,
       status,
       error,
+      offline,
       lastSyncAt,
       pending,
       linkChoice,
@@ -178,7 +215,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       syncNow,
       link,
     }),
-    [configured, authReady, user, status, error, lastSyncAt, pending, linkChoice, signOut, syncNow, link],
+    [configured, authReady, user, status, error, offline, lastSyncAt, pending, linkChoice, signOut, syncNow, link],
   );
 
   return <SyncContext.Provider value={value}>{children}</SyncContext.Provider>;
