@@ -1,8 +1,8 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { router, type Href } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { Animated, Modal, Pressable, TextInput, View } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Animated, BackHandler, Easing, Modal, PanResponder, Pressable, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { formatWhen } from '@/features/backup/when';
@@ -178,11 +178,23 @@ function CloudCard() {
   );
 }
 
-/** Drawer opened by the avatar (style Б «Боковое меню»): profile, sync, Google copy, Данные, Настройки, О программе. */
-export function SideMenu({ onClose }: { onClose: () => void }) {
+/** Drawer width on a phone of the given width (84% of the screen, at most 360). */
+export function sideMenuWidth(screenWidth: number) {
+  return Math.min(screenWidth * 0.84, 360);
+}
+
+/**
+ * Drawer opened by the avatar or a swipe (style Б «Боковое меню»): profile, sync, Google copy, Данные, Настройки, О программе.
+ * `drag` (0 = hidden, 1 = open) lets the swipe gesture move the drawer with the finger; without it the drawer slides in by itself.
+ * With `drag` the drawer is drawn over the screen instead of in a Modal, so the finger that pulls it keeps its touch.
+ */
+export function SideMenu({ onClose, drag }: { onClose: () => void; drag?: Animated.Value }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const [slide] = useState(() => new Animated.Value(-1));
+  const { width: screenWidth } = useWindowDimensions();
+  const width = sideMenuWidth(screenWidth);
+  const [own] = useState(() => new Animated.Value(0));
+  const slide = drag ?? own;
   const google = useGoogle();
   const sync = useSync();
   const backupNow = useBackupNow();
@@ -197,28 +209,65 @@ export function SideMenu({ onClose }: { onClose: () => void }) {
       : t.menu.noBackupYet;
 
   useEffect(() => {
-    Animated.timing(slide, { toValue: 0, duration: 200, useNativeDriver: true }).start();
-  }, [slide]);
+    if (!drag) Animated.timing(own, { toValue: 1, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, [drag, own]);
+
+  /** Slide out, then unmount. */
+  const close = () => {
+    Animated.timing(slide, { toValue: 0, duration: 180, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(() => onClose());
+  };
+
+  // Drawn without a Modal: the system Back button has to close it by hand.
+  useEffect(() => {
+    if (!drag) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      close();
+      return true;
+    });
+    return () => sub.remove();
+  });
+
+  // Dragging the open drawer to the left moves it with the finger and closes it.
+  const swipeClose = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_e, g) => g.dx < -10 && Math.abs(g.dx) > Math.abs(g.dy) * 1.5,
+        onPanResponderMove: (_e, g) => slide.setValue(Math.max(0, Math.min(1, 1 + g.dx / width))),
+        onPanResponderRelease: (_e, g) => {
+          if (g.dx < -width * 0.3 || g.vx < -0.5) {
+            Animated.timing(slide, { toValue: 0, duration: 160, useNativeDriver: true }).start(() => onClose());
+          } else {
+            Animated.spring(slide, { toValue: 1, useNativeDriver: true, bounciness: 0 }).start();
+          }
+        },
+        onPanResponderTerminate: () => {
+          Animated.spring(slide, { toValue: 1, useNativeDriver: true, bounciness: 0 }).start();
+        },
+      }),
+    [slide, width, onClose],
+  );
 
   const go = (href: Href) => {
     onClose();
     router.push(href);
   };
 
-  return (
-    <Modal visible transparent animationType="fade" statusBarTranslucent onRequestClose={onClose}>
-      <View style={{ flex: 1, flexDirection: 'row', backgroundColor: theme.colors.scrim }}>
+  const panel = (
+    <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, flexDirection: 'row', zIndex: 100, elevation: 100 }} {...swipeClose.panHandlers}>
+        <Animated.View
+          pointerEvents="none"
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: theme.colors.scrim, opacity: slide }}
+        />
         <Animated.View
           style={{
-            width: '84%',
-            maxWidth: 360,
+            width,
             backgroundColor: theme.colors.surface,
             borderTopRightRadius: 28,
             borderBottomRightRadius: 28,
             paddingTop: insets.top + 24,
             paddingBottom: insets.bottom + 16,
             paddingHorizontal: 14,
-            transform: [{ translateX: slide.interpolate({ inputRange: [-1, 0], outputRange: [-400, 0] }) }],
+            transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [-width, 0], extrapolate: 'clamp' }) }],
           }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 6, paddingBottom: 18 }}>
@@ -259,8 +308,13 @@ export function SideMenu({ onClose }: { onClose: () => void }) {
             <ThemedText style={{ fontSize: 13, color: theme.colors.textMuted }}>{fmt(t.menu.version, { version: Constants.expoConfig?.version ?? '' })}</ThemedText>
           </View>
         </Animated.View>
-        <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Закрыть меню" />
-      </View>
+        <Pressable style={{ flex: 1 }} onPress={close} accessibilityLabel="Закрыть меню" />
+    </View>
+  );
+  if (drag) return panel;
+  return (
+    <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={close}>
+      {panel}
     </Modal>
   );
 }
