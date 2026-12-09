@@ -50,12 +50,15 @@ export function SwipeGestures({ children, periodScreen }: { children: ReactNode;
         startX.current = e.nativeEvent.pageX;
         return false;
       },
-      onMoveShouldSetPanResponder: (_e, g) => !latest.current.menuOpen && isHorizontal(g.dx, g.dy),
+      // Decide here: the gesture state passed to onPanResponderGrant has dx reset to 0.
+      onMoveShouldSetPanResponder: (_e, g) => {
+        if (latest.current.menuOpen || !isHorizontal(g.dx, g.dy)) return false;
+        mode.current = g.dx > 0 && (startX.current <= EDGE || !latest.current.periodScreen) ? 'menu' : 'period';
+        return true;
+      },
       onPanResponderTerminationRequest: () => mode.current !== 'menu',
-      onPanResponderGrant: (_e, g) => {
-        const toMenu = g.dx > 0 && (startX.current <= EDGE || !latest.current.periodScreen);
-        mode.current = toMenu ? 'menu' : 'period';
-        if (toMenu) {
+      onPanResponderGrant: () => {
+        if (mode.current === 'menu') {
           drag.setValue(0);
           setMenuOpen(true);
         }
