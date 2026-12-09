@@ -389,7 +389,7 @@ export const ru = {
     dataHint: 'Копия в Google Таблице, восстановление',
     settings: 'Настройки',
     about: 'О программе',
-    version: 'Финансы, версия 1.0',
+    version: 'Финансы, версия {version}',
     googleSheet: 'Копия в Google Таблице',
     cloud: 'Синхронизация',
     cloudHint: 'Войдите, чтобы данные были и на телефоне, и на компьютере.',

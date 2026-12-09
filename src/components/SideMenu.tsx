@@ -1,4 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import Constants from 'expo-constants';
 import { router, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Animated, Modal, Pressable, TextInput, View } from 'react-native';
@@ -240,7 +241,7 @@ export function SideMenu({ onClose }: { onClose: () => void }) {
             <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: theme.colors.primary, alignItems: 'center', justifyContent: 'center' }}>
               <LineIcon name="logo" size={14} strokeWidth={2} color={theme.colors.onPrimary} />
             </View>
-            <ThemedText style={{ fontSize: 13, color: theme.colors.textMuted }}>{t.menu.version}</ThemedText>
+            <ThemedText style={{ fontSize: 13, color: theme.colors.textMuted }}>{fmt(t.menu.version, { version: Constants.expoConfig?.version ?? '' })}</ThemedText>
           </View>
         </Animated.View>
         <Pressable style={{ flex: 1 }} onPress={onClose} accessibilityLabel="Закрыть меню" />
