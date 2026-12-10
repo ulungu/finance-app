@@ -4,7 +4,9 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, type ReactNode } from 'react';
 import { ActivityIndicator, Platform, View } from 'react-native';
 
+import { ToastHost } from '@/components/ToastHost';
 import { DatabaseProvider } from '@/db/DatabaseProvider';
+import { useIsWide } from '@/hooks/useIsWide';
 import { t } from '@/i18n';
 import { refreshRatesIfStale } from '@/services/rates/ratesService';
 import { WebSignIn } from '@/features/auth/WebSignIn';
@@ -19,6 +21,7 @@ import { FONT_ASSETS, fontFamilyFor, ThemeProvider, useTheme, useThemeContext } 
 
 function RootStack() {
   const theme = useTheme();
+  const wide = useIsWide();
   const { setPreference } = useThemeContext();
 
   useEffect(() => {
@@ -26,6 +29,11 @@ function RootStack() {
     // Apply the saved theme once the database is ready.
     void settingsRepository.get('theme').then((p) => p && setPreference(p));
   }, [setPreference]);
+
+  // Wide web window: forms open as a compact window over the page (see WebModalFrame), not as a page.
+  const formWindow = wide
+    ? ({ presentation: 'transparentModal', headerShown: false, animation: 'fade', contentStyle: { backgroundColor: 'transparent' } } as const)
+    : {};
 
   // Navigation containers (tab bar, modals, screen backgrounds) follow the app palette in both themes.
   const base = theme.dark ? DarkTheme : DefaultTheme;
@@ -59,23 +67,24 @@ function RootStack() {
         <Stack.Screen
           name="transaction/new"
           options={{
-            // Bottom sheet over the current screen, as in the prototype.
-            presentation: 'formSheet',
+            // Bottom sheet over the current screen, as in the prototype; a compact window on a wide web screen.
+            presentation: wide ? 'transparentModal' : 'formSheet',
             sheetAllowedDetents: 'fitToContents',
             sheetGrabberVisible: false,
             sheetCornerRadius: 28,
-            contentStyle: { backgroundColor: theme.colors.surface },
+            contentStyle: { backgroundColor: wide ? 'transparent' : theme.colors.surface },
             headerShown: false,
             title: t.transaction.new,
           }}
         />
-        <Stack.Screen name="account/[id]" options={{ title: t.accounts.form.editTitle }} />
-        <Stack.Screen name="category/[id]" options={{ title: t.categories.form.editTitle }} />
-        <Stack.Screen name="debt/[id]" options={{ title: t.debts.form.title }} />
+        <Stack.Screen name="account/[id]" options={{ title: t.accounts.form.editTitle, ...formWindow }} />
+        <Stack.Screen name="category/[id]" options={{ title: t.categories.form.editTitle, ...formWindow }} />
+        <Stack.Screen name="debt/[id]" options={{ title: t.debts.form.title, ...formWindow }} />
         <Stack.Screen name="settings" options={{ title: t.settings.title }} />
         <Stack.Screen name="data" options={{ title: t.data.title }} />
         <Stack.Screen name="about" options={{ title: t.about.title }} />
       </Stack>
+      <ToastHost />
     </NavigationThemeProvider>
   );
 }

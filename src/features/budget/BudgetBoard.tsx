@@ -1,19 +1,20 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
 
 import { ThemedText, lineIcon } from '@/components';
 import { shiftMonth } from '@/domain/budget';
 import { convert } from '@/domain/rates';
-import { formatMoneyWhole, type Minor } from '@/domain/money';
+import { exprFromAmount, parseAmountExpr } from '@/domain/calculator';
+import { formatMoneyWhole, toMajor, toMinor, type Minor } from '@/domain/money';
 import { monthRange } from '@/domain/period';
 import { useDbQuery, useMainCurrency, useRates } from '@/hooks';
 import { fmt, t } from '@/i18n';
 import { categoriesRepository } from '@/repositories/categories';
 import { transactionsRepository } from '@/repositories/transactions';
 import { openEntry } from '@/state/entryModal';
-import { useTheme, withAlpha } from '@/theme';
+import { fontFamilyFor, useTheme, withAlpha } from '@/theme';
 import { monthShort, useWidth } from '../overview/dashboard/Panel';
 
 export interface BoardRow {
@@ -24,6 +25,72 @@ export interface BoardRow {
   done: Minor;
   plan: Minor;
   onPress: () => void;
+  /** Web: saves the plan typed into the inline field (0 = no plan). */
+  setPlan?: (amount: Minor) => void;
+}
+
+/**
+ * «План на месяц» as a small keyboard field: click, type (120+45 works), Enter saves, Esc cancels,
+ * an empty field removes the plan.
+ */
+function PlanInput({ plan, label, onSave }: { plan: Minor; label: string; onSave: (amount: Minor) => void }) {
+  const theme = useTheme();
+  const main = useMainCurrency();
+  const [text, setText] = useState<string | null>(null);
+  const [bad, setBad] = useState(false);
+  const commit = () => {
+    if (text === null) return;
+    const trimmed = text.trim();
+    if (!trimmed) {
+      onSave(0);
+      setText(null);
+      return;
+    }
+    const v = parseAmountExpr(trimmed.replace(/\s/g, ''));
+    if (v == null) return setBad(true);
+    onSave(toMinor(v));
+    setText(null);
+  };
+  if (text === null) {
+    return (
+      <Pressable
+        onPress={() => setText(plan > 0 ? exprFromAmount(toMajor(plan)) : '')}
+        accessibilityRole="button"
+        style={({ hovered }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, paddingHorizontal: 12, borderRadius: 14, backgroundColor: hovered ? theme.colors.surface2 : theme.colors.background })}
+      >
+        <ThemedText style={{ flex: 1, fontSize: 13, color: theme.colors.textMuted }}>{label}</ThemedText>
+        <ThemedText style={{ fontWeight: '600' }}>{plan > 0 ? formatMoneyWhole(plan, main) : '—'}</ThemedText>
+        <MaterialCommunityIcons name="pencil-outline" size={16} color={theme.colors.primary} />
+      </Pressable>
+    );
+  }
+  return (
+    <View style={{ gap: 4 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 12, paddingRight: 6, borderRadius: 14, backgroundColor: theme.colors.background, borderWidth: 1.5, borderColor: bad ? theme.colors.expense : theme.colors.primary }}>
+        <ThemedText style={{ fontSize: 13, color: theme.colors.textMuted }}>{label}</ThemedText>
+        <TextInput
+          value={text}
+          autoFocus
+          selectTextOnFocus
+          onChangeText={(v) => {
+            setText(v);
+            setBad(false);
+          }}
+          onSubmitEditing={commit}
+          onKeyPress={(e) => {
+            if (e.nativeEvent.key === 'Escape') setText(null);
+          }}
+          onBlur={() => setText(null)}
+          placeholder="0"
+          placeholderTextColor={theme.colors.textMuted}
+          accessibilityLabel={label}
+          style={{ flex: 1, minWidth: 0, height: 40, textAlign: 'right', fontSize: 16, color: theme.colors.text, fontFamily: fontFamilyFor('600') }}
+        />
+        <ThemedText style={{ fontSize: 13, color: theme.colors.textMuted }}>{main}</ThemedText>
+      </View>
+      <ThemedText variant="caption" style={{ fontSize: 12 }}>{t.budget.inlineHint}</ThemedText>
+    </View>
+  );
 }
 
 export type BoardSection = 'expense' | 'savings' | 'income';
@@ -155,11 +222,15 @@ function Detail({ r, section, month }: { r: BoardRow; section: BoardSection; mon
       <ThemedText style={{ fontSize: 30, fontWeight: '600', letterSpacing: -0.5 }}>
         {formatMoneyWhole(r.done, main)}
       </ThemedText>
-      <Pressable onPress={r.onPress} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, paddingHorizontal: 12, borderRadius: 14, backgroundColor: theme.colors.background }}>
-        <ThemedText style={{ flex: 1, fontSize: 13, color: theme.colors.textMuted }}>{t.desk.planMonth}</ThemedText>
-        <ThemedText style={{ fontWeight: '600' }}>{r.plan > 0 ? formatMoneyWhole(r.plan, main) : '—'}</ThemedText>
-        <MaterialCommunityIcons name="pencil-outline" size={16} color={theme.colors.primary} />
-      </Pressable>
+      {r.setPlan ? (
+        <PlanInput key={r.key} plan={r.plan} label={t.desk.planMonth} onSave={r.setPlan} />
+      ) : (
+        <Pressable onPress={r.onPress} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, paddingHorizontal: 12, borderRadius: 14, backgroundColor: theme.colors.background }}>
+          <ThemedText style={{ flex: 1, fontSize: 13, color: theme.colors.textMuted }}>{t.desk.planMonth}</ThemedText>
+          <ThemedText style={{ fontWeight: '600' }}>{r.plan > 0 ? formatMoneyWhole(r.plan, main) : '—'}</ThemedText>
+          <MaterialCommunityIcons name="pencil-outline" size={16} color={theme.colors.primary} />
+        </Pressable>
+      )}
 
       <ThemedText variant="caption">{t.desk.byMonths}</ThemedText>
       <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6, height: 80 }}>

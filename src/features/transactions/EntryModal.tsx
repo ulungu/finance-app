@@ -2,7 +2,9 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
 
 import { ThemedText } from '@/components';
+import { useDbQuery } from '@/hooks';
 import { t } from '@/i18n';
+import { transactionsRepository } from '@/repositories/transactions';
 import { closeEntry, useEntryRequest } from '@/state/entryModal';
 import { useTheme } from '@/theme';
 import { TransactionEditor } from './TransactionEditor';
@@ -11,7 +13,10 @@ import { TransactionEditor } from './TransactionEditor';
 export function EntryModal() {
   const theme = useTheme();
   const req = useEntryRequest();
+  const { data: editing } = useDbQuery(() => (req?.id ? transactionsRepository.get(req.id) : Promise.resolve(undefined)), [req?.id]);
   if (!req) return null;
+  const editType = editing && (editing.type === 'expense' || editing.type === 'income' || editing.type === 'transfer') ? editing.type : null;
+  const title = req.id ? (editType ? t.transaction.editTitle[editType] : t.transaction.edit) : t.transaction.new;
   return (
     <Modal visible transparent animationType="fade" onRequestClose={closeEntry}>
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 }}>
@@ -37,7 +42,7 @@ export function EntryModal() {
           }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-            <ThemedText style={{ fontSize: 17, fontWeight: '600' }}>{t.transaction.new}</ThemedText>
+            <ThemedText style={{ fontSize: 17, fontWeight: '600' }}>{title}</ThemedText>
             <Pressable
               onPress={closeEntry}
               accessibilityRole="button"
@@ -50,6 +55,7 @@ export function EntryModal() {
           <ScrollView>
             <TransactionEditor
               key={req.key}
+              id={req.id}
               inline
               initialType={req.type}
               initialCategoryId={req.categoryId}

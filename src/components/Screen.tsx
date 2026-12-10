@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { useIsWide } from '@/hooks/useIsWide';
 import { useTheme } from '@/theme';
+import { useInModalFrame } from './WebModalFrame';
 
 /**
  * Base screen container on the sage background. Content sits 14px from the screen edges (style Б);
@@ -11,13 +12,15 @@ import { useTheme } from '@/theme';
 export function Screen({ children, scroll = true, wideMaxWidth = 760 }: { children: ReactNode; scroll?: boolean; wideMaxWidth?: number }) {
   const theme = useTheme();
   const wide = useIsWide();
-  const style = { backgroundColor: theme.colors.background };
+  const framed = useInModalFrame();
+  // Inside a web modal window the form takes its own height (and scrolls when taller than the window).
+  const style = framed ? { backgroundColor: theme.colors.background, flexGrow: 0, flexShrink: 1 } : { backgroundColor: theme.colors.background };
   if (!scroll) return <View style={[styles.fill, style]}>{children}</View>;
   return (
     <ScrollView
-      style={[styles.fill, style]}
+      style={framed ? style : [styles.fill, style]}
       contentContainerStyle={{
-        paddingHorizontal: wide ? 28 : theme.spacing.md,
+        paddingHorizontal: framed ? 18 : wide ? 28 : theme.spacing.md,
         paddingTop: 4,
         paddingBottom: 32,
         width: '100%',

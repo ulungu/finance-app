@@ -63,6 +63,11 @@ export const transactionsRepository = {
     await db.update(transactions).set({ deleted: true, updatedAt: nowIso() }).where(inArray(transactions.id, ids));
   },
 
+  /** Undo of a delete: the fresh updated_at makes the restored row win over the deleted copy in the cloud. */
+  async restore(id: string): Promise<void> {
+    await db.update(transactions).set({ deleted: false, updatedAt: nowIso() }).where(eq(transactions.id, id));
+  },
+
   async remove(id: string): Promise<void> {
     await db.update(transactions).set({ deleted: true, updatedAt: nowIso() }).where(eq(transactions.id, id));
   },

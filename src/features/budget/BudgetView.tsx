@@ -168,10 +168,10 @@ export function BudgetView() {
 
   const rows =
     section === 'expense'
-      ? expenseCats.map((c) => ({ key: c.id, icon: c.icon, color: c.color, name: c.name, done: spent.get(c.id) ?? 0, plan: limit(c.id), onPress: () => edit({ categoryId: c.id }, c.name, t.budget.sheetTitle, c.id) }))
+      ? expenseCats.map((c) => ({ key: c.id, icon: c.icon, color: c.color, name: c.name, done: spent.get(c.id) ?? 0, plan: limit(c.id), onPress: () => edit({ categoryId: c.id }, c.name, t.budget.sheetTitle, c.id), setPlan: (v: Minor) => void budgetsRepository.setLimit(month, { categoryId: c.id }, v) }))
       : section === 'savings'
-        ? savings.map((a) => ({ key: a.id, icon: a.icon, color: a.color, name: a.name, done: saved.get(a.id) ?? 0, plan: limit(`a:${a.id}`), onPress: () => edit({ accountId: a.id }, a.name, t.budget.sheetPlan, `a:${a.id}`) }))
-        : incomeCats.map((c) => ({ key: c.id, icon: c.icon, color: c.color, name: c.name, done: received.get(c.id) ?? 0, plan: limit(c.id), onPress: () => edit({ categoryId: c.id }, c.name, t.budget.sheetExpect, c.id) }));
+        ? savings.map((a) => ({ key: a.id, icon: a.icon, color: a.color, name: a.name, done: saved.get(a.id) ?? 0, plan: limit(`a:${a.id}`), onPress: () => edit({ accountId: a.id }, a.name, t.budget.sheetPlan, `a:${a.id}`), setPlan: (v: Minor) => void budgetsRepository.setLimit(month, { accountId: a.id }, v) }))
+        : incomeCats.map((c) => ({ key: c.id, icon: c.icon, color: c.color, name: c.name, done: received.get(c.id) ?? 0, plan: limit(c.id), onPress: () => edit({ categoryId: c.id }, c.name, t.budget.sheetExpect, c.id), setPlan: (v: Minor) => void budgetsRepository.setLimit(month, { categoryId: c.id }, v) }));
   const planTotal = rows.reduce((s, r) => s + r.plan, 0);
   const doneTotal = rows.reduce((s, r) => s + r.done, 0);
   const rest = planTotal - doneTotal;

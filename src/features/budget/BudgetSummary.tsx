@@ -38,7 +38,8 @@ export function BudgetSummary({ month, title }: { month: string; title: string }
           <ThemedText variant="caption">{t.budget.summaryEmpty}</ThemedText>
         ) : (
           <>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+            {/* Two lines: «потрачено X из Y», then «осталось Z», so nothing is cut on a narrow phone. */}
+            <View style={{ gap: 2 }}>
               <ThemedText variant="caption">
                 {t.budget.spent}{' '}
                 <ThemedText style={{ fontSize: theme.fontSize.sm, fontWeight: '600', color: theme.colors.expense }}>{formatMoney(used, main)}</ThemedText>

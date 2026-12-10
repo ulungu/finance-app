@@ -1,14 +1,14 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Platform, Pressable, ScrollView, TextInput, View, type HostInstance } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { Alert, type GestureResponderEvent, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, DatePopover, EmptyState, Keypad, PickerSheet, lineIcon, SheetGrabber, ThemedText, type PickerItem } from '@/components';
+import { anchorOf, Button, DatePickerSheet, EmptyState, Keypad, PickerSheet, lineIcon, SheetGrabber, ThemedText, type Anchor, type PickerItem } from '@/components';
 import { evaluate, exprFromAmount, hasOperator, pressKey, type CalcKey } from '@/domain/calculator';
 import { CURRENCY_INFO } from '@/domain/currency';
 import { formatMoney, formatNumber, parseAmount, toMajor, toMinor, type Minor } from '@/domain/money';
-import { addDays, humanDate, toIsoDate } from '@/domain/period';
+import { humanDate, toIsoDate } from '@/domain/period';
 import { crossRate } from '@/domain/rates';
 import { buildTransaction, creditedAmount, isCrossCurrency, type DraftError } from '@/domain/transactionDraft';
 import { isAdjustmentType, isDebtType, type EntryType } from '@/domain/types';
@@ -17,6 +17,7 @@ import { fmt, t } from '@/i18n';
 import { accountsRepository } from '@/repositories/accounts';
 import { categoriesRepository } from '@/repositories/categories';
 import { transactionsRepository } from '@/repositories/transactions';
+import { showToast } from '@/state/toast';
 import { useTheme, withAlpha } from '@/theme';
 
 const tt = t.transaction;
@@ -67,18 +68,13 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
   const [error, setError] = useState<DraftError | null>(null);
   const [saving, setSaving] = useState(false);
   const [notFound, setNotFound] = useState(false);
-  /** Web: where the date field is, so the calendar pops up under it. */
-  const dateRef = useRef<HostInstance>(null);
-  const [dateAnchor, setDateAnchor] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
+  /** Web: the clicked field, so pickers drop down under it instead of a bottom sheet. */
+  const [anchor, setAnchor] = useState<Anchor | null>(null);
   const web = Platform.OS === 'web';
-
-  function openDate() {
-    if (!web || !dateRef.current) return setPicker('date');
-    dateRef.current.measureInWindow((x, y, width, height) => {
-      setDateAnchor({ x, y, width, height });
-      setPicker('date');
-    });
-  }
+  const openPicker = (p: Exclude<Picker, null>) => (e?: GestureResponderEvent) => {
+    setAnchor(anchorOf(e));
+    setPicker(p);
+  };
 
   const { data: accounts } = useDbQuery(() => accountsRepository.listWithBalances());
   const categoryKind = type === 'income' ? 'income' : 'expense';
@@ -184,14 +180,24 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
 
   function remove() {
     if (!id) return;
+    const removeId = id;
+    const close = () => (onSaved ? onSaved() : router.back());
+    // Web: no question, the toast lets the operation come back for 8 seconds.
+    if (Platform.OS === 'web') {
+      void transactionsRepository.remove(removeId).then(() => {
+        close();
+        showToast(tt.deleted, { label: tt.restore, run: () => transactionsRepository.restore(removeId) }, 8000);
+      });
+      return;
+    }
     Alert.alert(tt.deleteConfirm, undefined, [
       { text: t.common.cancel, style: 'cancel' },
       {
         text: t.common.delete,
         style: 'destructive',
         onPress: async () => {
-          await transactionsRepository.remove(id);
-          router.back();
+          await transactionsRepository.remove(removeId);
+          close();
         },
       },
     ]);
@@ -231,11 +237,6 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
   const categoryItems: PickerItem[] = (allCategories ?? [])
     .filter((c) => !c.archived)
     .map((c) => ({ id: c.id, title: c.name, icon: c.icon, color: c.color, right: c.kind === 'income' ? tt.types.income : undefined }));
-  const today = toIsoDate(new Date());
-  const dateItems: PickerItem[] = Array.from({ length: 31 }, (_, i) => {
-    const d = addDays(today, -i);
-    return { id: d, title: humanDate(d), icon: 'calendar-blank-outline', color: theme.colors.primary };
-  });
 
   const halves: { label: string; item: { name: string; icon: string; color: string } | null; picker: Exclude<Picker, null> }[] = [
     { label: type === 'income' ? tt.toAccount : tt.fromAccount, item: account, picker: 'account' },
@@ -270,7 +271,7 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
           {halves.map((h) => (
             <Pressable
               key={h.picker}
-              onPress={() => setPicker(h.picker)}
+              onPress={openPicker(h.picker)}
               accessibilityRole="button"
               style={{
                 flex: 1,
@@ -394,8 +395,7 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
             style={[inputStyle, { flex: 1, minWidth: 0 }, inline && { backgroundColor: theme.colors.surface }]}
           />
           <Pressable
-            ref={dateRef}
-            onPress={openDate}
+            onPress={openPicker('date')}
             accessibilityRole="button"
             style={{ height: 42, paddingHorizontal: 14, borderRadius: 14, backgroundColor: theme.colors.primarySoft, justifyContent: 'center' }}
           >
@@ -440,6 +440,8 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
       <PickerSheet
         visible={picker === 'account'}
         title={tt.chooseAccount}
+        anchor={anchor}
+        selectedId={accountId}
         items={accountItems()}
         onClose={() => setPicker(null)}
         onPick={(pid) => {
@@ -453,6 +455,8 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
       <PickerSheet
         visible={picker === 'toAccount'}
         title={tt.chooseAccount}
+        anchor={anchor}
+        selectedId={toAccountId}
         items={accountItems(accountId)}
         onClose={() => setPicker(null)}
         onPick={(pid) => {
@@ -465,6 +469,9 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
       <PickerSheet
         visible={picker === 'category'}
         title={tt.chooseCategory}
+        anchor={anchor}
+        selectedId={categoryId}
+        search
         items={categoryItems}
         onClose={() => setPicker(null)}
         onPick={(pid) => {
@@ -476,21 +483,11 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
           setPicker(null);
         }}
       />
-      {web && picker === 'date' && (
-        <DatePopover
-          value={date}
-          anchor={dateAnchor}
-          onClose={() => setPicker(null)}
-          onPick={(d) => {
-            setDate(d);
-            setPicker(null);
-          }}
-        />
-      )}
-      <PickerSheet
-        visible={!web && picker === 'date'}
+      <DatePickerSheet
+        visible={picker === 'date'}
+        value={date}
+        anchor={anchor}
         title={tt.chooseDate}
-        items={dateItems}
         onClose={() => setPicker(null)}
         onPick={(d) => {
           setDate(d);

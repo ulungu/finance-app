@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState, type ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, View, type GestureResponderEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { t } from '@/i18n';
@@ -46,7 +46,7 @@ export function SquareIconButton({
   color,
 }: {
   icon: LineIconName;
-  onPress: () => void;
+  onPress: (e: GestureResponderEvent) => void;
   label: string;
   active?: boolean;
   disabled?: boolean;

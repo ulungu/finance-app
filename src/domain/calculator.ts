@@ -69,3 +69,18 @@ export function hasOperator(expr: string): boolean {
 export function exprFromAmount(major: number): string {
   return String(Math.round(major * 100) / 100).replace('.', ',');
 }
+
+/** Typed on a keyboard: "120+45" / "99,90" / "3*40": digits with operators. Returns the value or null. */
+export function parseAmountExpr(token: string): number | null {
+  if (!/^[\d.,+\-−*×/÷]+$/.test(token) || !/\d/.test(token)) return null;
+  if (/^[+\-−*×/÷]/.test(token)) return null;
+  const expr = token
+    .replace(/\*/g, '×')
+    .replace(/\//g, '÷')
+    .replace(/-/g, '−')
+    .replace(/\./g, ',');
+  // Only one decimal separator per number.
+  if (expr.split(/[+−×÷]/).some((n) => (n.match(/,/g) ?? []).length > 1)) return null;
+  const v = evaluate(expr);
+  return v != null && v > 0 ? Math.round(v * 100) / 100 : null;
+}

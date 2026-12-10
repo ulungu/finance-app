@@ -8,6 +8,7 @@ import { isSelectable } from '@/domain/bulk';
 import { formatMoney, formatNumber, toMajor } from '@/domain/money';
 import { fmt, t } from '@/i18n';
 import { transactionsRepository } from '@/repositories/transactions';
+import { openEntry } from '@/state/entryModal';
 import { useTheme, withAlpha } from '@/theme';
 
 export interface Selection {
@@ -105,6 +106,8 @@ export function TransactionRow({
         { text: t.feed.adjustmentDelete, style: 'destructive', onPress: () => void transactionsRepository.remove(tx.id) },
       ]);
     }
+    // Wide web window: the same compact window as «+ Операция», not a page of its own.
+    if (wide) return openEntry({ id: tx.id });
     router.push({ pathname: '/transaction/new', params: { id: tx.id } });
   }
 

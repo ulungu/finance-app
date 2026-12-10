@@ -1,6 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Modal, Pressable, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Platform, Pressable, View } from 'react-native';
 
 import { formatRuDate, parseRuDate } from '@/domain/debts';
 import { humanDate, periodContaining, shiftPeriod, type Period } from '@/domain/period';
@@ -12,7 +11,7 @@ import { FormField } from './FormField';
 import { ListRow } from './ListRow';
 import { IconBadge } from './IconBadge';
 import { LineIcon } from './LineIcon';
-import { SheetGrabber } from './Sheet';
+import { AdaptiveSheet, anchorOf, type Anchor } from './Popover';
 import { SquareIconButton } from './TopBar';
 import { ThemedText } from './ThemedText';
 
@@ -40,9 +39,9 @@ export function periodLabel(p: Period): string {
   }
 }
 
-function PeriodSheet({ value, onPick, onClose }: { value: Period; onPick: (p: Period) => void; onClose: () => void }) {
+function PeriodSheet({ value, anchor, onPick, onClose }: { value: Period; anchor: Anchor | null; onPick: (p: Period) => void; onClose: () => void }) {
   const theme = useTheme();
-  const insets = useSafeAreaInsets();
+  const web = Platform.OS === 'web';
   const [from, setFrom] = useState(formatRuDate(value.from));
   const [to, setTo] = useState(formatRuDate(value.to));
   const [error, setError] = useState(false);
@@ -63,18 +62,9 @@ function PeriodSheet({ value, onPick, onClose }: { value: Period; onPick: (p: Pe
   }
 
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={{ flex: 1, backgroundColor: theme.colors.scrim }} onPress={onClose} />
-      <View
-        style={{
-          backgroundColor: theme.colors.surface,
-          borderTopLeftRadius: theme.radius.sheet,
-          borderTopRightRadius: theme.radius.sheet,
-          paddingBottom: insets.bottom + theme.spacing.md,
-        }}
-      >
-        <SheetGrabber />
-        <ThemedText variant="title" style={{ fontSize: 20, padding: theme.spacing.lg, paddingTop: 8 }}>
+    <AdaptiveSheet anchor={anchor} webWidth={340} webMaxHeight={560} onClose={onClose}>
+      <View style={{ paddingBottom: web ? theme.spacing.md : 0 }}>
+        <ThemedText variant="title" style={{ fontSize: web ? 16 : 20, padding: theme.spacing.lg, paddingTop: web ? 14 : 8, paddingBottom: web ? 6 : theme.spacing.lg }}>
           {t.period.title}
         </ThemedText>
         {options.map((o) => (
@@ -99,7 +89,7 @@ function PeriodSheet({ value, onPick, onClose }: { value: Period; onPick: (p: Pe
           <Button title={t.period.apply} onPress={applyRange} />
         </View>
       </View>
-    </Modal>
+    </AdaptiveSheet>
   );
 }
 
@@ -111,11 +101,15 @@ export function PeriodSwitcher({ extra, compact = false }: { extra?: ReactNode; 
   const theme = useTheme();
   const { period, setPeriod } = useFilters();
   const [open, setOpen] = useState(false);
+  const [anchor, setAnchor] = useState<Anchor | null>(null);
   const canShift = period.kind !== 'all' && period.kind !== 'range';
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingTop: compact ? 0 : 6, paddingBottom: compact ? 0 : 10 }}>
       <Pressable
-        onPress={() => setOpen(true)}
+        onPress={(e) => {
+          setAnchor(anchorOf(e));
+          setOpen(true);
+        }}
         accessibilityRole="button"
         style={{ height: 40, paddingHorizontal: 6, flexDirection: 'row', alignItems: 'center', gap: 6 }}
       >
@@ -129,6 +123,7 @@ export function PeriodSwitcher({ extra, compact = false }: { extra?: ReactNode; 
       {open && (
         <PeriodSheet
           value={period}
+          anchor={anchor}
           onClose={() => setOpen(false)}
           onPick={(p) => {
             setPeriod(p);

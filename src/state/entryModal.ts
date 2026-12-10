@@ -7,6 +7,8 @@ export interface EntryRequest {
   type?: EntryType;
   categoryId?: string;
   accountId?: string;
+  /** Existing operation to edit. */
+  id?: string;
   /** Changes on every open so the form starts fresh. */
   key: number;
 }

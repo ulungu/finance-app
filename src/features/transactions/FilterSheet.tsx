@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Pressable, ScrollView, TextInput, View } from 'react-native';
 
-import { Button, ThemedText } from '@/components';
+import { AdaptiveSheet, Button, ThemedText, type Anchor } from '@/components';
 import type { Account, Category } from '@/db/schema';
 import { EMPTY_FILTER, type FeedFilter , FeedFilter as F } from '@/domain/feed';
 import { t } from '@/i18n';
@@ -57,6 +56,7 @@ export function FilterSheet({
   categories,
   onApply,
   onClose,
+  anchor,
 }: {
   visible: boolean;
   value: FeedFilter;
@@ -64,27 +64,19 @@ export function FilterSheet({
   categories: Category[];
   onApply: (f: FeedFilter) => void;
   onClose: () => void;
+  /** Web: the button that opened the filter, so it drops down under it. */
+  anchor?: Anchor | null;
 }) {
   const theme = useTheme();
-  const insets = useSafeAreaInsets();
   // The sheet is mounted only while open, so the draft starts from the applied filter each time.
   const [f, setF] = useState(value);
+  if (!visible) return null;
 
   const section = { marginTop: theme.spacing.lg, marginBottom: theme.spacing.sm } as const;
   const topLevel = categories.filter((c) => !c.parentId && !c.archived);
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={{ flex: 1, backgroundColor: theme.colors.scrim }} onPress={onClose} />
-      <View
-        style={{
-          maxHeight: '85%',
-          backgroundColor: theme.colors.background,
-          borderTopLeftRadius: theme.radius.sheet,
-          borderTopRightRadius: theme.radius.sheet,
-          paddingBottom: insets.bottom + theme.spacing.md,
-        }}
-      >
+    <AdaptiveSheet anchor={anchor} webWidth={460} webMaxHeight={640} onClose={onClose} sheetStyle={{ maxHeight: '85%', backgroundColor: theme.colors.background }}>
         <ScrollView contentContainerStyle={{ padding: theme.spacing.lg }}>
           <ThemedText variant="title">{t.feed.filter}</ThemedText>
 
@@ -138,7 +130,6 @@ export function FilterSheet({
             </View>
           </View>
         </ScrollView>
-      </View>
-    </Modal>
+    </AdaptiveSheet>
   );
 }

@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
-import { EmptyState, PeriodSwitcher, SquareIconButton, ThemedText } from '@/components';
+import { anchorOf, EmptyState, PeriodSwitcher, SquareIconButton, ThemedText, type Anchor } from '@/components';
 import { EMPTY_FILTER, groupByDay, isFilterActive, matchesFilter, totals, type FeedFilter } from '@/domain/feed';
 import { formatNumber, toMajor } from '@/domain/money';
 import { addDays, toIsoDate } from '@/domain/period';
@@ -82,6 +82,7 @@ export function TransactionsFeed({
   const rates = useRates();
   const { txs, accounts, categories, accountById, categoryById, debtById } = useFeedData();
   const [innerFilter, setInnerFilter] = useState<FeedFilter>(EMPTY_FILTER);
+  const [filterAnchor, setFilterAnchor] = useState<Anchor | null>(null);
   const filter = outerFilter ?? innerFilter;
   const setFilter = onFilterChange ?? setInnerFilter;
   const active = isFilterActive(filter);
@@ -159,6 +160,7 @@ export function TransactionsFeed({
   const sheet = filterOpen && (
     <FilterSheet
       visible
+      anchor={filterAnchor}
       value={filter}
       accounts={accounts}
       categories={categories}
@@ -181,7 +183,10 @@ export function TransactionsFeed({
     </View>
   );
 
-  const searchButton = <SquareIconButton icon="search" label={t.feed.search} color={theme.colors.text} active={active} onPress={() => setFilterOpen(true)} />;
+  const searchButton = <SquareIconButton icon="search" label={t.feed.search} color={theme.colors.text} active={active} onPress={(e) => {
+    setFilterAnchor(anchorOf(e));
+    setFilterOpen(true);
+  }} />;
 
   if (wide) {
     // Desktop: a card of its own; the page scrolls as a whole.
