@@ -54,7 +54,8 @@
     "start:tunnel": "expo start --go --tunnel",
     "start:dev": "expo start --dev-client",
     "build:apk": "npx eas-cli@latest build --platform android --profile preview",
-    "ota": "npx eas-cli@latest update --channel preview --environment preview --platform android"
+    "ota": "npx eas-cli@latest update --channel preview --environment preview --platform android",
+    "test": "tsx --test src/domain/__tests__/*.test.ts"
   },
   "private": true,
   "disabledForExpoGo": {
