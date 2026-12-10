@@ -20,7 +20,7 @@ export function Screen({ children, scroll = true, wideMaxWidth = 760 }: { childr
   const style = framed ? { backgroundColor: theme.colors.background, flexGrow: 0, flexShrink: 1 } : { backgroundColor: theme.colors.background };
   if (!scroll) return <View style={[styles.fill, style]}>{children}</View>;
   return (
-    <View style={[styles.fill, framed ? { flexGrow: 0, flexShrink: 1 } : null, { paddingBottom: keyboard }]}>
+    <View style={[framed ? { flexShrink: 1 } : styles.fill, { paddingBottom: keyboard }]}>
     <ScrollView
       style={framed ? style : [styles.fill, style]}
       contentContainerStyle={{
