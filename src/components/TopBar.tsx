@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState, type ReactNode } from 'react';
-import { Pressable, View, type GestureResponderEvent } from 'react-native';
+import { Image, Pressable, View, type GestureResponderEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { t } from '@/i18n';
@@ -17,6 +17,9 @@ import { SideMenu, syncState } from './SideMenu';
 import { ThemedText } from './ThemedText';
 
 /** Round 44px icon button (header actions). */
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const APP_ICON = require('../../assets/icon.png');
+
 export function HeaderIconButton({ icon, onPress, active = false }: { icon: string; onPress: () => void; active?: boolean }) {
   const theme = useTheme();
   return (
@@ -222,9 +225,7 @@ export function WebTopBar({
       }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: theme.colors.primary, alignItems: 'center', justifyContent: 'center' }}>
-          <LineIcon name="logo" size={20} strokeWidth={2} color={theme.colors.onPrimary} />
-        </View>
+        <Image source={APP_ICON} style={{ width: 36, height: 36, borderRadius: 10 }} accessibilityIgnoresInvertColors />
         <View>
           <ThemedText style={{ fontSize: 20, lineHeight: 22, fontWeight: '600', letterSpacing: -0.4 }}>Финансы</ThemedText>
           <SyncStatus />
