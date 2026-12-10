@@ -43,6 +43,9 @@ export const PORTABLE_SETTINGS: Record<string, string> = {
   monthStartDay: 'Начало месяца',
   startScreen: 'Начальный экран',
   numberFormat: 'Формат чисел',
+  regularPayments: 'Регулярные платежи',
+  regularHandled: 'Регулярные платежи: учтённые месяцы',
+  importRules: 'Правила импорта выписки',
 };
 
 export const SHEETS = {

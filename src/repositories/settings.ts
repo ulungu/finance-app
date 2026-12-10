@@ -4,6 +4,7 @@ import { db } from '@/db/client';
 import { settings } from '@/db/schema';
 import type { CurrencyCode } from '@/domain/currency';
 import type { NumberFormat } from '@/domain/money';
+import type { RegularHandled, RegularPayment } from '@/domain/regular';
 import type { StartScreen, ThemePreference } from '@/domain/types';
 
 /** Bank the last loaded rates came from: АПБ, or ПРБ when the АПБ page could not be read. */
@@ -25,6 +26,19 @@ export interface SettingsMap {
   /** Tab opened when the app starts. */
   startScreen: StartScreen;
   numberFormat: NumberFormat;
+  /** Monthly payments shown in «Календарь» (synced). */
+  regularPayments: RegularPayment[];
+  /** Payment id → last month whose draft was confirmed or skipped (synced). */
+  regularHandled: RegularHandled;
+  /** Statement import rules: text in the bank description → category (synced). */
+  importRules: ImportRule[];
+}
+
+export interface ImportRule {
+  id: string;
+  /** Matched case-insensitively inside the bank description. */
+  match: string;
+  categoryId: string;
 }
 
 export const settingsRepository = {
