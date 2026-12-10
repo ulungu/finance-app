@@ -2,6 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Pressable, View } from 'react-native';
 
 import type { CalcKey } from '@/domain/calculator';
+import { useCalculatorKeyboard } from '@/hooks/useCalculatorKeyboard';
 import { useTheme } from '@/theme';
 import { ThemedText } from './ThemedText';
 
@@ -24,15 +25,31 @@ export function Keypad({
   accent,
   submitDisabled,
   keyHeight = 48,
+  onEnter,
+  onEscape,
+  keyboardDisabled,
 }: {
   onKey: (k: CalcKey) => void;
   onSubmit?: () => void;
+  /** Web: Enter on the physical keyboard (defaults to onSubmit). */
+  onEnter?: () => void;
+  /** Web: Esc on the physical keyboard. */
+  onEscape?: () => void;
+  /** Web: stop listening to the keyboard (e.g. while a picker is open over the keypad). */
+  keyboardDisabled?: boolean;
   accent?: string;
   submitDisabled?: boolean;
   keyHeight?: number;
 }) {
   const theme = useTheme();
   const gap = 6;
+  // Web: the physical keyboard types into the calculator too.
+  useCalculatorKeyboard({
+    onKey,
+    onEnter: onEnter ?? (onSubmit && !submitDisabled ? onSubmit : undefined),
+    onEscape,
+    disabled: keyboardDisabled,
+  });
   return (
     <View style={{ flexDirection: 'row', gap }}>
       <View style={{ flex: 4, gap }}>

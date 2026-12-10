@@ -23,3 +23,4 @@ export * from './SideMenu';
 export * from './LineIcon';
 export * from './TabBar';
 export * from './Sheet';
+export * from './DatePopover';

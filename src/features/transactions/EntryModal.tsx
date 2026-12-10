@@ -55,6 +55,7 @@ export function EntryModal() {
               initialCategoryId={req.categoryId}
               initialAccountId={req.accountId}
               onSaved={closeEntry}
+              onClose={closeEntry}
             />
           </ScrollView>
         </View>

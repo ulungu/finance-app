@@ -1,10 +1,10 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Platform, Pressable, ScrollView, TextInput, View, type HostInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, EmptyState, Keypad, PickerSheet, lineIcon, SheetGrabber, ThemedText, type PickerItem } from '@/components';
+import { Button, DatePopover, EmptyState, Keypad, PickerSheet, lineIcon, SheetGrabber, ThemedText, type PickerItem } from '@/components';
 import { evaluate, exprFromAmount, hasOperator, pressKey, type CalcKey } from '@/domain/calculator';
 import { CURRENCY_INFO } from '@/domain/currency';
 import { formatMoney, formatNumber, parseAmount, toMajor, toMinor, type Minor } from '@/domain/money';
@@ -38,11 +38,13 @@ export interface TransactionEditorProps {
   /** Desktop: the form sits on the page instead of a sheet; after saving it calls onSaved instead of closing. */
   inline?: boolean;
   onSaved?: () => void;
+  /** Web: Esc closes the form (the window, or goes back from the page). */
+  onClose?: () => void;
 }
 
 type Picker = 'account' | 'toAccount' | 'category' | 'date' | null;
 
-export function TransactionEditor({ id, initialType = 'expense', initialCategoryId, initialAccountId, inline = false, onSaved }: TransactionEditorProps) {
+export function TransactionEditor({ id, initialType = 'expense', initialCategoryId, initialAccountId, inline = false, onSaved, onClose }: TransactionEditorProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const rates = useRates();
@@ -65,6 +67,18 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
   const [error, setError] = useState<DraftError | null>(null);
   const [saving, setSaving] = useState(false);
   const [notFound, setNotFound] = useState(false);
+  /** Web: where the date field is, so the calendar pops up under it. */
+  const dateRef = useRef<HostInstance>(null);
+  const [dateAnchor, setDateAnchor] = useState<{ x: number; y: number; width: number; height: number } | null>(null);
+  const web = Platform.OS === 'web';
+
+  function openDate() {
+    if (!web || !dateRef.current) return setPicker('date');
+    dateRef.current.measureInWindow((x, y, width, height) => {
+      setDateAnchor({ x, y, width, height });
+      setPicker('date');
+    });
+  }
 
   const { data: accounts } = useDbQuery(() => accountsRepository.listWithBalances());
   const categoryKind = type === 'income' ? 'income' : 'expense';
@@ -380,7 +394,8 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
             style={[inputStyle, { flex: 1, minWidth: 0 }, inline && { backgroundColor: theme.colors.surface }]}
           />
           <Pressable
-            onPress={() => setPicker('date')}
+            ref={dateRef}
+            onPress={openDate}
             accessibilityRole="button"
             style={{ height: 42, paddingHorizontal: 14, borderRadius: 14, backgroundColor: theme.colors.primarySoft, justifyContent: 'center' }}
           >
@@ -388,7 +403,14 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
           </Pressable>
         </View>
 
-        <Keypad onKey={onKey} />
+        <Keypad
+          onKey={onKey}
+          onEnter={() => {
+            if (!saving) void save();
+          }}
+          onEscape={onClose ?? (web ? () => router.back() : undefined)}
+          keyboardDisabled={picker !== null}
+        />
 
         {error && (
           <ThemedText style={{ color: theme.colors.expense, textAlign: 'center' }}>
@@ -454,8 +476,19 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
           setPicker(null);
         }}
       />
+      {web && picker === 'date' && (
+        <DatePopover
+          value={date}
+          anchor={dateAnchor}
+          onClose={() => setPicker(null)}
+          onPick={(d) => {
+            setDate(d);
+            setPicker(null);
+          }}
+        />
+      )}
       <PickerSheet
-        visible={picker === 'date'}
+        visible={!web && picker === 'date'}
         title={tt.chooseDate}
         items={dateItems}
         onClose={() => setPicker(null)}

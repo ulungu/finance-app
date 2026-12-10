@@ -61,6 +61,7 @@ export function BudgetSheet({
           accent={theme.colors.primary}
           onKey={(k) => setExpr((e) => pressKey(e, k))}
           submitDisabled={invalid}
+          onEscape={onClose}
           onSubmit={() => {
             if (!invalid) onSave(toMinor(value));
           }}
