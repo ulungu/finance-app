@@ -27,3 +27,4 @@ export * from './DatePicker';
 export * from './Popover';
 export * from './ToastHost';
 export * from './WebModalFrame';
+export * from './DateField';

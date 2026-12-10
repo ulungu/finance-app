@@ -2,9 +2,9 @@ import { Stack, router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
 
-import { Button, Card, ChipGroup, FormField, ListRow, Screen, ThemedText, ToggleRow } from '@/components';
+import { Button, Card, ChipGroup, DateField, FormField, ListRow, Screen, ThemedText, ToggleRow } from '@/components';
 import type { Debt } from '@/db/schema';
-import { formatRuDate, parseRuDate, remaining } from '@/domain/debts';
+import { remaining } from '@/domain/debts';
 import { exprFromAmount } from '@/domain/calculator';
 import { formatMoney, parseAmount, toMajor } from '@/domain/money';
 import { humanDate, toIsoDate } from '@/domain/period';
@@ -61,20 +61,19 @@ function EditBlock({ debt }: { debt: Debt }) {
   const theme = useTheme();
   const [person, setPerson] = useState(debt.person);
   const [amount, setAmount] = useState(exprFromAmount(toMajor(debt.amount)));
-  const [due, setDue] = useState(formatRuDate(debt.dueDate));
+  const [due, setDue] = useState<string | null>(debt.dueDate);
   const [comment, setComment] = useState(debt.comment ?? '');
   const [include, setInclude] = useState(debt.includeInFinances);
   const [errors, setErrors] = useState<Partial<Record<'person' | 'due' | 'amount', string>>>({});
 
   async function save() {
-    const dueDate = parseRuDate(due);
+    const dueDate = due;
     const value = parseAmount(amount);
     const errs: typeof errors = {};
     if (!person.trim()) errs.person = f.personRequired;
-    if (dueDate === undefined) errs.due = f.dueInvalid;
     if (!debt.closed && (value == null || value <= 0)) errs.amount = f.amountRequired;
     setErrors(errs);
-    if (Object.keys(errs).length > 0 || dueDate === undefined) return;
+    if (Object.keys(errs).length > 0) return;
     await debtsRepository.update(debt.id, {
       person: person.trim(),
       dueDate,
@@ -103,7 +102,7 @@ function EditBlock({ debt }: { debt: Debt }) {
           </ThemedText>
         </>
       )}
-      <FormField label={f.due} value={due} onChangeText={setDue} placeholder="31.12.2026" error={errors.due} />
+      <DateField label={f.due} value={due} onChange={setDue} />
       <FormField label={f.comment} value={comment} onChangeText={setComment} />
       <ToggleRow label={f.includeInFinances} value={include} onChange={setInclude} />
       <View style={{ marginTop: theme.spacing.lg }}>

@@ -2,9 +2,8 @@ import { Stack, router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, ChipGroup, FormField, Screen, ThemedText, ToggleRow } from '@/components';
+import { Button, ChipGroup, DateField, FormField, Screen, ThemedText, ToggleRow } from '@/components';
 import { CURRENCIES, CURRENCY_INFO, type CurrencyCode } from '@/domain/currency';
-import { parseRuDate } from '@/domain/debts';
 import { parseAmount } from '@/domain/money';
 import { toIsoDate } from '@/domain/period';
 import type { DebtDirection } from '@/domain/types';
@@ -27,7 +26,7 @@ export function DebtForm() {
   const [amount, setAmount] = useState('');
   const [chosenAccount, setChosenAccount] = useState<string | null>(null);
   const [chosenCurrency, setCurrency] = useState<CurrencyCode | null>(null);
-  const [due, setDue] = useState('');
+  const [due, setDue] = useState<string | null>(null);
   const [comment, setComment] = useState('');
   const [includeInFinances, setInclude] = useState(true);
   const [errors, setErrors] = useState<Partial<Record<'person' | 'amount' | 'due', string>>>({});
@@ -46,10 +45,9 @@ export function DebtForm() {
     if (!person.trim()) errs.person = f.personRequired;
     const value = parseAmount(amount);
     if (value == null || value <= 0) errs.amount = f.amountRequired;
-    const dueDate = parseRuDate(due);
-    if (dueDate === undefined) errs.due = f.dueInvalid;
+    const dueDate = due;
     setErrors(errs);
-    if (Object.keys(errs).length > 0 || value == null || dueDate === undefined) return;
+    if (Object.keys(errs).length > 0 || value == null) return;
 
     setSaving(true);
     try {
@@ -130,14 +128,7 @@ export function DebtForm() {
       )}
 
       <View style={{ height: theme.spacing.lg }} />
-      <FormField
-        label={f.due}
-        value={due}
-        onChangeText={setDue}
-        placeholder="31.12.2026"
-        keyboardType="numbers-and-punctuation"
-        error={errors.due}
-      />
+      <DateField label={f.due} value={due} onChange={setDue} />
       <FormField label={f.comment} value={comment} onChangeText={setComment} />
       <ToggleRow label={f.includeInFinances} value={includeInFinances} onChange={setInclude} />
 
