@@ -19,7 +19,6 @@ const TABS = [
   { name: 'overview', title: t.tabs.overview },
   // Wide web only: not in the phone's bottom bar (see PHONE_HIDDEN in TabBar).
   { name: 'calendar', title: t.tabs.calendar },
-  { name: 'import', title: t.tabs.import },
 ];
 
 /** Wide web window: four sections; «Категории» live inside «Бюджет» there. */

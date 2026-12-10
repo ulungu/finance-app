@@ -7,9 +7,6 @@ import { IconBadge, lineIcon, ThemedText } from '@/components';
 import { EMPTY_FILTER } from '@/domain/feed';
 import { formatMoney } from '@/domain/money';
 import { humanDate, periodContaining, shiftPeriod } from '@/domain/period';
-import { looksLikeEntry } from '@/domain/quickEntry';
-import { QuickChips } from '@/features/quick/QuickEntryBar';
-import { useQuickEntry } from '@/features/quick/useQuickEntry';
 import { useDbQuery } from '@/hooks';
 import { t } from '@/i18n';
 import { accountsRepository } from '@/repositories/accounts';
@@ -50,8 +47,6 @@ function PaletteBody() {
   const themeToggle = useThemeToggle();
   const [text, setText] = useState('');
   const [active, setActive] = useState(0);
-  const entryMode = looksLikeEntry(text);
-  const entry = useQuickEntry(entryMode ? text : '');
 
   const { data: txs } = useDbQuery(() => transactionsRepository.list({}));
   const { data: accounts } = useDbQuery(() => accountsRepository.listWithBalances());
@@ -59,7 +54,6 @@ function PaletteBody() {
   const { data: debts } = useDbQuery(() => debtsRepository.list());
 
   const items = useMemo<Item[]>(() => {
-    if (entryMode) return [];
     const q = text.trim().toLowerCase();
     const go = (fn: () => void) => () => {
       closePalette();
@@ -86,7 +80,6 @@ function PaletteBody() {
         run: go(() => void exportOperations(period, accountId, getFeedFilter()).then((m) => m && showToast(m))),
       },
       { key: 'cmd-theme', group: p.commands, title: p.toggleTheme, icon: 'theme-light-dark', color: theme.colors.debt, run: go(themeToggle.toggle) },
-      { key: 'cmd-import', group: p.commands, title: p.openImport, icon: 'file-upload-outline', color: theme.colors.primary, run: go(() => router.navigate('/import')) },
       { key: 'cmd-cal', group: p.commands, title: p.openCalendar, icon: 'calendar-month-outline', color: theme.colors.primary, run: go(() => router.navigate('/calendar')) },
     ].filter((c) => !q || c.title.toLowerCase().includes(q));
     if (!q) return commands;
@@ -153,12 +146,12 @@ function PaletteBody() {
         run: go(() => router.push({ pathname: '/debt/[id]', params: { id: d.id } })),
       }));
     return [...ops, ...accs, ...cats, ...dbs, ...commands];
-  }, [entryMode, text, txs, accounts, categories, debts, theme, period, accountId, setPeriod, setAccountId, themeToggle.toggle]);
+  }, [text, txs, accounts, categories, debts, theme, period, accountId, setPeriod, setAccountId, themeToggle.toggle]);
 
   const index = Math.min(active, Math.max(0, items.length - 1));
-  const ref = useRef({ items, index, entryMode, entry });
+  const ref = useRef({ items, index });
   useEffect(() => {
-    ref.current = { items, index, entryMode, entry };
+    ref.current = { items, index };
   });
 
   useEffect(() => {
@@ -176,9 +169,7 @@ function PaletteBody() {
       } else if (e.key === 'Enter') {
         e.preventDefault();
         e.stopImmediatePropagation();
-        if (cur.entryMode) {
-          if (cur.entry.ready) void cur.entry.save().then((ok) => ok && closePalette());
-        } else cur.items[cur.index]?.run();
+        cur.items[cur.index]?.run();
       }
     };
     window.addEventListener('keydown', listener, true);
@@ -204,7 +195,7 @@ function PaletteBody() {
       }}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, borderBottomWidth: 1, borderBottomColor: theme.colors.border }}>
-        <MaterialCommunityIcons name={entryMode ? 'lightning-bolt-outline' : 'magnify'} size={22} color={theme.colors.primary} />
+        <MaterialCommunityIcons name="magnify" size={22} color={theme.colors.primary} />
         <TextInput
           value={text}
           onChangeText={(v) => {
@@ -220,15 +211,7 @@ function PaletteBody() {
         <ThemedText variant="caption" style={{ fontSize: 12 }}>Esc</ThemedText>
       </View>
       <ScrollView style={{ flexGrow: 0 }} contentContainerStyle={{ padding: 8 }} keyboardShouldPersistTaps="handled">
-        {entryMode ? (
-          <View style={{ padding: 10, gap: 10 }}>
-            <ThemedText variant="caption">{p.newEntry}</ThemedText>
-            {entry.parse ? <QuickChips parse={entry.parse} entry={entry} /> : null}
-            <ThemedText variant="caption" style={{ color: entry.ready ? theme.colors.primary : theme.colors.textMuted }}>
-              {entry.ready ? t.quick.enterToSave : t.quick.fillMissing}
-            </ThemedText>
-          </View>
-        ) : items.length === 0 ? (
+        {items.length === 0 ? (
           <ThemedText variant="caption" style={{ padding: 12 }}>{p.empty}</ThemedText>
         ) : (
           items.map((it, i) => {

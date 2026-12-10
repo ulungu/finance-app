@@ -8,7 +8,7 @@ import { LineIcon, type LineIconName } from './LineIcon';
 import { ThemedText } from './ThemedText';
 
 /** Sections that exist only in the wide web window. */
-const PHONE_HIDDEN = new Set(['calendar', 'import']);
+const PHONE_HIDDEN = new Set(['calendar']);
 
 export type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 

@@ -6,7 +6,6 @@ import { SelectionBar } from '@/features/transactions/SelectionBar';
 import { TransactionsFeed } from '@/features/transactions/TransactionsFeed';
 import type { Selection } from '@/features/transactions/TransactionRow';
 import { RegularDrafts } from '@/features/calendar/RegularDrafts';
-import { QuickEntryBar } from '@/features/quick/QuickEntryBar';
 import { useIsWide } from '@/hooks/useIsWide';
 import { useFeedFilter } from '@/state/feedFilter';
 import { useTheme } from '@/theme';
@@ -37,7 +36,6 @@ export default function TransactionsScreen() {
       <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
         <ScrollView contentContainerStyle={{ paddingHorizontal: 28, paddingBottom: 28 }}>
           <View style={{ width: '100%', maxWidth: 1320, alignSelf: 'center' }}>
-            <QuickEntryBar />
             <RegularDrafts />
             <TransactionsFeed
               filterOpen={filterOpen}

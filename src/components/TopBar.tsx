@@ -253,7 +253,7 @@ export function WebTopBar({
         accessibilityLabel={t.palette.open}
         style={({ hovered }) => ({
           height: 40,
-          minWidth: 200,
+          minWidth: 150,
           paddingLeft: 14,
           paddingRight: 8,
           borderRadius: 20,
@@ -276,9 +276,11 @@ export function WebTopBar({
       >
         <ThemedText style={{ fontSize: 15, fontWeight: '600', color: theme.colors.onPrimary }}>{t.desk.addOperation}</ThemedText>
       </Pressable>
-      <AccountHeader inline />
-      <ThemeToggleButton />
-      <AvatarButton size={40} onPress={() => setMenuOpen(true)} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <AccountHeader inline />
+        <ThemeToggleButton />
+        <AvatarButton size={40} onPress={() => setMenuOpen(true)} />
+      </View>
       {menuOpen && <SideMenu onClose={() => setMenuOpen(false)} />}
     </View>
   );

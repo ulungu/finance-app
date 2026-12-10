@@ -30,15 +30,6 @@ export interface SettingsMap {
   regularPayments: RegularPayment[];
   /** Payment id → last month whose draft was confirmed or skipped (synced). */
   regularHandled: RegularHandled;
-  /** Statement import rules: text in the bank description → category (synced). */
-  importRules: ImportRule[];
-}
-
-export interface ImportRule {
-  id: string;
-  /** Matched case-insensitively inside the bank description. */
-  match: string;
-  categoryId: string;
 }
 
 export const settingsRepository = {

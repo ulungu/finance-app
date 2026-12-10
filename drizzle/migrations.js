@@ -1,4 +1,4 @@
-// Bump this line when a .sql file changes after generation: Metro caches the inlined SQL by this file's content. v2
+// Bump this line when a .sql file changes after generation: Metro caches the inlined SQL by this file's content. v3
 import journal from './meta/_journal.json';
 import m0000 from './0000_adorable_agent_zero.sql';
 import m0001 from './0001_third_unicorn.sql';

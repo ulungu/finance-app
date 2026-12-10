@@ -25,7 +25,7 @@ export const SYNC_TABLE_NAMES = Object.keys(SYNC_TABLES) as SyncTableName[];
 export const SOFT_DELETE_TABLES = ['accounts', 'categories', 'debts', 'transactions', 'budgets'] as const;
 
 /** Settings that follow the user to other devices. Must match the trigger list in drizzle/0002_sync.sql. */
-export const SYNCED_SETTINGS = ['mainCurrency', 'theme', 'monthStartDay', 'startScreen', 'numberFormat', 'regularPayments', 'regularHandled', 'importRules'] as const;
+export const SYNCED_SETTINGS = ['mainCurrency', 'theme', 'monthStartDay', 'startScreen', 'numberFormat', 'regularPayments', 'regularHandled'] as const;
 // Keep in step with the key list of the sync_settings_* triggers (drizzle/0004_settings_sync_keys.sql).
 
 export type CloudRow = Record<string, unknown>;
