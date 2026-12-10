@@ -5,6 +5,7 @@ import { AddButton } from '@/components';
 import { SelectionBar } from '@/features/transactions/SelectionBar';
 import { TransactionsFeed } from '@/features/transactions/TransactionsFeed';
 import type { Selection } from '@/features/transactions/TransactionRow';
+import { InterestDrafts } from '@/features/accounts/InterestDrafts';
 import { RegularDrafts } from '@/features/calendar/RegularDrafts';
 import { useIsWide } from '@/hooks/useIsWide';
 import { useFeedFilter } from '@/state/feedFilter';
@@ -37,6 +38,7 @@ export default function TransactionsScreen() {
         <ScrollView contentContainerStyle={{ paddingHorizontal: 28, paddingBottom: 28 }}>
           <View style={{ width: '100%', maxWidth: 1320, alignSelf: 'center' }}>
             <RegularDrafts />
+            <InterestDrafts />
             <TransactionsFeed
               filterOpen={filterOpen}
               setFilterOpen={setFilterOpen}
@@ -54,7 +56,7 @@ export default function TransactionsScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <TransactionsFeed filterOpen={filterOpen} setFilterOpen={setFilterOpen} selection={selection} />
+      <TransactionsFeed filterOpen={filterOpen} setFilterOpen={setFilterOpen} selection={selection} header={<InterestDrafts />} />
       {selection.active ? <SelectionBar ids={ids} onDone={() => setIds(new Set())} /> : <AddButton href="/transaction/new" bottom={16} />}
     </View>
   );

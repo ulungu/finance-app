@@ -1,6 +1,7 @@
 import type { AccountType } from './types';
 import type { Minor } from './money';
 import type { CurrencyCode } from './currency';
+import { goalEtaWithInterest, type AccountInterest } from './interest';
 import { convert, type RateTable } from './rates';
 
 /** Order and titles of the account groups on the «Счета» screen. */
@@ -69,10 +70,21 @@ export function goalProgress(balance: Minor, goal: Minor | null): number | null 
  * `monthEndBalances` are month-end balances, oldest first, the last one being the current month;
  * the pace is the average growth over the last 3 months. Null when there is no goal,
  * it is already reached, or the balance is not growing.
+ * With `interest` set, interest that stays on the account is added month by month (see domain/interest).
  */
-export function goalEtaMonth(balance: Minor, goal: Minor | null, monthEndBalances: Minor[], currentMonth: string): string | null {
+export function goalEtaMonth(
+  balance: Minor,
+  goal: Minor | null,
+  monthEndBalances: Minor[],
+  currentMonth: string,
+  interest?: AccountInterest | null,
+): string | null {
   if (!goal || goal <= 0 || balance >= goal) return null;
   const n = monthEndBalances.length;
+  if (interest && interest.rate > 0) {
+    const growth = n >= 4 ? (monthEndBalances[n - 1]! - monthEndBalances[n - 4]!) / 3 : 0;
+    return goalEtaWithInterest(balance, goal, growth, currentMonth, interest);
+  }
   if (n < 4) return null;
   const growth = (monthEndBalances[n - 1]! - monthEndBalances[n - 4]!) / 3;
   if (growth <= 0) return null;

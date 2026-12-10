@@ -70,6 +70,7 @@ export function TransactionsFeed({
   wide = false,
   filter: outerFilter,
   onFilterChange,
+  header,
 }: {
   filterOpen: boolean;
   setFilterOpen: (v: boolean) => void;
@@ -78,6 +79,8 @@ export function TransactionsFeed({
   /** Optional controlled filter (the desktop categories panel sets the category). */
   filter?: FeedFilter;
   onFilterChange?: (f: FeedFilter) => void;
+  /** Phone only: shown above the list (interest drafts). */
+  header?: ReactNode;
 }) {
   const theme = useTheme();
   const main = useMainCurrency();
@@ -234,6 +237,7 @@ export function TransactionsFeed({
       <View style={{ paddingHorizontal: 14 }}>
         {totalsLine}
         {filterChip}
+        {header}
       </View>
       <View
         style={{

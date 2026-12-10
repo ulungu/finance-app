@@ -4,7 +4,9 @@ import { Pressable, View } from 'react-native';
 
 import { Card, CardHeader, EmptyState, IconBadge, LineIcon, ThemedText } from '@/components';
 import { ACCOUNT_GROUPS, goalProgress, sumInCurrency } from '@/domain/accounts';
+import { dayMonth } from '@/domain/calendar';
 import { CURRENCY_INFO, type CurrencyCode } from '@/domain/currency';
+import { expectedInterest, type AccountInterest } from '@/domain/interest';
 import { formatMoney, formatNumber, toMajor } from '@/domain/money';
 import type { RateTable } from '@/domain/rates';
 import { useDbQuery, useMainCurrency, useRates } from '@/hooks';
@@ -13,6 +15,16 @@ import { accountsRepository, type AccountWithBalance } from '@/repositories/acco
 import { useTheme } from '@/theme';
 import { AccountActionsSheet } from './AccountActionsSheet';
 import { RATES_AUTOLOAD } from '@/services/rates/ratesService';
+import { useInterest } from './useInterest';
+
+/** «≈ 1 250 в месяц по процентам» / «≈ 9 000 процентов к 1 марта». */
+export function interestLine(a: AccountWithBalance, cfg: AccountInterest | undefined): string | null {
+  if (!cfg || a.type !== 'savings' || !(cfg.rate > 0)) return null;
+  const e = expectedInterest(cfg, a.balance);
+  if (e.amount <= 0) return null;
+  const amount = formatMoney(e.amount, a.currency);
+  return e.perMonth ? fmt(t.accounts.interest.perMonth, { amount }) : fmt(t.accounts.interest.atEnd, { amount, date: dayMonth(e.date!) });
+}
 
 function subtitle(a: AccountWithBalance): string {
   const parts: string[] = [];
@@ -40,7 +52,7 @@ function GoalProgress({ a, pct }: { a: AccountWithBalance; pct: number }) {
 }
 
 /** Account row (style Б): tinted icon with the gold star for the main account, amount with its currency under it. */
-function AccountRow({ a, onPress }: { a: AccountWithBalance; onPress?: () => void }) {
+function AccountRow({ a, onPress, interest }: { a: AccountWithBalance; onPress?: () => void; interest?: string | null }) {
   const theme = useTheme();
   const pct = a.type === 'savings' ? goalProgress(a.balance, a.goalAmount) : null;
   return (
@@ -58,6 +70,7 @@ function AccountRow({ a, onPress }: { a: AccountWithBalance; onPress?: () => voi
         ) : (
           <GoalProgress a={a} pct={pct} />
         )}
+        {interest ? <ThemedText numberOfLines={1} style={{ fontSize: 13, color: theme.colors.income }}>{interest}</ThemedText> : null}
       </View>
       <View style={{ alignItems: 'flex-end' }}>
         <ThemedText style={{ fontSize: 16, fontWeight: '600', color: a.balance < 0 ? theme.colors.expense : theme.colors.text }}>
@@ -119,6 +132,7 @@ export function AccountsList() {
   const main = useMainCurrency();
   const rates = useRates();
   const { data: all } = useDbQuery(() => accountsRepository.listWithBalances());
+  const { map: interestMap } = useInterest();
   const [showArchive, setShowArchive] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -165,7 +179,7 @@ export function AccountsList() {
               rightColor={!list.some((a) => a.includeInTotal) ? theme.colors.textMuted : sum.total < 0 ? theme.colors.expense : theme.colors.text}
             />
             {list.map((a) => (
-              <AccountRow key={a.id} a={a} onPress={() => setSelectedId(a.id)} />
+              <AccountRow key={a.id} a={a} onPress={() => setSelectedId(a.id)} interest={interestLine(a, interestMap[a.id])} />
             ))}
           </Card>
         );

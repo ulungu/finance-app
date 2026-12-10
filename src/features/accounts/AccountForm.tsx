@@ -5,6 +5,7 @@ import { Alert, View } from 'react-native';
 import {
   Button,
   ChipGroup,
+  DateField,
   FormField,
   IconBadge,
   IconColorPicker,
@@ -14,13 +15,17 @@ import {
 } from '@/components';
 import { DEFAULT_ACCOUNT_LOOK } from '@/domain/accounts';
 import { CURRENCIES, CURRENCY_INFO, type CurrencyCode } from '@/domain/currency';
+import type { AccountInterest, InterestPayout } from '@/domain/interest';
 import { parseAmount, toMajor, type Minor } from '@/domain/money';
+import { toIsoDate } from '@/domain/period';
 import { ACCOUNT_TYPES, type AccountType } from '@/domain/types';
-import { useMainCurrency } from '@/hooks';
+import { useDbQuery, useMainCurrency } from '@/hooks';
 import { fmt, t } from '@/i18n';
 import { accountsRepository, type AccountWithBalance } from '@/repositories/accounts';
+import { settingsRepository } from '@/repositories/settings';
 import { useTheme } from '@/theme';
 import { AdjustmentChoice, adjustmentRecord, FIX_ONLY, type AdjustmentMode } from './AdjustmentChoice';
+import { interestActions } from './useInterest';
 
 const ACCOUNT_ICONS = [
   'wallet-outline', 'credit-card-outline', 'cash', 'cash-multiple', 'piggy-bank-outline', 'bank-outline',
@@ -29,6 +34,32 @@ const ACCOUNT_ICONS = [
 ];
 
 const f = t.accounts.form;
+const fi = t.accounts.interest;
+
+/** Optional interest of a savings account, as edited in the form. */
+interface InterestState {
+  on: boolean;
+  rate: string;
+  payout: InterestPayout;
+  capitalize: boolean;
+  /** '' = this account */
+  payTo: string;
+  startDate: string;
+  endDate: string | null;
+}
+
+function interestState(cfg: AccountInterest | undefined): InterestState {
+  if (!cfg) return { on: false, rate: '', payout: 'monthly', capitalize: true, payTo: '', startDate: toIsoDate(new Date()), endDate: null };
+  return {
+    on: true,
+    rate: String(cfg.rate).replace('.', ','),
+    payout: cfg.payout,
+    capitalize: cfg.capitalize,
+    payTo: cfg.payoutAccountId ?? '',
+    startDate: cfg.startDate,
+    endDate: cfg.endDate,
+  };
+}
 
 /** Text shown in an amount field for a stored value (empty for null/0 when optional). */
 function amountText(v: Minor | null | undefined, keepZero = false): string {
@@ -89,7 +120,10 @@ export function AccountForm({ id }: { id: string }) {
   const [original, setOriginal] = useState<AccountWithBalance | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [s, setS] = useState<FormState>(() => emptyState(mainCurrency));
-  const [errors, setErrors] = useState<Partial<Record<'name' | 'balance' | 'extra', string>>>({});
+  const [errors, setErrors] = useState<Partial<Record<'name' | 'balance' | 'extra' | 'rate' | 'endDate', string>>>({});
+  const [interest, setInterest] = useState<InterestState>(() => interestState(undefined));
+  const setI = <K extends keyof InterestState>(k: K, v: InterestState[K]) => setInterest((p) => ({ ...p, [k]: v }));
+  const { data: allAccounts } = useDbQuery(() => accountsRepository.listWithBalances());
   const [saving, setSaving] = useState(false);
   const [mode, setMode] = useState<AdjustmentMode>(FIX_ONLY);
   const [modeError, setModeError] = useState(false);
@@ -101,6 +135,7 @@ export function AccountForm({ id }: { id: string }) {
       setOriginal(a);
       setS(stateFromAccount(a));
     });
+    void settingsRepository.get('accountInterest').then((m) => setInterest(interestState(m?.[id])));
   }, [id, isNew]);
 
   const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setS((p) => ({ ...p, [k]: v }));
@@ -125,6 +160,22 @@ export function AccountForm({ id }: { id: string }) {
     if (balance == null) errs.balance = f.amountInvalid;
     const extra = s.extra.trim() ? parseAmount(s.extra) : null;
     if (s.extra.trim() && extra == null) errs.extra = f.amountInvalid;
+    let interestCfg: AccountInterest | null = null;
+    if (s.type === 'savings' && interest.on) {
+      const rate = Number(interest.rate.trim().replace(',', '.'));
+      if (!interest.rate.trim() || !Number.isFinite(rate) || rate <= 0 || rate > 1000) errs.rate = fi.rateInvalid;
+      if (interest.payout === 'end' && !interest.endDate) errs.endDate = fi.endRequired;
+      else if (interest.endDate && interest.endDate <= interest.startDate) errs.endDate = fi.endBeforeStart;
+      const monthly = interest.payout === 'monthly';
+      interestCfg = {
+        rate,
+        payout: interest.payout,
+        capitalize: monthly && interest.capitalize,
+        payoutAccountId: monthly && !interest.capitalize && interest.payTo ? interest.payTo : null,
+        startDate: interest.startDate,
+        endDate: interest.endDate,
+      };
+    }
     setErrors(errs);
     if (Object.keys(errs).length > 0 || balance == null) return;
     if (original && mode.record && !mode.categoryId && (s.type === 'debt' ? -Math.abs(balance) : balance) !== original.balance) return setModeError(true);
@@ -145,13 +196,16 @@ export function AccountForm({ id }: { id: string }) {
 
     setSaving(true);
     try {
+      let accountId: string | null = null;
       if (isNew) {
-        await accountsRepository.create({ ...data, currency: s.currency, initialBalance: desired });
+        accountId = await accountsRepository.create({ ...data, currency: s.currency, initialBalance: desired });
       } else if (original) {
+        accountId = id;
         await accountsRepository.update(id, data);
         // A changed balance is recorded as a «Корректировка» operation, so history explains the difference.
         await accountsRepository.adjustBalance(original, desired, adjustmentRecord(mode));
       }
+      if (accountId) await interestActions.save(accountId, interestCfg, toIsoDate(new Date()));
       router.back();
     } finally {
       setSaving(false);
@@ -261,6 +315,67 @@ export function AccountForm({ id }: { id: string }) {
           suffix={symbol}
           error={errors.extra}
         />
+      )}
+      {s.type === 'savings' && (
+        <View style={{ marginBottom: theme.spacing.md }}>
+          <ToggleRow label={fi.toggle} hint={fi.toggleHint} value={interest.on} onChange={(v) => setI('on', v)} />
+          {interest.on && (
+            <View style={{ marginTop: theme.spacing.sm }}>
+              <FormField
+                label={fi.rate}
+                value={interest.rate}
+                onChangeText={(v) => setI('rate', v)}
+                keyboardType="decimal-pad"
+                placeholder="12"
+                suffix="%"
+                error={errors.rate}
+              />
+              <ThemedText variant="caption" style={{ marginBottom: theme.spacing.sm }}>{fi.payout}</ThemedText>
+              <ChipGroup<InterestPayout>
+                value={interest.payout}
+                onChange={(v) => setI('payout', v)}
+                options={[
+                  { value: 'monthly', label: fi.monthly },
+                  { value: 'end', label: fi.end },
+                ]}
+              />
+              <View style={{ height: theme.spacing.md }} />
+              <DateField label={fi.startDate} value={interest.startDate} onChange={(v) => setI('startDate', v ?? toIsoDate(new Date()))} />
+              {interest.payout === 'monthly' && (
+                <ThemedText variant="caption" style={{ marginTop: -theme.spacing.sm, marginBottom: theme.spacing.md }}>{fi.startHint}</ThemedText>
+              )}
+              <DateField
+                label={interest.payout === 'end' ? fi.endDate : fi.endOptional}
+                value={interest.endDate}
+                onChange={(v) => setI('endDate', v)}
+              />
+              {errors.endDate && (
+                <ThemedText variant="caption" style={{ color: theme.colors.expense, marginTop: -theme.spacing.sm, marginBottom: theme.spacing.md }}>
+                  {errors.endDate}
+                </ThemedText>
+              )}
+              {interest.payout === 'monthly' && (
+                <>
+                  <ToggleRow label={fi.capitalize} hint={fi.capitalizeHint} value={interest.capitalize} onChange={(v) => setI('capitalize', v)} />
+                  {!interest.capitalize && (() => {
+                    const others = (allAccounts ?? []).filter((a) => a.id !== id && !a.archived && a.type !== 'debt' && a.currency === s.currency);
+                    if (others.length === 0) return null;
+                    return (
+                      <View style={{ marginTop: theme.spacing.sm }}>
+                        <ThemedText variant="caption" style={{ marginBottom: theme.spacing.sm }}>{fi.payTo}</ThemedText>
+                        <ChipGroup<string>
+                          value={others.some((a) => a.id === interest.payTo) ? interest.payTo : ''}
+                          onChange={(v) => setI('payTo', v)}
+                          options={[{ value: '', label: fi.thisAccount }, ...others.map((a) => ({ value: a.id, label: a.name }))]}
+                        />
+                      </View>
+                    );
+                  })()}
+                </>
+              )}
+            </View>
+          )}
+        </View>
       )}
       <FormField
         label={`${f.description} (${f.optional})`}

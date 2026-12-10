@@ -4,6 +4,7 @@ import { db } from '@/db/client';
 import { settings } from '@/db/schema';
 import type { CurrencyCode } from '@/domain/currency';
 import type { NumberFormat } from '@/domain/money';
+import type { AccountInterestMap, InterestHandled } from '@/domain/interest';
 import type { RegularHandled, RegularPayment } from '@/domain/regular';
 import type { StartScreen, ThemePreference } from '@/domain/types';
 
@@ -30,6 +31,10 @@ export interface SettingsMap {
   regularPayments: RegularPayment[];
   /** Payment id → last month whose draft was confirmed or skipped (synced). */
   regularHandled: RegularHandled;
+  /** Optional interest on savings accounts, by account id (synced). */
+  accountInterest: AccountInterestMap;
+  /** Account id → last interest payout date written or skipped (synced). */
+  interestHandled: InterestHandled;
 }
 
 export const settingsRepository = {
