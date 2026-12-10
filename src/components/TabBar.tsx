@@ -7,6 +7,9 @@ import { useTheme } from '@/theme';
 import { LineIcon, type LineIconName } from './LineIcon';
 import { ThemedText } from './ThemedText';
 
+/** Sections that exist only in the wide web window. */
+const PHONE_HIDDEN = new Set(['calendar', 'import']);
+
 export type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
 /** Floating rounded bar with five sections; the active one sits in a soft green pill (style Б «Нижнее меню»). */
@@ -27,6 +30,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab }: TabBarPro
         }}
       >
         {state.routes.map((route, i) => {
+          if (PHONE_HIDDEN.has(route.name)) return null;
           const focused = state.index === i;
           const options = descriptors[route.key]!.options;
           const color = focused ? theme.colors.primaryInk : theme.colors.textMuted;

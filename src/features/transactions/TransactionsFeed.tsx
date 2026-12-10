@@ -8,7 +8,9 @@ import { formatNumber, toMajor } from '@/domain/money';
 import { addDays, toIsoDate } from '@/domain/period';
 import { useMainCurrency, useRates } from '@/hooks';
 import { t } from '@/i18n';
+import { exportOperations } from '@/services/export/exportOperations';
 import { useFilters } from '@/state/FiltersProvider';
+import { showToast } from '@/state/toast';
 import { useTheme } from '@/theme';
 import { FilterSheet } from './FilterSheet';
 import { TransactionRow, type Selection } from './TransactionRow';
@@ -81,6 +83,7 @@ export function TransactionsFeed({
   const main = useMainCurrency();
   const rates = useRates();
   const { txs, accounts, categories, accountById, categoryById, debtById } = useFeedData();
+  const { period, accountId } = useFilters();
   const [innerFilter, setInnerFilter] = useState<FeedFilter>(EMPTY_FILTER);
   const [filterAnchor, setFilterAnchor] = useState<Anchor | null>(null);
   const filter = outerFilter ?? innerFilter;
@@ -188,12 +191,32 @@ export function TransactionsFeed({
     setFilterOpen(true);
   }} />;
 
+  const exportButton = (
+    <Pressable
+      onPress={() => void exportOperations(period, accountId, filter).then((msg) => msg && showToast(msg))}
+      accessibilityRole="button"
+      style={({ hovered }) => ({
+        height: 40,
+        paddingHorizontal: 14,
+        marginRight: 4,
+        borderRadius: 14,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 6,
+        backgroundColor: hovered ? theme.colors.surface2 : theme.colors.background,
+      })}
+    >
+      <MaterialCommunityIcons name="microsoft-excel" size={18} color={theme.colors.income} />
+      <ThemedText style={{ fontSize: 14, fontWeight: '500' }}>{t.exportCsv.button}</ThemedText>
+    </Pressable>
+  );
+
   if (wide) {
     // Desktop: a card of its own; the page scrolls as a whole.
     return (
       <View style={{ backgroundColor: theme.colors.surface, borderRadius: 26, paddingVertical: 8 }}>
         <View style={{ paddingHorizontal: 18, paddingTop: 10 }}>
-          <PeriodSwitcher extra={searchButton} compact />
+          <PeriodSwitcher extra={<>{exportButton}{searchButton}</>} compact />
         </View>
         {totalsLine}
         {active && <View style={{ paddingHorizontal: 18 }}>{filterChip}</View>}

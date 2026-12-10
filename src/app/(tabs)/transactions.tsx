@@ -2,12 +2,12 @@ import { useCallback, useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { AddButton } from '@/components';
-import { EMPTY_FILTER, type FeedFilter } from '@/domain/feed';
 import { SelectionBar } from '@/features/transactions/SelectionBar';
 import { TransactionsFeed } from '@/features/transactions/TransactionsFeed';
 import type { Selection } from '@/features/transactions/TransactionRow';
 import { QuickEntryBar } from '@/features/quick/QuickEntryBar';
 import { useIsWide } from '@/hooks/useIsWide';
+import { useFeedFilter } from '@/state/feedFilter';
 import { useTheme } from '@/theme';
 
 /**
@@ -17,7 +17,7 @@ import { useTheme } from '@/theme';
 export default function TransactionsScreen() {
   const theme = useTheme();
   const wide = useIsWide();
-  const [filter, setFilter] = useState<FeedFilter>(EMPTY_FILTER);
+  const [filter, setFilter] = useFeedFilter();
   const [filterOpen, setFilterOpen] = useState(false);
   const [ids, setIds] = useState<Set<string>>(() => new Set());
 

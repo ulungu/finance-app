@@ -2,6 +2,7 @@ import { Tabs, useSegments } from 'expo-router';
 
 import { TabBar, TopBar, WebTopBar } from '@/components';
 import { SwipeGestures } from '@/components/SwipeGestures';
+import { CommandPalette } from '@/features/palette/CommandPalette';
 import { EntryModal } from '@/features/transactions/EntryModal';
 import { useIsWide } from '@/hooks/useIsWide';
 import { t } from '@/i18n';
@@ -16,6 +17,9 @@ const TABS = [
   { name: 'transactions', title: t.tabs.transactions },
   { name: 'budget', title: t.tabs.budget },
   { name: 'overview', title: t.tabs.overview },
+  // Wide web only: not in the phone's bottom bar (see PHONE_HIDDEN in TabBar).
+  { name: 'calendar', title: t.tabs.calendar },
+  { name: 'import', title: t.tabs.import },
 ];
 
 /** Wide web window: four sections; «Категории» live inside «Бюджет» there. */
@@ -23,6 +27,7 @@ const WEB_TABS = [
   { name: 'overview', title: t.tabs.overview },
   { name: 'transactions', title: t.tabs.transactions },
   { name: 'budget', title: t.tabs.budget },
+  { name: 'calendar', title: t.tabs.calendar },
   { name: 'accounts', title: t.tabs.accounts },
 ];
 
@@ -59,6 +64,7 @@ export default function TabsLayout() {
       <>
         {tabs}
         <EntryModal />
+        <CommandPalette />
       </>
     );
   return <SwipeGestures periodScreen={PERIOD_TABS.has(current)}>{tabs}</SwipeGestures>;

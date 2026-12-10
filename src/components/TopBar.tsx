@@ -6,6 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '@/i18n';
 import { useGoogle } from '@/state/GoogleProvider';
 import { openEntry } from '@/state/entryModal';
+import { openPalette } from '@/state/palette';
+import { useThemeToggle } from '@/state/useThemeToggle';
 import { useSync } from '@/state/SyncProvider';
 import { useTheme } from '@/theme';
 import { AccountHeader } from './AccountHeader';
@@ -150,6 +152,49 @@ export function TopBar({ right }: { right?: ReactNode }) {
   );
 }
 
+/** Header: a coloured dot and a short line about the cloud copy (green saved, amber waiting, grey signed out). */
+function SyncStatus() {
+  const theme = useTheme();
+  const sync = useSync();
+  if (!sync.configured) return null;
+  let color = theme.colors.textMuted;
+  let text: string = t.sync.signedOut;
+  if (sync.user) {
+    if (sync.status === 'error') {
+      color = theme.colors.expense;
+      text = t.sync.error;
+    } else if (sync.pending > 0 || sync.status === 'syncing') {
+      color = theme.colors.star;
+      text = sync.offline ? t.sync.offline : t.sync.pending;
+    } else {
+      color = theme.colors.income;
+      text = t.sync.saved;
+    }
+  }
+  return (
+    <View accessibilityLabel={text} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: color }} />
+      <ThemedText numberOfLines={1} style={{ fontSize: 11, color: theme.colors.textMuted }}>{text}</ThemedText>
+    </View>
+  );
+}
+
+/** Sun / moon button: switches the theme and saves it like the setting in «Настройки». */
+function ThemeToggleButton() {
+  const theme = useTheme();
+  const { dark, toggle } = useThemeToggle();
+  return (
+    <Pressable
+      onPress={toggle}
+      accessibilityRole="button"
+      accessibilityLabel={dark ? t.sync.themeLight : t.sync.themeDark}
+      style={({ hovered }) => ({ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: hovered ? theme.colors.surface2 : theme.colors.surface })}
+    >
+      <MaterialCommunityIcons name={dark ? 'white-balance-sunny' : 'weather-night'} size={20} color={theme.colors.text} />
+    </Pressable>
+  );
+}
+
 /** Desktop header (style Б, web): logo, section pills, balance and the avatar. */
 export function WebTopBar({
   tabs,
@@ -180,7 +225,10 @@ export function WebTopBar({
         <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: theme.colors.primary, alignItems: 'center', justifyContent: 'center' }}>
           <LineIcon name="logo" size={20} strokeWidth={2} color={theme.colors.onPrimary} />
         </View>
-        <ThemedText style={{ fontSize: 20, fontWeight: '600', letterSpacing: -0.4 }}>Финансы</ThemedText>
+        <View>
+          <ThemedText style={{ fontSize: 20, lineHeight: 22, fontWeight: '600', letterSpacing: -0.4 }}>Финансы</ThemedText>
+          <SyncStatus />
+        </View>
       </View>
       <View accessibilityRole="tablist" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, backgroundColor: theme.colors.surface, borderRadius: 22, padding: 4 }}>
         {tabs.map((tab) => {
@@ -200,6 +248,28 @@ export function WebTopBar({
       </View>
       <View style={{ flex: 1 }} />
       <Pressable
+        onPress={openPalette}
+        accessibilityRole="button"
+        accessibilityLabel={t.palette.open}
+        style={({ hovered }) => ({
+          height: 40,
+          minWidth: 200,
+          paddingLeft: 14,
+          paddingRight: 8,
+          borderRadius: 20,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 8,
+          backgroundColor: hovered ? theme.colors.surface2 : theme.colors.surface,
+        })}
+      >
+        <MaterialCommunityIcons name="magnify" size={18} color={theme.colors.textMuted} />
+        <ThemedText style={{ flex: 1, fontSize: 14, color: theme.colors.textMuted }}>{t.palette.open}</ThemedText>
+        <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 7, backgroundColor: theme.colors.background }}>
+          <ThemedText style={{ fontSize: 11, color: theme.colors.textMuted }}>{t.palette.shortcut}</ThemedText>
+        </View>
+      </Pressable>
+      <Pressable
         onPress={() => openEntry()}
         accessibilityRole="button"
         style={{ height: 40, paddingHorizontal: 18, borderRadius: 20, justifyContent: 'center', backgroundColor: theme.colors.primary }}
@@ -207,6 +277,7 @@ export function WebTopBar({
         <ThemedText style={{ fontSize: 15, fontWeight: '600', color: theme.colors.onPrimary }}>{t.desk.addOperation}</ThemedText>
       </Pressable>
       <AccountHeader inline />
+      <ThemeToggleButton />
       <AvatarButton size={40} onPress={() => setMenuOpen(true)} />
       {menuOpen && <SideMenu onClose={() => setMenuOpen(false)} />}
     </View>
