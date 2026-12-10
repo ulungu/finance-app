@@ -20,6 +20,7 @@ import { useMainCurrency } from '@/hooks';
 import { fmt, t } from '@/i18n';
 import { accountsRepository, type AccountWithBalance } from '@/repositories/accounts';
 import { useTheme } from '@/theme';
+import { AdjustmentChoice, adjustmentRecord, FIX_ONLY, type AdjustmentMode } from './AdjustmentChoice';
 
 const ACCOUNT_ICONS = [
   'wallet-outline', 'credit-card-outline', 'cash', 'cash-multiple', 'piggy-bank-outline', 'bank-outline',
@@ -90,6 +91,8 @@ export function AccountForm({ id }: { id: string }) {
   const [s, setS] = useState<FormState>(() => emptyState(mainCurrency));
   const [errors, setErrors] = useState<Partial<Record<'name' | 'balance' | 'extra', string>>>({});
   const [saving, setSaving] = useState(false);
+  const [mode, setMode] = useState<AdjustmentMode>(FIX_ONLY);
+  const [modeError, setModeError] = useState(false);
 
   useEffect(() => {
     if (isNew) return;
@@ -124,6 +127,7 @@ export function AccountForm({ id }: { id: string }) {
     if (s.extra.trim() && extra == null) errs.extra = f.amountInvalid;
     setErrors(errs);
     if (Object.keys(errs).length > 0 || balance == null) return;
+    if (original && mode.record && !mode.categoryId && (s.type === 'debt' ? -Math.abs(balance) : balance) !== original.balance) return setModeError(true);
 
     const desired = s.type === 'debt' ? -Math.abs(balance) : balance;
     const data = {
@@ -146,7 +150,7 @@ export function AccountForm({ id }: { id: string }) {
       } else if (original) {
         await accountsRepository.update(id, data);
         // A changed balance is recorded as a «Корректировка» operation, so history explains the difference.
-        await accountsRepository.adjustBalance(original, desired);
+        await accountsRepository.adjustBalance(original, desired, adjustmentRecord(mode));
       }
       router.back();
     } finally {
@@ -230,6 +234,23 @@ export function AccountForm({ id }: { id: string }) {
         suffix={symbol}
         error={errors.balance}
       />
+      {original && (() => {
+        const typed = s.balance.trim() ? parseAmount(s.balance) : 0;
+        if (typed == null) return null;
+        const desiredNow = s.type === 'debt' ? -Math.abs(typed) : typed;
+        return (
+          <AdjustmentChoice
+            delta={desiredNow - original.balance}
+            currency={original.currency}
+            value={mode}
+            onChange={(m) => {
+              setMode(m);
+              setModeError(false);
+            }}
+            error={modeError}
+          />
+        );
+      })()}
       {s.type !== 'debt' && (
         <FormField
           label={`${s.type === 'savings' ? f.goal : f.creditLimit} (${f.optional})`}

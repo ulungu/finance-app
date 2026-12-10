@@ -11,6 +11,7 @@ import { t } from '@/i18n';
 import { accountsRepository, type AccountWithBalance } from '@/repositories/accounts';
 import { useFilters } from '@/state/FiltersProvider';
 import { useTheme } from '@/theme';
+import { AdjustmentChoice, adjustmentRecord, FIX_ONLY, type AdjustmentMode } from './AdjustmentChoice';
 
 const a = t.accounts.actions;
 
@@ -41,6 +42,8 @@ export function AccountActionsSheet({
   const { setAccountId } = useFilters();
   const [balanceText, setBalanceText] = useState<string | null>(null);
   const [error, setError] = useState(false);
+  const [mode, setMode] = useState<AdjustmentMode>(FIX_ONLY);
+  const [modeError, setModeError] = useState(false);
 
   const go = (fn: () => void) => {
     onClose();
@@ -52,7 +55,8 @@ export function AccountActionsSheet({
   async function saveBalance() {
     const desired = parseAmount(balanceText ?? '');
     if (desired == null) return setError(true);
-    await accountsRepository.adjustBalance(account, desired);
+    if (mode.record && !mode.categoryId) return setModeError(true);
+    await accountsRepository.adjustBalance(account, desired, adjustmentRecord(mode));
     onClose();
   }
 
@@ -120,9 +124,16 @@ export function AccountActionsSheet({
               autoFocus
               error={error ? t.accounts.form.amountInvalid : null}
             />
-            <ThemedText variant="caption" style={{ marginBottom: theme.spacing.md }}>
-              {a.newBalanceHint}
-            </ThemedText>
+            <AdjustmentChoice
+              delta={(parseAmount(balanceText) ?? account.balance) - account.balance}
+              currency={account.currency}
+              value={mode}
+              onChange={(m) => {
+                setMode(m);
+                setModeError(false);
+              }}
+              error={modeError}
+            />
             <Button title={a.save} onPress={() => void saveBalance()} />
           </View>
         )}

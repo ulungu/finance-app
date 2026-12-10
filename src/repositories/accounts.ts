@@ -97,17 +97,28 @@ export const accountsRepository = {
     return id;
   },
 
-  /** Records the difference between the current and the desired balance as an adjustment operation (today). */
-  async adjustBalance(account: AccountWithBalance, desired: Minor): Promise<void> {
+  /**
+   * Brings the account to the desired balance.
+   * Without `record`: the difference is a «Корректировка» operation (not income or expenses anywhere).
+   * With `record`: the difference becomes an ordinary expense (balance went down) or income (went up)
+   * in the given category, counted like any other operation.
+   */
+  async adjustBalance(
+    account: AccountWithBalance,
+    desired: Minor,
+    record?: { categoryId: string; note?: string | null },
+  ): Promise<void> {
     const delta = desired - account.balance;
     if (delta === 0) return;
     await db.insert(transactions).values({
       id: newId(),
-      type: delta > 0 ? 'adjust_in' : 'adjust_out',
+      type: record ? (delta > 0 ? 'income' : 'expense') : delta > 0 ? 'adjust_in' : 'adjust_out',
       date: toIsoDate(new Date()),
       accountId: account.id,
+      categoryId: record?.categoryId ?? null,
       amount: Math.abs(delta),
       currency: account.currency,
+      note: record?.note ?? null,
     });
   },
 
