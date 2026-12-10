@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '@/i18n';
 import { useTheme } from '@/theme';
 import { SheetGrabber } from './Sheet';
+import { useKeyboardInset } from '@/hooks/useKeyboardInset';
 
 /** Window rectangle of the element a popover hangs from. */
 export interface Anchor {
@@ -152,6 +153,7 @@ export function AdaptiveSheet({
 }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardInset();
   if (Platform.OS === 'web') {
     return (
       <Popover anchor={anchor ?? null} width={webWidth} maxHeight={webMaxHeight} onClose={onClose}>
@@ -168,7 +170,7 @@ export function AdaptiveSheet({
             backgroundColor: theme.colors.surface,
             borderTopLeftRadius: theme.radius.sheet,
             borderTopRightRadius: theme.radius.sheet,
-            paddingBottom: insets.bottom + theme.spacing.md,
+            paddingBottom: Math.max(insets.bottom, keyboard) + theme.spacing.md,
           },
           sheetStyle,
         ]}

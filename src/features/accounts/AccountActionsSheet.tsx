@@ -12,6 +12,7 @@ import { accountsRepository, type AccountWithBalance } from '@/repositories/acco
 import { useFilters } from '@/state/FiltersProvider';
 import { useTheme } from '@/theme';
 import { AdjustmentChoice, adjustmentRecord, FIX_ONLY, type AdjustmentMode } from './AdjustmentChoice';
+import { useKeyboardInset } from '@/hooks/useKeyboardInset';
 
 const a = t.accounts.actions;
 
@@ -38,6 +39,7 @@ export function AccountActionsSheet({
   onClose: () => void;
 }) {
   const theme = useTheme();
+  const keyboard = useKeyboardInset();
   const insets = useSafeAreaInsets();
   const { setAccountId } = useFilters();
   const [balanceText, setBalanceText] = useState<string | null>(null);
@@ -69,7 +71,7 @@ export function AccountActionsSheet({
           borderTopLeftRadius: theme.radius.sheet,
           borderTopRightRadius: theme.radius.sheet,
           overflow: 'hidden',
-          paddingBottom: insets.bottom + theme.spacing.md,
+          paddingBottom: Math.max(insets.bottom, keyboard) + theme.spacing.md,
         }}
       >
         <View style={{ backgroundColor: account.color, padding: theme.spacing.lg, gap: theme.spacing.sm }}>

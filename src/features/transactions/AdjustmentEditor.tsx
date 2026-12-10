@@ -12,6 +12,7 @@ import { transactionsRepository } from '@/repositories/transactions';
 import { showToast } from '@/state/toast';
 import { useTheme } from '@/theme';
 import { AdjustmentChoice, FIX_ONLY, type AdjustmentMode } from '../accounts/AdjustmentChoice';
+import { useKeyboardInset } from '@/hooks/useKeyboardInset';
 
 const a = t.feed;
 
@@ -21,6 +22,7 @@ const a = t.feed;
  */
 export function AdjustmentEditor({ tx, account, onClose }: { tx: Transaction; account?: Account; onClose: () => void }) {
   const theme = useTheme();
+  const keyboard = useKeyboardInset();
   const web = Platform.OS === 'web';
   const [sign, setSign] = useState<'plus' | 'minus'>(tx.type === 'adjust_in' ? 'plus' : 'minus');
   const [amount, setAmount] = useState(String(toMajor(tx.amount)).replace('.', ','));
@@ -74,7 +76,7 @@ export function AdjustmentEditor({ tx, account, onClose }: { tx: Transaction; ac
     <Modal transparent animationType="fade" visible onRequestClose={onClose}>
       <Pressable
         onPress={onClose}
-        style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', padding: 16 }}
+        style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', padding: 16, paddingBottom: 16 + keyboard }}
       >
         <Pressable
           onPress={() => {}}

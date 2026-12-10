@@ -5,6 +5,7 @@ import { Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 import { t } from '@/i18n';
 import { useTheme } from '@/theme';
 import { ThemedText } from './ThemedText';
+import { useKeyboardInset } from '@/hooks/useKeyboardInset';
 
 /**
  * Small centred window over the page with a title and ✕; a click outside or Esc closes it
@@ -26,6 +27,7 @@ export function Dialog({
   children: ReactNode;
 }) {
   const theme = useTheme();
+  const keyboard = useKeyboardInset();
   useEffect(() => {
     if (Platform.OS !== 'web' || escDisabled) return;
     const onKey = (e: KeyboardEvent) => {
@@ -40,7 +42,7 @@ export function Dialog({
 
   return (
     <Modal transparent animationType="fade" visible onRequestClose={onClose}>
-      <Pressable onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+      <Pressable onPress={onClose} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', padding: 16, paddingBottom: 16 + keyboard }}>
         <Pressable
           onPress={() => {}}
           style={{ width: '100%', maxWidth: width, maxHeight: '92%', backgroundColor: theme.colors.background, borderRadius: 20, overflow: 'hidden' }}
