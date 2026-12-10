@@ -199,6 +199,11 @@ export const ru = {
     adjustmentHint: 'Изменение остатка вручную. Не входит в расходы, доходы и бюджет.',
     adjustmentDelete: 'Удалить корректировку',
     adjustmentOpenAccount: 'Открыть счёт',
+    adjustmentDeleted: 'Корректировка удалена',
+    adjustmentPlus: 'Добавить к остатку',
+    adjustmentMinus: 'Убрать из остатка',
+    adjustmentAmount: 'Сумма',
+    adjustmentNote: 'Заметка',
   },
   debts: {
     iOwe: 'Я должна',

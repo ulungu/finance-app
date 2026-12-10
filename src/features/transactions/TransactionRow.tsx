@@ -1,15 +1,16 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { Alert, Pressable, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
 
 import { lineIcon, ThemedText } from '@/components';
 import type { Account, Category, Debt, Transaction } from '@/db/schema';
 import { isSelectable } from '@/domain/bulk';
 import { formatMoney, formatNumber, toMajor } from '@/domain/money';
 import { fmt, t } from '@/i18n';
-import { transactionsRepository } from '@/repositories/transactions';
 import { openEntry } from '@/state/entryModal';
 import { useTheme, withAlpha } from '@/theme';
+import { AdjustmentEditor } from './AdjustmentEditor';
 
 export interface Selection {
   active: boolean;
@@ -38,6 +39,7 @@ export function TransactionRow({
   wide?: boolean;
 }) {
   const theme = useTheme();
+  const [adjusting, setAdjusting] = useState(false);
   const account = accountById.get(tx.accountId);
   const accountName = account?.name ?? t.feed.deletedAccount;
   let icon: string;
@@ -99,13 +101,7 @@ export function TransactionRow({
       return;
     }
     if (tx.debtId) return router.push({ pathname: '/debt/[id]', params: { id: tx.debtId } });
-    if (tx.type === 'adjust_in' || tx.type === 'adjust_out') {
-      return Alert.alert(t.feed.adjustment, t.feed.adjustmentHint, [
-        { text: t.common.cancel, style: 'cancel' },
-        { text: t.feed.adjustmentOpenAccount, onPress: () => router.push({ pathname: '/account/[id]', params: { id: tx.accountId } }) },
-        { text: t.feed.adjustmentDelete, style: 'destructive', onPress: () => void transactionsRepository.remove(tx.id) },
-      ]);
-    }
+    if (tx.type === 'adjust_in' || tx.type === 'adjust_out') return setAdjusting(true);
     // Wide web window: the same compact window as «+ Операция», not a page of its own.
     if (wide) return openEntry({ id: tx.id });
     router.push({ pathname: '/transaction/new', params: { id: tx.id } });
@@ -134,6 +130,8 @@ export function TransactionRow({
   const muted = { fontSize: 13, color: theme.colors.textMuted };
 
   return (
+    <>
+    {adjusting && <AdjustmentEditor tx={tx} account={account} onClose={() => setAdjusting(false)} />}
     <Pressable
       onPress={open}
       onLongPress={selectable && selection ? () => selection.toggle(tx.id) : undefined}
@@ -171,5 +169,6 @@ export function TransactionRow({
         </>
       )}
     </Pressable>
+    </>
   );
 }
