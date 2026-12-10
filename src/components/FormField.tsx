@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { TextInput, View, type TextInputProps } from 'react-native';
 
 import { useTheme } from '@/theme';
@@ -11,6 +12,7 @@ export function FormField({
   ...input
 }: TextInputProps & { label: string; suffix?: string; error?: string | null }) {
   const theme = useTheme();
+  const [focused, setFocused] = useState(false);
   return (
     <View style={{ gap: theme.spacing.xs, marginBottom: theme.spacing.md }}>
       <ThemedText variant="caption">{label}</ThemedText>
@@ -21,7 +23,7 @@ export function FormField({
           backgroundColor: theme.colors.surface,
           borderRadius: theme.radius.md,
           borderWidth: 1,
-          borderColor: error ? theme.colors.expense : theme.colors.border,
+          borderColor: error ? theme.colors.expense : focused ? theme.colors.primary : theme.colors.border,
           paddingHorizontal: theme.spacing.md,
         }}
       >
@@ -30,6 +32,14 @@ export function FormField({
           style={{
             fontFamily: 'Onest_400Regular', flex: 1, paddingVertical: theme.spacing.md, fontSize: theme.fontSize.md, color: theme.colors.text }}
           {...input}
+          onFocus={(e) => {
+            setFocused(true);
+            input.onFocus?.(e);
+          }}
+          onBlur={(e) => {
+            setFocused(false);
+            input.onBlur?.(e);
+          }}
         />
         {suffix ? <ThemedText variant="caption">{suffix}</ThemedText> : null}
       </View>

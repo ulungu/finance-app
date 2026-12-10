@@ -71,7 +71,6 @@ function PlanInput({ plan, label, onSave }: { plan: Minor; label: string; onSave
         <TextInput
           value={text}
           autoFocus
-          selectTextOnFocus
           onChangeText={(v) => {
             setText(v);
             setBad(false);
