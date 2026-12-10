@@ -44,6 +44,7 @@ export const ru = {
     notInTotal: 'не в балансе',
     goal: 'цель',
     goalReached: 'Цель достигнута',
+    goalEta: 'При нынешнем темпе дойдёшь к цели в {month}',
     missingRates: 'Нет курса для: {list}. Эти счета не вошли в сумму.',
     missingRatesWeb: 'Нет курса для: {list}. Эти счета не вошли в сумму. Введите курс в Настройках.',
     form: {

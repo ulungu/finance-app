@@ -4,7 +4,8 @@ import { Pressable, View } from 'react-native';
 import Svg, { Circle, Polyline } from 'react-native-svg';
 
 import { IconBadge, ThemedText } from '@/components';
-import { ACCOUNT_GROUPS, goalProgress } from '@/domain/accounts';
+import { ACCOUNT_GROUPS, goalEtaMonth, goalProgress } from '@/domain/accounts';
+import { MONTH_NAMES_PREP } from '@/domain/calendar';
 import { accountMovement, monthsEnding } from '@/domain/analytics';
 import { CURRENCY_INFO } from '@/domain/currency';
 import { formatMoney, type Minor } from '@/domain/money';
@@ -114,6 +115,7 @@ function AccountDetail({ a }: { a: AccountWithBalance }) {
   }, [txs, a.id, a.balance, names, from]);
 
   const pct = a.type === 'savings' ? goalProgress(a.balance, a.goalAmount) : null;
+  const eta = pct != null ? goalEtaMonth(a.balance, a.goalAmount, info.history, months[5]!) : null;
   const stat = (label: string, value: string, c?: string) => (
     <View style={{ flex: 1, backgroundColor: theme.colors.background, borderRadius: 14, padding: 10, paddingHorizontal: 12 }}>
       <ThemedText variant="caption">{label}</ThemedText>
@@ -147,6 +149,13 @@ function AccountDetail({ a }: { a: AccountWithBalance }) {
           <ThemedText variant="caption">
             {pct} % · {t.accounts.goal} {formatMoney(a.goalAmount ?? 0, a.currency)}
           </ThemedText>
+          {pct >= 100 ? (
+            <ThemedText variant="caption" style={{ color: theme.colors.income }}>{t.accounts.goalReached}</ThemedText>
+          ) : eta ? (
+            <ThemedText variant="caption" style={{ color: theme.colors.text }}>
+              {t.accounts.goalEta.replace('{month}', `${MONTH_NAMES_PREP[Number(eta.slice(5)) - 1]} ${eta.slice(0, 4)}`)}
+            </ThemedText>
+          ) : null}
         </View>
       )}
       <View style={{ flexDirection: 'row', gap: 10 }}>

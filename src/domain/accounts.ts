@@ -63,3 +63,22 @@ export function goalProgress(balance: Minor, goal: Minor | null): number | null 
   if (!goal || goal <= 0) return null;
   return Math.max(0, Math.min(100, Math.round((balance / goal) * 100)));
 }
+
+/**
+ * Month ("YYYY-MM") when a savings goal is reached at the recent pace.
+ * `monthEndBalances` are month-end balances, oldest first, the last one being the current month;
+ * the pace is the average growth over the last 3 months. Null when there is no goal,
+ * it is already reached, or the balance is not growing.
+ */
+export function goalEtaMonth(balance: Minor, goal: Minor | null, monthEndBalances: Minor[], currentMonth: string): string | null {
+  if (!goal || goal <= 0 || balance >= goal) return null;
+  const n = monthEndBalances.length;
+  if (n < 4) return null;
+  const growth = (monthEndBalances[n - 1]! - monthEndBalances[n - 4]!) / 3;
+  if (growth <= 0) return null;
+  const months = Math.ceil((goal - balance) / growth);
+  if (months > 1200) return null;
+  const [y, m] = currentMonth.split('-').map(Number) as [number, number];
+  const total = y * 12 + (m - 1) + months;
+  return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, '0')}`;
+}
