@@ -1,4 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useMoneyMask } from '@/state/LockProvider';
 import { Pressable, View } from 'react-native';
 
 import { ThemedText } from '@/components';
@@ -20,6 +21,7 @@ const it = t.accounts.interest;
  */
 export function InterestDrafts() {
   const theme = useTheme();
+  const { mask } = useMoneyMask();
   const today = toIsoDate(new Date());
   const { map, handled } = useInterest();
   const { data: accounts } = useDbQuery(() => accountsRepository.listWithBalances());
@@ -51,7 +53,7 @@ export function InterestDrafts() {
                   {[fmt(it.draftHint, { date: dayMonth(d.date) }), target && target.id !== acc.id ? `→ ${target.name}` : null].filter(Boolean).join(' · ')}
                 </ThemedText>
               </View>
-              <ThemedText numberOfLines={1} style={{ fontSize: 15, fontWeight: '600', color }}>+{formatMoney(amount, acc.currency)}</ThemedText>
+              <ThemedText numberOfLines={1} style={{ fontSize: 15, fontWeight: '600', color }}>{mask('+' + formatMoney(amount, acc.currency))}</ThemedText>
             </View>
             <View style={{ flexDirection: 'row', gap: 8, marginLeft: 'auto' }}>
               <Pressable

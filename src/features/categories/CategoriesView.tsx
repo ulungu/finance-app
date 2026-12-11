@@ -1,4 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useMoneyMask } from '@/state/LockProvider';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -131,6 +132,7 @@ function TileGrid({ children }: { children: React.ReactNode[] }) {
 /** «Потрачено 8 420 из 14 283 · осталось 41 %» with a colour strip of the categories. */
 function MonthSummary({ list, byCategory, spent, income }: { list: Category[]; byCategory: Map<string, Minor>; spent: Minor; income: Minor }) {
   const theme = useTheme();
+  const { mask, hidden } = useMoneyMask();
   const base = Math.max(spent, income);
   const leftPct = income > 0 ? Math.round(((income - spent) / income) * 100) : null;
   const parts = list.map((c) => ({ id: c.id, value: byCategory.get(c.id) ?? 0, color: theme.cat(c.color) })).filter((p) => p.value > 0);
@@ -140,9 +142,9 @@ function MonthSummary({ list, byCategory, spent, income }: { list: Category[]; b
         <ThemedText style={{ fontSize: 14, color: theme.colors.textMuted, flexShrink: 1 }}>
           {t.categories.spent}{' '}
           <ThemedText style={{ fontSize: 22, fontWeight: '600' }}>{formatMoneyWhole(spent)}</ThemedText>
-          {income > 0 ? ` ${t.categories.of} ${formatMoneyWhole(income)}` : ''}
+          {income > 0 ? ` ${t.categories.of} ${mask(formatMoneyWhole(income))}` : ''}
         </ThemedText>
-        {leftPct != null && (
+        {leftPct != null && !hidden && (
           <ThemedText style={{ fontSize: 14, fontWeight: '600', color: leftPct >= 0 ? theme.colors.income : theme.colors.expense }}>
             {leftPct >= 0 ? fmt(t.categories.left, { pct: leftPct }) : t.categories.over}
           </ThemedText>
@@ -160,6 +162,7 @@ function MonthSummary({ list, byCategory, spent, income }: { list: Category[]; b
 
 export function CategoriesView({ editing, onToggleEdit }: { editing: boolean; onToggleEdit: () => void }) {
   const theme = useTheme();
+  const { mask } = useMoneyMask();
   const [showArchive, setShowArchive] = useState(false);
 
   const { data: expense } = useDbQuery(() => categoriesRepository.listTopLevel('expense', { includeArchived: true }));
@@ -238,7 +241,7 @@ export function CategoriesView({ editing, onToggleEdit }: { editing: boolean; on
                   <ThemedText numberOfLines={1} style={{ fontSize: 15, fontWeight: '600' }}>{c.name}</ThemedText>
                 </View>
                 <ThemedText style={{ fontSize: 18, fontWeight: '600', color: got > 0 ? theme.colors.income : theme.colors.textMuted }}>
-                  {got > 0 ? '+' : ''}{formatMoneyWhole(got)}
+                  {mask((got > 0 ? '+' : '') + formatMoneyWhole(got))}
                 </ThemedText>
               </Pressable>
             );

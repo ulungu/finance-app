@@ -9,6 +9,7 @@ import { useDbQuery, useMainCurrency, useRates } from '@/hooks';
 import { fmt, t } from '@/i18n';
 import { accountsRepository } from '@/repositories/accounts';
 import { debtsRepository } from '@/repositories/debts';
+import { useMoneyMask } from '@/state/LockProvider';
 import { useTheme } from '@/theme';
 import { RATES_AUTOLOAD } from '@/services/rates/ratesService';
 
@@ -36,6 +37,7 @@ function Row({ label, a, d, bold }: { label: string; a: string; d: string; bold?
 /** «Мои финансы»: assets and debts by currency plus the total in the main currency. */
 export function FinancesView() {
   const theme = useTheme();
+  const { mask } = useMoneyMask();
   const main = useMainCurrency();
   const rates = useRates();
   const { data } = useDbQuery(async () => {
@@ -72,9 +74,9 @@ export function FinancesView() {
           <ThemedText variant="caption" style={cell}>{t.finances.debts}</ThemedText>
         </View>
         {s.rows.map((r) => (
-          <Row key={r.currency} label={r.currency} a={formatMoney(r.assets)} d={formatMoney(r.debts)} />
+          <Row key={r.currency} label={r.currency} a={mask(formatMoney(r.assets))} d={mask(formatMoney(r.debts))} />
         ))}
-        <Row label={t.finances.sum} a={formatMoney(s.assets)} d={formatMoney(s.debts)} bold />
+        <Row label={t.finances.sum} a={mask(formatMoney(s.assets))} d={mask(formatMoney(s.debts))} bold />
         <View
           style={{
             flexDirection: 'row',
@@ -88,7 +90,7 @@ export function FinancesView() {
           <ThemedText
             style={{ fontWeight: theme.fontWeight.bold, color: s.net < 0 ? theme.colors.expense : theme.colors.income }}
           >
-            {formatMoney(s.net, main)}
+            {mask(formatMoney(s.net, main))}
           </ThemedText>
         </View>
       </Card>

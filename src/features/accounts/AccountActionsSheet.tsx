@@ -10,6 +10,7 @@ import { formatMoney, parseAmount, toMajor } from '@/domain/money';
 import { t } from '@/i18n';
 import { accountsRepository, type AccountWithBalance } from '@/repositories/accounts';
 import { useFilters } from '@/state/FiltersProvider';
+import { useMoneyMask } from '@/state/LockProvider';
 import { useTheme } from '@/theme';
 import { AdjustmentChoice, adjustmentRecord, FIX_ONLY, type AdjustmentMode } from './AdjustmentChoice';
 import { useKeyboardInset } from '@/hooks/useKeyboardInset';
@@ -39,6 +40,7 @@ export function AccountActionsSheet({
   onClose: () => void;
 }) {
   const theme = useTheme();
+  const { mask } = useMoneyMask();
   const keyboard = useKeyboardInset();
   const insets = useSafeAreaInsets();
   const { setAccountId } = useFilters();
@@ -84,7 +86,7 @@ export function AccountActionsSheet({
           </View>
           <View style={{ alignItems: 'center' }}>
             <ThemedText style={{ color: '#FFFFFFCC', fontSize: theme.fontSize.xs }}>{a.balanceNow}</ThemedText>
-            <ThemedText style={{ color: '#FFFFFF', fontSize: 24, fontWeight: '700' }}>{formatMoney(account.balance, account.currency)}</ThemedText>
+            <ThemedText style={{ color: '#FFFFFF', fontSize: 24, fontWeight: '700' }}>{mask(formatMoney(account.balance, account.currency))}</ThemedText>
           </View>
         </View>
 

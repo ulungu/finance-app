@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState, type ReactNode } from 'react';
-import { Image, Pressable, View, type GestureResponderEvent } from 'react-native';
+import { Image, Platform, Pressable, View, type GestureResponderEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { t } from '@/i18n';
@@ -9,6 +9,7 @@ import { openEntry } from '@/state/entryModal';
 import { openPalette } from '@/state/palette';
 import { useThemeToggle } from '@/state/useThemeToggle';
 import { useSync } from '@/state/SyncProvider';
+import { useLock } from '@/state/LockProvider';
 import { useTheme } from '@/theme';
 import { AccountHeader } from './AccountHeader';
 import type { IconName } from './IconBadge';
@@ -17,13 +18,14 @@ import { APP_ICON, SideMenu, syncState } from './SideMenu';
 import { ThemedText } from './ThemedText';
 
 /** Round 44px icon button (header actions). */
-export function HeaderIconButton({ icon, onPress, active = false }: { icon: string; onPress: () => void; active?: boolean }) {
+export function HeaderIconButton({ icon, onPress, active = false, label }: { icon: string; onPress: () => void; active?: boolean; label?: string }) {
   const theme = useTheme();
   return (
     <Pressable
       onPress={onPress}
       hitSlop={4}
       accessibilityRole="button"
+      accessibilityLabel={label}
       style={{
         width: 44,
         height: 44,
@@ -146,6 +148,7 @@ export function TopBar({ right }: { right?: ReactNode }) {
         <AccountHeader />
       </View>
       {right}
+      <AmountsLockButton />
       <AvatarButton onPress={() => setMenuOpen(true)} />
       {menuOpen && <SideMenu onClose={() => setMenuOpen(false)} />}
     </View>
@@ -180,6 +183,24 @@ function SyncStatus() {
 }
 
 /** Sun / moon button: switches the theme and saves it like the setting in «Настройки». */
+/**
+ * Lock next to the avatar: open shows every amount, closed hides account amounts and incomes (PIN to open again).
+ * Phone only for now: the site has no PIN and its desktop screens are not masked yet.
+ */
+function AmountsLockButton() {
+  const lock = useLock();
+  const hidden = lock.amountsHidden;
+  if (Platform.OS === 'web') return null;
+  return (
+    <HeaderIconButton
+      icon={hidden ? 'lock-outline' : 'lock-open-variant-outline'}
+      active={hidden}
+      label={hidden ? t.security.showAmounts : t.security.hideAmounts}
+      onPress={hidden ? lock.showAmounts : lock.hideAmounts}
+    />
+  );
+}
+
 function ThemeToggleButton() {
   const theme = useTheme();
   const { dark, toggle } = useThemeToggle();

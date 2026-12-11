@@ -13,6 +13,7 @@ import { useDbQuery } from '@/hooks';
 import { fmt, t } from '@/i18n';
 import { accountsRepository } from '@/repositories/accounts';
 import { debtsRepository } from '@/repositories/debts';
+import { useMoneyMask } from '@/state/LockProvider';
 import { useTheme } from '@/theme';
 
 const f = t.debts.form;
@@ -115,6 +116,7 @@ function EditBlock({ debt }: { debt: Debt }) {
 /** Existing debt: status, repayment, history, editing and deletion. */
 export function DebtDetails({ id }: { id: string }) {
   const theme = useTheme();
+  const { mask } = useMoneyMask();
   const { data } = useDbQuery(async () => {
     const [debt, ops, accounts] = await Promise.all([
       debtsRepository.get(id),
@@ -162,7 +164,7 @@ export function DebtDetails({ id }: { id: string }) {
         <ThemedText variant="caption">{lent ? t.debts.owedToMe : t.debts.iOwe}</ThemedText>
         <ThemedText variant="title">{debt.person}</ThemedText>
         <ThemedText style={{ fontSize: theme.fontSize.xl, color: debt.closed ? theme.colors.textMuted : color }}>
-          {formatMoney(debt.closed ? debt.amount : left, debt.currency)}
+          {mask(formatMoney(debt.closed ? debt.amount : left, debt.currency))}
         </ThemedText>
         {debt.closed && <ThemedText variant="caption">{t.debts.closed}</ThemedText>}
       </Card>
@@ -181,7 +183,7 @@ export function DebtDetails({ id }: { id: string }) {
                 right={
                   <ThemedText style={{ color: op.type === 'debt_in' ? theme.colors.income : theme.colors.expense }}>
                     {op.type === 'debt_in' ? '+' : '−'}
-                    {formatMoney(op.amount, op.currency)}
+                    {mask(formatMoney(op.amount, op.currency))}
                   </ThemedText>
                 }
               />

@@ -1,4 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useMoneyMask } from '@/state/LockProvider';
 import { Pressable, View } from 'react-native';
 
 import { ThemedText } from '@/components';
@@ -18,6 +19,7 @@ const r = t.calendar.regular;
 /** Top of «Операции»: regular payments due by today that are not written yet, with «Подтвердить» / «Пропустить». */
 export function RegularDrafts() {
   const theme = useTheme();
+  const { mask } = useMoneyMask();
   const today = toIsoDate(new Date());
   const { payments, handled } = useRegular();
   const { data: accounts } = useDbQuery(() => accountsRepository.listWithBalances());
@@ -47,7 +49,7 @@ export function RegularDrafts() {
             </ThemedText>
             <ThemedText numberOfLines={1} style={{ width: 90, fontSize: 14, color: theme.colors.textMuted }}>{acc?.name ?? ''}</ThemedText>
             <ThemedText numberOfLines={1} style={{ width: 110, textAlign: 'right', fontSize: 15, fontWeight: '600', color }}>
-              {p.type === 'income' ? '+' : '−'}{formatMoney(p.amount, acc?.currency)}
+              {mask((p.type === 'income' ? '+' : '−') + formatMoney(p.amount, acc?.currency), p.type === 'income')}
             </ThemedText>
             <Pressable
               onPress={() => void regularActions.confirm(p, today)}

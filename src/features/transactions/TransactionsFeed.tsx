@@ -11,6 +11,7 @@ import { t } from '@/i18n';
 import { exportOperations } from '@/services/export/exportOperations';
 import { useFilters } from '@/state/FiltersProvider';
 import { showToast } from '@/state/toast';
+import { useMoneyMask } from '@/state/LockProvider';
 import { useTheme } from '@/theme';
 import { FilterSheet } from './FilterSheet';
 import { TransactionRow, type Selection } from './TransactionRow';
@@ -28,6 +29,7 @@ function signed(minor: number): string {
 /** One day of the feed (style Б): big date on the left, «Сегодня ……… −231,40» and the operations on the right. */
 function DaySection({ date, net, wide, children }: { date: string; net: number; wide: boolean; children: ReactNode }) {
   const theme = useTheme();
+  const { mask } = useMoneyMask();
   const { period } = useFilters();
   const [y, m, d] = date.split('-').map(Number) as [number, number, number];
   const dt = new Date(y, m - 1, d);
@@ -55,7 +57,7 @@ function DaySection({ date, net, wide, children }: { date: string; net: number; 
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 2 }}>
           <ThemedText style={{ fontSize: 13, color: theme.colors.textMuted }}>{label}</ThemedText>
-          {net !== 0 && <ThemedText style={{ fontSize: 13, color: theme.colors.textMuted }}>{signed(net)}</ThemedText>}
+          {net !== 0 && <ThemedText style={{ fontSize: 13, color: theme.colors.textMuted }}>{mask(signed(net))}</ThemedText>}
         </View>
         {children}
       </View>
@@ -83,6 +85,7 @@ export function TransactionsFeed({
   header?: ReactNode;
 }) {
   const theme = useTheme();
+  const { mask } = useMoneyMask();
   const main = useMainCurrency();
   const rates = useRates();
   const { txs, accounts, categories, accountById, categoryById, debtById } = useFeedData();
@@ -184,7 +187,7 @@ export function TransactionsFeed({
         {t.feed.expenses} <ThemedText style={{ fontSize: 14, fontWeight: '600', color: theme.colors.expense }}>{signed(-sums.expense)}</ThemedText>
       </ThemedText>
       <ThemedText style={{ fontSize: 14, color: theme.colors.textMuted }}>
-        {t.feed.incomes} <ThemedText style={{ fontSize: 14, fontWeight: '600', color: theme.colors.income }}>{signed(sums.income)}</ThemedText>
+        {t.feed.incomes} <ThemedText style={{ fontSize: 14, fontWeight: '600', color: theme.colors.income }}>{mask(signed(sums.income))}</ThemedText>
       </ThemedText>
     </View>
   );

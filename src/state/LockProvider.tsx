@@ -1,8 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AppState, Modal, View } from 'react-native';
+import { AppState, Modal, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { PinPad } from '@/components';
+import { PinPad, ThemedText } from '@/components';
+import { settingsRepository } from '@/repositories/settings';
 import { fmt, t } from '@/i18n';
 import { PIN_LENGTH, pinService, waitText } from '@/services/security/pinService';
 import { useTheme } from '@/theme';
@@ -10,32 +11,33 @@ import { useTheme } from '@/theme';
 /** After this long in the background the app asks for the PIN again. */
 const RELOCK_AFTER_MS = 60_000;
 
-/** A PIN entered less than this long ago also opens «Счета» without asking again (e.g. right after the start screen). */
-export const PIN_GRACE_MS = 60_000;
+/** Shown in place of a hidden amount. */
+export const HIDDEN_AMOUNT = '••••';
 
 interface LockContextValue {
   enabled: boolean;
   /** Re-reads whether a PIN is set (after it was turned on/off in settings). */
   refresh: () => Promise<void>;
-  /** When the PIN was last entered correctly (ms), null if not since the start. */
-  lastUnlockAt: number | null;
-  /** Call after the PIN was entered correctly somewhere else (the «Счета» gate). */
-  markUnlocked: () => void;
-  /** The total balance on top is blurred until tapped; it hides again when the app goes to the background. */
+  /**
+   * The lock next to the avatar: closed hides every amount on «Счета» and the incomes everywhere else.
+   * Remembered on this device (not synced), so the app opens the way it was left.
+   */
   amountsHidden: boolean;
-  setAmountsHidden: (hidden: boolean) => void;
+  hideAmounts: () => void;
+  /** Opens the amounts: asks for the PIN first when one is set. */
+  showAmounts: () => void;
 }
 
 const LockContext = createContext<LockContextValue | null>(null);
 
-function LockScreen({ onUnlock }: { onUnlock: () => void }) {
+function LockScreen({ onUnlock, onCancel, hint = t.security.lockHint }: { onUnlock: () => void; onCancel?: () => void; hint?: string }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const [value, setValue] = useState('');
   const [error, setError] = useState<string | undefined>();
 
   return (
-    <Modal visible animationType="none" statusBarTranslucent onRequestClose={() => {}}>
+    <Modal visible animationType={onCancel ? 'fade' : 'none'} statusBarTranslucent onRequestClose={() => onCancel?.()}>
       <View
         style={{
           flex: 1,
@@ -48,7 +50,7 @@ function LockScreen({ onUnlock }: { onUnlock: () => void }) {
       >
         <PinPad
           title={t.security.enterPin}
-          hint={t.security.lockHint}
+          hint={hint}
           error={error}
           value={value}
           length={PIN_LENGTH}
@@ -64,6 +66,11 @@ function LockScreen({ onUnlock }: { onUnlock: () => void }) {
             });
           }}
         />
+        {onCancel && (
+          <Pressable onPress={onCancel} hitSlop={8} accessibilityRole="button" style={{ marginTop: theme.spacing.md, padding: theme.spacing.sm }}>
+            <ThemedText style={{ fontSize: 16, fontWeight: '500', color: theme.colors.primary }}>{t.common.cancel}</ThemedText>
+          </Pressable>
+        )}
       </View>
     </Modal>
   );
@@ -74,9 +81,18 @@ export function LockProvider({ children }: { children: ReactNode }) {
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [locked, setLocked] = useState(true);
   const backgroundAt = useRef<number | null>(null);
-  const [lastUnlockAt, setLastUnlockAt] = useState<number | null>(null);
-  const [amountsHidden, setAmountsHidden] = useState(true);
-  const markUnlocked = useCallback(() => setLastUnlockAt(Date.now()), []);
+  const [amountsHidden, setAmountsHidden] = useState(false);
+  const [askPin, setAskPin] = useState(false);
+
+  const setHidden = useCallback((hidden: boolean) => {
+    setAmountsHidden(hidden);
+    void settingsRepository.set('amountsHidden', hidden);
+  }, []);
+  const hideAmounts = useCallback(() => setHidden(true), [setHidden]);
+  const showAmounts = useCallback(() => {
+    if (enabled) setAskPin(true);
+    else setHidden(false);
+  }, [enabled, setHidden]);
 
   // Called from settings, where the user is already inside the app: never lock right away.
   const refresh = useCallback(async () => {
@@ -85,15 +101,13 @@ export function LockProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    void settingsRepository.get('amountsHidden').then((h) => setAmountsHidden(h ?? false));
     void pinService.isEnabled().then(setEnabled);
   }, []);
 
   useEffect(() => {
     const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'background') {
-        backgroundAt.current = Date.now();
-        setAmountsHidden(true);
-      }
+      if (state === 'background') backgroundAt.current = Date.now();
       if (state === 'active' && backgroundAt.current != null) {
         if (Date.now() - backgroundAt.current >= RELOCK_AFTER_MS) setLocked(true);
         backgroundAt.current = null;
@@ -103,8 +117,8 @@ export function LockProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ enabled: Boolean(enabled), refresh, lastUnlockAt, markUnlocked, amountsHidden, setAmountsHidden }),
-    [enabled, refresh, lastUnlockAt, markUnlocked, amountsHidden],
+    () => ({ enabled: Boolean(enabled), refresh, amountsHidden, hideAmounts, showAmounts }),
+    [enabled, refresh, amountsHidden, hideAmounts, showAmounts],
   );
 
   // Nothing is shown until we know whether a PIN is set, so data never flashes before the lock screen.
@@ -113,12 +127,17 @@ export function LockProvider({ children }: { children: ReactNode }) {
   return (
     <LockContext.Provider value={value}>
       {children}
-      {enabled && locked && <LockScreen
+      {enabled && locked && <LockScreen onUnlock={() => setLocked(false)} />}
+      {askPin && !locked && (
+        <LockScreen
+          hint={t.security.showAmountsHint}
           onUnlock={() => {
-            setLocked(false);
-            markUnlocked();
+            setAskPin(false);
+            setHidden(false);
           }}
-        />}
+          onCancel={() => setAskPin(false)}
+        />
+      )}
     </LockContext.Provider>
   );
 }
@@ -127,4 +146,13 @@ export function useLock(): LockContextValue {
   const ctx = useContext(LockContext);
   if (!ctx) throw new Error('useLock must be used inside LockProvider');
   return ctx;
+}
+
+/** `text`, or dots while the lock is closed. `hide` = false keeps it (e.g. an expense on another tab). */
+export function useMoneyMask(): { hidden: boolean; mask: (text: string, hide?: boolean) => string } {
+  const { amountsHidden } = useLock();
+  return useMemo(
+    () => ({ hidden: amountsHidden, mask: (text: string, hide = true) => (amountsHidden && hide ? HIDDEN_AMOUNT : text) }),
+    [amountsHidden],
+  );
 }

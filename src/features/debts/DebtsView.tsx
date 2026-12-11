@@ -10,12 +10,14 @@ import { toIsoDate } from '@/domain/period';
 import { useDbQuery, useMainCurrency, useRates } from '@/hooks';
 import { fmt, t } from '@/i18n';
 import { debtsRepository } from '@/repositories/debts';
+import { useMoneyMask } from '@/state/LockProvider';
 import { useTheme } from '@/theme';
 
 type Tab = 'active' | 'closed';
 
 export function DebtsView() {
   const theme = useTheme();
+  const { mask } = useMoneyMask();
   const main = useMainCurrency();
   const rates = useRates();
   const [tab, setTab] = useState<Tab>('active');
@@ -45,13 +47,13 @@ export function DebtsView() {
         <Card style={{ flex: 1, padding: theme.spacing.md, marginBottom: 0 }}>
           <ThemedText variant="caption">{t.debts.owedToMe}</ThemedText>
           <ThemedText style={{ color: theme.colors.income, fontWeight: theme.fontWeight.bold }}>
-            {formatMoney(owedToMe, main)}
+            {mask(formatMoney(owedToMe, main))}
           </ThemedText>
         </Card>
         <Card style={{ flex: 1, padding: theme.spacing.md, marginBottom: 0 }}>
           <ThemedText variant="caption">{t.debts.iOwe}</ThemedText>
           <ThemedText style={{ color: theme.colors.expense, fontWeight: theme.fontWeight.bold }}>
-            {formatMoney(iOwe, main)}
+            {mask(formatMoney(iOwe, main))}
           </ThemedText>
         </Card>
       </View>
@@ -101,7 +103,7 @@ export function DebtsView() {
                         color: d.closed ? theme.colors.textMuted : lent ? theme.colors.income : theme.colors.expense,
                       }}
                     >
-                      {formatMoney(d.closed ? d.amount : left, d.currency)}
+                      {mask(formatMoney(d.closed ? d.amount : left, d.currency))}
                     </ThemedText>
                   </View>
                 }

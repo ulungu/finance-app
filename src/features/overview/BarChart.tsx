@@ -10,10 +10,13 @@ export function BarChart({
   buckets,
   colorOf,
   height: HEIGHT = 140,
+  mask = (text: string) => text,
 }: {
   buckets: Bucket[];
   colorOf: (categoryId: string) => string;
   height?: number;
+  /** Hides the scale label (incomes while the lock is closed). */
+  mask?: (text: string) => string;
 }) {
   const theme = useTheme();
   const max = Math.max(...buckets.map((b) => b.total), 1);
@@ -26,7 +29,7 @@ export function BarChart({
         <View style={{ position: 'absolute', top: 0, left: 0, right: 0, borderTopWidth: 1, borderColor: theme.colors.border }} />
         <View style={{ position: 'absolute', top: HEIGHT / 2, left: 0, right: 0, borderTopWidth: 1, borderColor: theme.colors.border }} />
         <ThemedText variant="caption" style={{ position: 'absolute', top: 2, right: 0, fontSize: 10 }}>
-          {formatMoney(max)}
+          {mask(formatMoney(max))}
         </ThemedText>
         {buckets.map((b, i) => (
           <View

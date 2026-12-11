@@ -10,6 +10,7 @@ import { fmt, t } from '@/i18n';
 import { monthOf, toIsoDate } from '@/domain/period';
 import { monthName } from '../budget/BudgetView';
 import { useFilters } from '@/state/FiltersProvider';
+import { useMoneyMask } from '@/state/LockProvider';
 import { useTheme } from '@/theme';
 import { useFeedData } from '../transactions/useFeedData';
 import { BudgetSummary } from '../budget/BudgetSummary';
@@ -25,6 +26,9 @@ export function OverviewView() {
   const { txs, categoryById } = useFeedData();
   const [kind, setKind] = useState<OverviewKind>('expense');
   const [more, setMore] = useState(false);
+  const { mask } = useMoneyMask();
+  // The closed lock hides incomes: the income tab's figures and «осталось» (income minus spending).
+  const mi = (text: string) => mask(text, kind === 'income');
 
   const o = useMemo(() => computeOverview(txs ?? [], kind, period, main, rates), [txs, kind, period, main, rates]);
   const colorOf = (id: string) => theme.cat(categoryById.get(id)?.color ?? theme.colors.transfer);
@@ -47,7 +51,7 @@ export function OverviewView() {
     >
       <ThemedText style={{ fontSize: 13, color: theme.colors.textMuted }}>{label}</ThemedText>
       <ThemedText numberOfLines={1} style={{ color, fontWeight: '600', fontSize: 18 }}>
-        {k === 'expense' ? '−' : '+'}{formatNumber(toMajor(value))}
+        {mask((k === 'expense' ? '−' : '+') + formatNumber(toMajor(value)), k === 'income')}
       </ThemedText>
     </Pressable>
   );
@@ -70,7 +74,7 @@ export function OverviewView() {
         <View style={{ flex: 1 }}>
           <ThemedText style={{ fontSize: 13, color: theme.colors.textMuted }}>{t.overview.kept}</ThemedText>
           <ThemedText style={{ fontSize: 24, fontWeight: '600', color: o.balance < 0 ? theme.colors.expense : theme.colors.text }}>
-            {formatNumber(toMajor(o.balance))}
+            {mask(formatNumber(toMajor(o.balance)))}
             <ThemedText style={{ fontSize: 14, fontWeight: '500', color: theme.colors.textMuted }}> {main}</ThemedText>
           </ThemedText>
         </View>
@@ -82,7 +86,7 @@ export function OverviewView() {
       </View>
 
       <Card style={{ padding: theme.spacing.lg }}>
-        <BarChart buckets={o.buckets} colorOf={colorOf} />
+        <BarChart buckets={o.buckets} colorOf={colorOf} mask={mi} />
         <View style={{ flexDirection: 'row', marginTop: theme.spacing.lg }}>
           {[
             [t.overview.avgDay, o.avgDay],
@@ -91,7 +95,7 @@ export function OverviewView() {
           ].map(([label, value]) => (
             <View key={label as string} style={{ flex: 1, alignItems: 'center' }}>
               <ThemedText variant="caption">{label as string}</ThemedText>
-              <ThemedText style={{ fontWeight: theme.fontWeight.medium }}>{formatMoney(value as number)}</ThemedText>
+              <ThemedText style={{ fontWeight: theme.fontWeight.medium }}>{mi(formatMoney(value as number))}</ThemedText>
             </View>
           ))}
         </View>
@@ -113,7 +117,7 @@ export function OverviewView() {
                 <View style={{ flex: 1, gap: theme.spacing.xs }}>
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                     <ThemedText numberOfLines={1} style={{ flex: 1 }}>{c?.name ?? t.overview.noCategory}</ThemedText>
-                    <ThemedText style={{ fontWeight: '600' }}>{formatMoney(row.value, main)}</ThemedText>
+                    <ThemedText style={{ fontWeight: '600' }}>{mi(formatMoney(row.value, main))}</ThemedText>
                   </View>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
                     <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: theme.colors.surface2, overflow: 'hidden' }}>

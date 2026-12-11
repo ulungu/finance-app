@@ -1,4 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useMoneyMask } from '@/state/LockProvider';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -31,6 +32,7 @@ function BudgetRow({
   overspendIsBad,
   setLabel,
   onPress,
+  m,
 }: {
   icon: string;
   color: string;
@@ -40,6 +42,8 @@ function BudgetRow({
   overspendIsBad: boolean;
   setLabel: string;
   onPress: () => void;
+  /** Dots while the lock is closed (incomes only). */
+  m: (text: string) => string;
 }) {
   const theme = useTheme();
   const shown = theme.cat(color);
@@ -50,9 +54,9 @@ function BudgetRow({
     ? setLabel
     : over
       ? overspendIsBad
-        ? fmt(t.budget.rowOver, { amount: formatMoneyWhole(done - plan) })
+        ? fmt(t.budget.rowOver, { amount: m(formatMoneyWhole(done - plan)) })
         : t.budget.rowDone
-      : fmt(t.budget.rowLeft, { amount: formatMoneyWhole(plan - done) });
+      : fmt(t.budget.rowLeft, { amount: m(formatMoneyWhole(plan - done)) });
   const noteColor = none ? theme.colors.primary : bad ? theme.colors.expense : theme.colors.textMuted;
   return (
     <Pressable
@@ -92,9 +96,9 @@ function BudgetRow({
         </ThemedText>
       </View>
       <View style={{ alignItems: 'flex-end' }}>
-        <ThemedText style={{ fontSize: 15, fontWeight: '600' }}>{formatMoneyWhole(done)}</ThemedText>
+        <ThemedText style={{ fontSize: 15, fontWeight: '600' }}>{m(formatMoneyWhole(done))}</ThemedText>
         <ThemedText style={{ fontSize: 12, color: theme.colors.textMuted }}>
-          {none ? t.budget.noPlan : fmt(t.budget.of, { amount: formatMoneyWhole(plan) })}
+          {none ? t.budget.noPlan : fmt(t.budget.of, { amount: m(formatMoneyWhole(plan)) })}
         </ThemedText>
       </View>
     </Pressable>
@@ -135,6 +139,7 @@ export function monthName(month: string): string {
 
 export function BudgetView() {
   const theme = useTheme();
+  const { mask } = useMoneyMask();
   const main = useMainCurrency();
   const rates = useRates();
   const { period } = useFilters();
@@ -142,6 +147,8 @@ export function BudgetView() {
   const month = monthOf(period.from ?? toIsoDate(new Date()));
   const [editing, setEditing] = useState<Editing | null>(null);
   const [section, setSection] = useState<Section>('expense');
+  // The closed lock hides the income plan and what came in; spending and savings stay visible.
+  const m = (text: string) => mask(text, section === 'income');
   const wide = useIsWide();
 
   const { data: expenseCats } = useDbQuery(() => categoriesRepository.listTopLevel('expense'));
@@ -218,14 +225,14 @@ export function BudgetView() {
       <View style={{ gap: 10 }}>
         <View style={{ backgroundColor: theme.colors.surface, borderRadius: theme.radius.card, paddingVertical: 14, paddingHorizontal: 16, gap: 8 }}>
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Stat label={t.budget.plan} value={formatMoneyWhole(planTotal)} />
+            <Stat label={t.budget.plan} value={m(formatMoneyWhole(planTotal))} />
             <Stat
               label={section === 'expense' ? t.budget.spentCap : section === 'savings' ? t.budget.savedCap : t.budget.receivedCap}
-              value={formatMoneyWhole(doneTotal)}
+              value={m(formatMoneyWhole(doneTotal))}
             />
             <Stat
               label={section === 'expense' ? t.budget.canSpend : t.budget.remaining}
-              value={formatMoneyWhole(Math.max(rest, 0))}
+              value={m(formatMoneyWhole(Math.max(rest, 0)))}
               color={section === 'expense' && planTotal > 0 ? (rest >= 0 ? theme.colors.positive : theme.colors.expense) : undefined}
             />
           </View>
@@ -253,6 +260,7 @@ export function BudgetView() {
                 overspendIsBad={section === 'expense'}
                 setLabel={section === 'expense' ? t.budget.rowSet : t.budget.rowSetPlan}
                 onPress={r.onPress}
+                m={m}
               />
             ))}
           </View>

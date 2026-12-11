@@ -17,6 +17,7 @@ import { accountsRepository, type AccountWithBalance } from '@/repositories/acco
 import { categoriesRepository } from '@/repositories/categories';
 import { transactionsRepository } from '@/repositories/transactions';
 import { openEntry } from '@/state/entryModal';
+import { useMoneyMask } from '@/state/LockProvider';
 import { useTheme } from '@/theme';
 import { interestLine } from './AccountsList';
 import { useInterest } from './useInterest';
@@ -76,6 +77,7 @@ function BalanceLine({ values, months, color }: { values: Minor[]; months: strin
 
 function AccountDetail({ a }: { a: AccountWithBalance }) {
   const theme = useTheme();
+  const { mask } = useMoneyMask();
   const color = theme.cat(a.color);
   const today = toIsoDate(new Date());
   const months = monthsEnding(monthOf(today), 6);
@@ -85,7 +87,7 @@ function AccountDetail({ a }: { a: AccountWithBalance }) {
   const names = useMemo(() => new Map((cats ?? []).map((c) => [c.id, c.name])), [cats]);
   const { map: interestMap } = useInterest();
   const interestCfg = a.type === 'savings' ? interestMap[a.id] : undefined;
-  const interestText = interestLine(a, interestCfg);
+  const interestText = interestLine(a, interestCfg, mask);
 
   const info = useMemo(() => {
     const list = txs ?? [];
@@ -143,7 +145,7 @@ function AccountDetail({ a }: { a: AccountWithBalance }) {
       <View>
         <ThemedText variant="caption">{t.desk.balance}</ThemedText>
         <ThemedText style={{ fontSize: 32, fontWeight: '600', letterSpacing: -0.6, color: a.balance < 0 ? theme.colors.expense : theme.colors.text }}>
-          {money(a.balance, a)}
+          {mask(money(a.balance, a))}
         </ThemedText>
         <ThemedText variant="caption">{CURRENCY_INFO[a.currency].name}</ThemedText>
         {interestText ? <ThemedText variant="caption" style={{ color: theme.colors.income, marginTop: 2 }}>{interestText}</ThemedText> : null}
@@ -154,7 +156,7 @@ function AccountDetail({ a }: { a: AccountWithBalance }) {
             <View style={{ width: `${pct}%`, height: 8, borderRadius: 4, backgroundColor: pct >= 100 ? theme.colors.income : color }} />
           </View>
           <ThemedText variant="caption">
-            {pct} % · {t.accounts.goal} {formatMoney(a.goalAmount ?? 0, a.currency)}
+            {pct} % · {t.accounts.goal} {mask(formatMoney(a.goalAmount ?? 0, a.currency))}
           </ThemedText>
           {pct >= 100 ? (
             <ThemedText variant="caption" style={{ color: theme.colors.income }}>{t.accounts.goalReached}</ThemedText>
@@ -166,8 +168,8 @@ function AccountDetail({ a }: { a: AccountWithBalance }) {
         </View>
       )}
       <View style={{ flexDirection: 'row', gap: 10 }}>
-        {stat(t.desk.inMonth, '+' + formatMoney(info.inn, a.currency), theme.colors.income)}
-        {stat(t.desk.outMonth, info.out ? '−' + formatMoney(-info.out, a.currency) : '0', info.out ? theme.colors.expense : undefined)}
+        {stat(t.desk.inMonth, mask('+' + formatMoney(info.inn, a.currency)), theme.colors.income)}
+        {stat(t.desk.outMonth, mask(info.out ? '−' + formatMoney(-info.out, a.currency) : '0'), info.out ? theme.colors.expense : undefined)}
         {stat(t.desk.opsMonth, String(info.count))}
       </View>
       <ThemedText variant="caption">{t.desk.balanceHistory}</ThemedText>
@@ -185,7 +187,7 @@ function AccountDetail({ a }: { a: AccountWithBalance }) {
                 {op.note ? <ThemedText style={{ fontSize: 13, color: theme.colors.textMuted }}>{'  ' + op.note}</ThemedText> : null}
               </ThemedText>
               <ThemedText style={{ fontSize: 14, fontWeight: '600', color: op.value < 0 ? theme.colors.expense : theme.colors.income }}>
-                {op.value < 0 ? '−' : '+'}{formatMoney(Math.abs(op.value), a.currency)}
+                {mask((op.value < 0 ? '−' : '+') + formatMoney(Math.abs(op.value), a.currency))}
               </ThemedText>
             </View>
           ))
@@ -207,6 +209,7 @@ const pillText = (theme: ReturnType<typeof useTheme>) => ({ fontSize: 13, color:
 /** Desktop «Счета»: accounts on the left, the selected one in the middle, «Мои финансы» and «Долги» on the right. */
 export function AccountsDesktop() {
   const theme = useTheme();
+  const { mask } = useMoneyMask();
   const { data: all } = useDbQuery(() => accountsRepository.listWithBalances());
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const active = (all ?? []).filter((a) => !a.archived);
@@ -248,7 +251,7 @@ export function AccountsDesktop() {
                         <ThemedText numberOfLines={1} style={{ fontWeight: '500' }}>{a.name}</ThemedText>
                         <ThemedText variant="caption" style={{ fontSize: 12 }}>{a.currency}</ThemedText>
                       </View>
-                      <ThemedText style={{ fontWeight: '600', color: a.balance < 0 ? theme.colors.expense : theme.colors.text }}>{money(a.balance, a)}</ThemedText>
+                      <ThemedText style={{ fontWeight: '600', color: a.balance < 0 ? theme.colors.expense : theme.colors.text }}>{mask(money(a.balance, a))}</ThemedText>
                     </Pressable>
                   );
                 })}

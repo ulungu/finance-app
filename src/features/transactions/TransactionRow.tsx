@@ -1,4 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useMoneyMask } from '@/state/LockProvider';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -39,6 +40,7 @@ export function TransactionRow({
   wide?: boolean;
 }) {
   const theme = useTheme();
+  const { mask } = useMoneyMask();
   const [adjusting, setAdjusting] = useState(false);
   const account = accountById.get(tx.accountId);
   const accountName = account?.name ?? t.feed.deletedAccount;
@@ -89,7 +91,8 @@ export function TransactionRow({
 
   const toAccount = tx.toAccountId ? accountById.get(tx.toAccountId) : undefined;
   const crossCurrency = tx.type === 'transfer' && toAccount && toAccount.currency !== tx.currency && tx.toAmount != null;
-  const amountText = sign + (tx.currency === 'PRB' ? formatNumber(toMajor(tx.amount)) : formatMoney(tx.amount, tx.currency));
+  // The closed lock hides incomes (expenses, transfers and debts stay visible).
+  const amountText = mask(sign + (tx.currency === 'PRB' ? formatNumber(toMajor(tx.amount)) : formatMoney(tx.amount, tx.currency)), tx.type === 'income');
 
   const selectable = isSelectable(tx);
   const selecting = Boolean(selection?.active);

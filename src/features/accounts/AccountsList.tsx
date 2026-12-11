@@ -12,23 +12,24 @@ import type { RateTable } from '@/domain/rates';
 import { useDbQuery, useMainCurrency, useRates } from '@/hooks';
 import { fmt, t } from '@/i18n';
 import { accountsRepository, type AccountWithBalance } from '@/repositories/accounts';
+import { useMoneyMask } from '@/state/LockProvider';
 import { useTheme } from '@/theme';
 import { AccountActionsSheet } from './AccountActionsSheet';
 import { RATES_AUTOLOAD } from '@/services/rates/ratesService';
 import { useInterest } from './useInterest';
 
 /** «≈ 1 250 в месяц по процентам» / «≈ 9 000 процентов к 1 марта». */
-export function interestLine(a: AccountWithBalance, cfg: AccountInterest | undefined): string | null {
+export function interestLine(a: AccountWithBalance, cfg: AccountInterest | undefined, mask: (text: string) => string = (x) => x): string | null {
   if (!cfg || a.type !== 'savings' || !(cfg.rate > 0)) return null;
   const e = expectedInterest(cfg, a.balance);
   if (e.amount <= 0) return null;
-  const amount = formatMoney(e.amount, a.currency);
+  const amount = mask(formatMoney(e.amount, a.currency));
   return e.perMonth ? fmt(t.accounts.interest.perMonth, { amount }) : fmt(t.accounts.interest.atEnd, { amount, date: dayMonth(e.date!) });
 }
 
-function subtitle(a: AccountWithBalance): string {
+function subtitle(a: AccountWithBalance, mask: (text: string) => string): string {
   const parts: string[] = [];
-  if (a.type === 'savings' && a.goalAmount) parts.push(`${t.accounts.goal} ${formatMoney(a.goalAmount, a.currency)}`);
+  if (a.type === 'savings' && a.goalAmount) parts.push(`${t.accounts.goal} ${mask(formatMoney(a.goalAmount, a.currency))}`);
   else parts.push(CURRENCY_INFO[a.currency].name);
   if (!a.includeInTotal) parts.push(t.accounts.notInTotal);
   return parts.join(' · ');
@@ -37,11 +38,12 @@ function subtitle(a: AccountWithBalance): string {
 /** Savings goal: «Цель 15 000, накоплено 30 %» and a thin progress bar in the account colour. */
 function GoalProgress({ a, pct }: { a: AccountWithBalance; pct: number }) {
   const theme = useTheme();
+  const { mask } = useMoneyMask();
   const reached = pct >= 100;
   return (
     <View style={{ gap: 3 }}>
       <ThemedText numberOfLines={1} style={{ fontSize: 13, color: theme.colors.textMuted }}>
-        {reached ? t.accounts.goalReached : `${pct} %`} · {t.accounts.goal} {formatMoney(a.goalAmount ?? 0, a.currency)}
+        {reached ? t.accounts.goalReached : `${pct} %`} · {t.accounts.goal} {mask(formatMoney(a.goalAmount ?? 0, a.currency))}
         {a.includeInTotal ? '' : ` · ${t.accounts.notInTotal}`}
       </ThemedText>
       <View style={{ height: 6, borderRadius: 3, backgroundColor: theme.colors.surface2, overflow: 'hidden' }}>
@@ -55,6 +57,7 @@ function GoalProgress({ a, pct }: { a: AccountWithBalance; pct: number }) {
 function AccountRow({ a, onPress, interest }: { a: AccountWithBalance; onPress?: () => void; interest?: string | null }) {
   const theme = useTheme();
   const pct = a.type === 'savings' ? goalProgress(a.balance, a.goalAmount) : null;
+  const { mask } = useMoneyMask();
   return (
     <Pressable
       onPress={onPress ?? (() => router.push({ pathname: '/account/[id]', params: { id: a.id } }))}
@@ -66,7 +69,7 @@ function AccountRow({ a, onPress, interest }: { a: AccountWithBalance; onPress?:
       <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
         <ThemedText numberOfLines={1} style={{ fontSize: 15, fontWeight: '500' }}>{a.name}</ThemedText>
         {pct === null ? (
-          <ThemedText numberOfLines={1} style={{ fontSize: 13, color: theme.colors.textMuted }}>{subtitle(a)}</ThemedText>
+          <ThemedText numberOfLines={1} style={{ fontSize: 13, color: theme.colors.textMuted }}>{subtitle(a, mask)}</ThemedText>
         ) : (
           <GoalProgress a={a} pct={pct} />
         )}
@@ -74,7 +77,7 @@ function AccountRow({ a, onPress, interest }: { a: AccountWithBalance; onPress?:
       </View>
       <View style={{ alignItems: 'flex-end' }}>
         <ThemedText style={{ fontSize: 16, fontWeight: '600', color: a.balance < 0 ? theme.colors.expense : theme.colors.text }}>
-          {a.balance < 0 ? '−' : ''}{formatNumber(toMajor(Math.abs(a.balance)))}
+          {mask((a.balance < 0 ? '−' : '') + formatNumber(toMajor(Math.abs(a.balance))))}
         </ThemedText>
         <ThemedText style={{ fontSize: 12, color: theme.colors.textMuted }}>{CURRENCY_INFO[a.currency].symbol}</ThemedText>
       </View>
@@ -133,6 +136,7 @@ export function AccountsList() {
   const rates = useRates();
   const { data: all } = useDbQuery(() => accountsRepository.listWithBalances());
   const { map: interestMap } = useInterest();
+  const { mask } = useMoneyMask();
   const [showArchive, setShowArchive] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -175,11 +179,11 @@ export function AccountsList() {
           <Card key={type}>
             <CardHeader
               title={title}
-              right={list.some((a) => a.includeInTotal) ? formatNumber(toMajor(sum.total)) : t.accounts.notInTotal}
+              right={list.some((a) => a.includeInTotal) ? mask(formatNumber(toMajor(sum.total))) : t.accounts.notInTotal}
               rightColor={!list.some((a) => a.includeInTotal) ? theme.colors.textMuted : sum.total < 0 ? theme.colors.expense : theme.colors.text}
             />
             {list.map((a) => (
-              <AccountRow key={a.id} a={a} onPress={() => setSelectedId(a.id)} interest={interestLine(a, interestMap[a.id])} />
+              <AccountRow key={a.id} a={a} onPress={() => setSelectedId(a.id)} interest={interestLine(a, interestMap[a.id], mask)} />
             ))}
           </Card>
         );
