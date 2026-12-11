@@ -4,6 +4,7 @@ import type { Category } from '@/db/schema';
 import { computeFinances } from '@/domain/finances';
 import {
   capitalHistory,
+  capitalSince,
   categoryTree,
   compareCategories,
   comparisonWindows,
@@ -73,17 +74,21 @@ export function useAnalytics() {
 
     const spentByCat = new Map<string, number>();
     for (const n of categoryTree(allTx, 'expense', m, monthRange(month))) spentByCat.set(n.id, n.value);
-    const plans = planFact(spentByCat, limits, monthShare(month, today));
+    const expenseIds = new Set(categories.filter((c) => c.kind === 'expense').map((c) => c.id));
+    const plans = planFact(spentByCat, limits, monthShare(month, today), expenseIds);
     const planTotal = plans.reduce((s, p) => s + p.plan, 0);
 
     const live = accounts.filter((a) => !a.archived);
-    const capital = capitalHistory(live, allTx, months12, m);
-    const fin = computeFinances(
-      live,
-      debts.filter((d) => d.includeInFinances).map((d) => ({ direction: d.direction, remaining: d.amount - d.repaidAmount, currency: d.currency })),
-      main,
-      rates,
-    );
+    const personal = debts
+      .filter((d) => d.includeInFinances)
+      .map((d) => {
+        const linked = allTx.filter((tx) => tx.debtId === d.id).map((tx) => tx.date);
+        const since = [d.createdAt.slice(0, 10), ...linked].sort()[0]!;
+        return { id: d.id, direction: d.direction, remaining: d.amount - d.repaidAmount, currency: d.currency, since };
+      });
+    const firstDate = allTx.reduce<string | null>((min, tx) => (min == null || tx.date < min ? tx.date : min), null);
+    const capital = capitalSince(capitalHistory(live, allTx, months12, m, personal), firstDate);
+    const fin = computeFinances(live, personal, main, rates);
 
     const calEnd = period.to && period.to < today ? period.to : today;
     const calendar = dailyExpenses(txs, m, { from: addDays(calEnd, -CALENDAR_WEEKS * 7), to: calEnd });

@@ -3,7 +3,7 @@ import type { Minor } from './money';
 import { addDays, monthOf, monthRange, shiftPeriod, type Period } from './period';
 import { convert, type RateTable } from './rates';
 import { shiftMonth } from './budget';
-import type { TransactionType } from './types';
+import type { DebtDirection, TransactionType } from './types';
 
 /** Fields of an operation the analytics need. */
 export interface AnTx {
@@ -17,6 +17,8 @@ export interface AnTx {
   currency: CurrencyCode;
   accountAmount: Minor | null;
   toAmount: Minor | null;
+  /** Personal debt the operation issues or repays (debt_in / debt_out only). */
+  debtId?: string | null;
 }
 
 export interface Money {
@@ -210,10 +212,11 @@ export function monthShare(month: string, today: string): number {
 }
 
 /** Expense categories with a plan: spent so far and whether they run ahead of the plan. */
-export function planFact(spent: Map<string, Minor>, limits: Map<string, Minor>, share: number): PlanRow[] {
+export function planFact(spent: Map<string, Minor>, limits: Map<string, Minor>, share: number, expenseIds?: Set<string>): PlanRow[] {
   const out: PlanRow[] = [];
   for (const [id, plan] of limits) {
-    if (id.startsWith('a:') || plan <= 0) continue;
+    // Savings deposits («a:») and expected income are plans too, but not spending limits.
+    if (id.startsWith('a:') || plan <= 0 || (expenseIds && !expenseIds.has(id))) continue;
     const s = spent.get(id) ?? 0;
     const status: PlanStatus = s > plan ? 'over' : share < 1 && s > plan * share * 1.1 ? 'fast' : 'ok';
     out.push({ categoryId: id, spent: s, plan, status });
@@ -242,31 +245,78 @@ export function accountMovement(tx: Pick<AnTx, 'type' | 'accountId' | 'toAccount
  * Account balances at the end of each month, rebuilt backwards from today's balances and
  * converted at today's rates. Positive balances are assets, negative ones (credits) debts.
  */
+export interface CapitalDebt {
+  id: string;
+  direction: DebtDirection;
+  /** Unpaid remainder today, in the debt's currency. */
+  remaining: Minor;
+  currency: CurrencyCode;
+  /** ISO date the debt was recorded; it does not count before that. */
+  since: string;
+}
+
+/**
+ * Change of a personal debt's remainder made by one of its operations:
+ * lending (debt_out) or borrowing (debt_in) raises it, the money coming back lowers it.
+ */
+function debtMovement(tx: Pick<AnTx, 'type' | 'amount'>, direction: DebtDirection): Minor {
+  const raises = direction === 'owed_to_me' ? tx.type === 'debt_out' : tx.type === 'debt_in';
+  return raises ? tx.amount : -tx.amount;
+}
+
+/**
+ * Account balances at the end of each month, rebuilt backwards from today's balances and
+ * converted at today's rates. Positive balances are assets, negative ones (credits) debts.
+ * Personal debts counted in «Мои финансы» are added the same way («мне должны» to assets,
+ * «я должна» to debts), so the last point equals the capital shown in the KPI.
+ */
 export function capitalHistory(
   accounts: { id: string; currency: CurrencyCode; balance: Minor }[],
   txs: AnTx[],
   months: string[],
   m: Money,
+  personalDebts: CapitalDebt[] = [],
 ): CapitalPoint[] {
   const ends = months.map((mo) => monthRange(mo).to);
   return months.map((month, i) => {
+    const end = ends[i]!;
     let assets = 0;
     let debts = 0;
     for (const a of accounts) {
       let bal = a.balance;
-      for (const tx of txs) if (tx.date > ends[i]!) bal -= accountMovement(tx, a.id);
+      for (const tx of txs) if (tx.date > end) bal -= accountMovement(tx, a.id);
       const v = convert(m.rates, bal, a.currency, m.main) ?? 0;
       if (v >= 0) assets += v;
       else debts -= v;
+    }
+    for (const d of personalDebts) {
+      if (d.since > end) continue;
+      let left = d.remaining;
+      for (const tx of txs) if (tx.debtId === d.id && tx.date > end) left -= debtMovement(tx, d.direction);
+      if (left <= 0) continue;
+      const v = convert(m.rates, left, d.currency, m.main) ?? 0;
+      if (d.direction === 'owed_to_me') assets += v;
+      else debts += v;
     }
     return { month, assets, debts };
   });
 }
 
-/** Expenses per day (ISO date → sum in the main currency). */
-export function dailyExpenses(txs: AnTx[], m: Money, r: DateRange): Map<string, Minor> {
+/**
+ * Drops the months before the first operation: before it the history only repeats the starting
+ * balances. Keeps at least the last point.
+ */
+export function capitalSince(points: CapitalPoint[], firstDate: string | null): CapitalPoint[] {
+  if (!firstDate) return points.slice(-1);
+  const first = firstDate.slice(0, 7);
+  const out = points.filter((p) => p.month >= first);
+  return out.length > 0 ? out : points.slice(-1);
+}
+
+/** Expenses (or, with type 'income', income) per day: ISO date → sum in the main currency. */
+export function dailyExpenses(txs: AnTx[], m: Money, r: DateRange, type: 'expense' | 'income' = 'expense'): Map<string, Minor> {
   const map = new Map<string, Minor>();
-  for (const tx of txs) if (tx.type === 'expense' && within(tx.date, r)) map.set(tx.date, (map.get(tx.date) ?? 0) + inMain(tx, m));
+  for (const tx of txs) if (tx.type === type && within(tx.date, r)) map.set(tx.date, (map.get(tx.date) ?? 0) + inMain(tx, m));
   return map;
 }
 
