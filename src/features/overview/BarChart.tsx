@@ -5,10 +5,16 @@ import { formatMoney } from '@/domain/money';
 import type { Bucket } from '@/domain/overview';
 import { useTheme } from '@/theme';
 
-const HEIGHT = 140;
-
 /** Stacked bar chart: one bar per bucket, split by category color. */
-export function BarChart({ buckets, colorOf }: { buckets: Bucket[]; colorOf: (categoryId: string) => string }) {
+export function BarChart({
+  buckets,
+  colorOf,
+  height: HEIGHT = 140,
+}: {
+  buckets: Bucket[];
+  colorOf: (categoryId: string) => string;
+  height?: number;
+}) {
   const theme = useTheme();
   const max = Math.max(...buckets.map((b) => b.total), 1);
   const gap = buckets.length > 20 ? 1 : 3;

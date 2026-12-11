@@ -1,7 +1,7 @@
 import { Children, type ReactNode } from 'react';
 import { View } from 'react-native';
 
-import { EmptyState, PeriodSwitcher, ThemedText } from '@/components';
+import { Donut, EmptyState, PeriodSwitcher, ThemedText } from '@/components';
 import { changePercent, monthShare } from '@/domain/analytics';
 import { formatMoneyWhole } from '@/domain/money';
 import type { PeriodKind } from '@/domain/period';
@@ -12,6 +12,7 @@ import { CALENDAR_WEEKS, useAnalytics } from '../useAnalytics';
 import { CategoryTiles, CompareTable, PlanFact } from './Categories';
 import { CapitalChart, MonthsChart, PaceChart } from './FlowCharts';
 import { useWidth } from './Panel';
+import { PhoneCharts } from './PhoneCharts';
 import { SpendCalendar } from './SpendCalendar';
 
 const GAP = 16;
@@ -32,13 +33,16 @@ function Row({ wide, flex, children }: { wide: boolean; flex: number[]; children
 type PrevForms = { vs: string; with: string; in: string };
 const PREV: Partial<Record<PeriodKind, PrevForms>> = t.overview.dash.prev;
 
-function Kpi({ label, value, color, sub }: { label: string; value: string; color?: string; sub?: ReactNode }) {
+function Kpi({ label, value, color, sub, aside }: { label: string; value: string; color?: string; sub?: ReactNode; aside?: ReactNode }) {
   const theme = useTheme();
   return (
-    <View style={{ flex: 1, minWidth: 220, backgroundColor: theme.colors.surface, borderRadius: theme.radius.card, paddingVertical: 16, paddingHorizontal: 20, gap: 4 }}>
-      <ThemedText variant="caption">{label}</ThemedText>
-      <ThemedText numberOfLines={1} style={{ fontSize: 26, fontWeight: '600', letterSpacing: -0.5, color: color ?? theme.colors.text }}>{value}</ThemedText>
-      {sub ? <ThemedText variant="caption">{sub}</ThemedText> : null}
+    <View style={{ flex: 1, minWidth: 220, flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: theme.colors.surface, borderRadius: theme.radius.card, paddingVertical: 16, paddingHorizontal: 20 }}>
+      {aside}
+      <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+        <ThemedText variant="caption">{label}</ThemedText>
+        <ThemedText numberOfLines={1} style={{ fontSize: 26, fontWeight: '600', letterSpacing: -0.5, color: color ?? theme.colors.text }}>{value}</ThemedText>
+        {sub ? <ThemedText variant="caption">{sub}</ThemedText> : null}
+      </View>
     </View>
   );
 }
@@ -94,6 +98,16 @@ export function OverviewDashboard() {
         <Kpi
           label={t.overview.kept}
           value={kept == null ? '—' : `${kept} %`}
+          aside={
+            <Donut
+              size={56}
+              stroke={7}
+              segments={[
+                { value: Math.min(kept ?? 0, 100), color: theme.colors.income },
+                { value: 100 - Math.min(kept ?? 0, 100), color: theme.colors.surface2 },
+              ]}
+            />
+          }
           sub={
             formatMoneyWhole(a.income - a.expense, a.main) +
             (prevKept != null && prev ? ' · ' + fmt(t.overview.dash.keptBefore, { pct: prevKept, when: prev.in }) : '')
@@ -123,6 +137,7 @@ export function OverviewDashboard() {
             <MonthsChart flow={a.flow} main={a.main} today={a.today} />
             <PaceChart pace={a.pace} plan={a.planTotal} month={a.month} main={a.main} />
           </Row>
+          <PhoneCharts wide={wide} gap={GAP} />
           <Row wide={wide} flex={[7, 5]}>
             <CategoryTiles tree={a.tree} categoryById={a.categoryById} main={a.main} />
             <CompareTable rows={a.prev ? a.compare : null} categoryById={a.categoryById} main={a.main} title={prev ? fmt(t.overview.dash.compare, { with: prev.with }) : t.overview.dash.compareTitle} />
