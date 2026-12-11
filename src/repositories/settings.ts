@@ -4,6 +4,7 @@ import { db } from '@/db/client';
 import { settings } from '@/db/schema';
 import type { CurrencyCode } from '@/domain/currency';
 import type { NumberFormat } from '@/domain/money';
+import type { PinFailures } from '@/domain/pinLockout';
 import type { AccountInterestMap, InterestHandled } from '@/domain/interest';
 import type { RegularHandled, RegularPayment } from '@/domain/regular';
 import type { StartScreen, ThemePreference } from '@/domain/types';
@@ -20,6 +21,8 @@ export interface SettingsMap {
   lastBackupAt: string | null;
   /** "salt:sha256(salt + pin)", null when the PIN lock is off. */
   pin: string | null;
+  /** Wrong PIN attempts in a row and the pause after them (device-bound, never synced or exported). */
+  pinFailures: PinFailures;
   /** Spreadsheet the backups go to (device-bound, not exported). */
   backupSpreadsheetId: string | null;
   /** Day of month (1–28) the "month" period and budget start on. */

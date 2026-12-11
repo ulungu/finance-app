@@ -45,5 +45,7 @@ Site URL не меняйте. В Google Cloud адрес сайта добавл
 ## Для разработки
 
 - `npm run build:web` собирает сайт в `dist/`; `npm run serve:web` показывает его на <http://localhost:8090>, как на хостинге.
-- Чтобы входить через Google с локального сайта, добавьте в Redirect URLs ещё `http://localhost:8081/**` и `http://localhost:8090/**`.
-- Заголовки COOP/COEP (без них SQLite в браузере не работает) задаёт файл `public/_headers`.
+- Чтобы входить через Google с локального сайта, добавьте в Redirect URLs ещё `http://localhost:8081/**` и `http://localhost:8090/**` (после проверки лучше убрать).
+- Заголовки сайта задаёт файл `public/_headers`: COOP/COEP (без них SQLite в браузере не работает) и защитные
+  (Content-Security-Policy, запрет показа в чужих фреймах и др.). В CSP прописан адрес Supabase: если проект
+  Supabase сменится, поменяйте адрес и там, иначе сайт не сможет до него достучаться.

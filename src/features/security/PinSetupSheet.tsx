@@ -3,8 +3,8 @@ import { Modal, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PinPad, ThemedText } from '@/components';
-import { t } from '@/i18n';
-import { PIN_LENGTH, pinService } from '@/services/security/pinService';
+import { fmt, t } from '@/i18n';
+import { PIN_LENGTH, pinService, waitText } from '@/services/security/pinService';
 import { useTheme } from '@/theme';
 
 export type PinFlow = 'enable' | 'change' | 'disable';
@@ -29,8 +29,9 @@ export function PinSetupSheet({ flow, onDone, onClose }: { flow: PinFlow; onDone
 
   async function complete(pin: string) {
     if (step === 'current') {
-      if (!(await pinService.verify(pin))) {
-        setError(s.wrongPin);
+      const check = await pinService.verify(pin);
+      if (!check.ok) {
+        setError(check.waitMs > 0 ? fmt(s.tooManyAttempts, { time: waitText(check.waitMs) }) : s.wrongPin);
         setValue('');
         return;
       }

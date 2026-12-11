@@ -3,8 +3,8 @@ import { AppState, Modal, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PinPad } from '@/components';
-import { t } from '@/i18n';
-import { PIN_LENGTH, pinService } from '@/services/security/pinService';
+import { fmt, t } from '@/i18n';
+import { PIN_LENGTH, pinService, waitText } from '@/services/security/pinService';
 import { useTheme } from '@/theme';
 
 /** After this long in the background the app asks for the PIN again. */
@@ -47,9 +47,9 @@ function LockScreen({ onUnlock }: { onUnlock: () => void }) {
             setError(undefined);
           }}
           onComplete={(pin) => {
-            void pinService.verify(pin).then((ok) => {
+            void pinService.verify(pin).then(({ ok, waitMs }) => {
               if (ok) return onUnlock();
-              setError(t.security.wrongPin);
+              setError(waitMs > 0 ? fmt(t.security.tooManyAttempts, { time: waitText(waitMs) }) : t.security.wrongPin);
               setValue('');
             });
           }}

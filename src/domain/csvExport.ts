@@ -22,6 +22,14 @@ function cell(v: string): string {
   return /[";\r\n]/.test(v) || /^\s|\s$/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
 }
 
+/**
+ * Text typed by the person (note, names). Excel runs a cell that starts with = + - @ as a formula, so a
+ * note like «=HYPERLINK(...)» could act when the file is opened: such text gets a leading apostrophe.
+ */
+export function safeText(v: string): string {
+  return /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
+}
+
 /** 123456 → "1234,56", −5000 → "-50" (no digit grouping: Excel must read it as a number). */
 export function excelNumber(minor: Minor): string {
   const sign = minor < 0 ? '-' : '';
@@ -40,7 +48,9 @@ export function buildCsv(headers: readonly string[], rows: ExportRow[]): string 
   const lines = [headers.map(cell).join(';')];
   for (const r of rows) {
     lines.push(
-      [excelDate(r.date), r.type, r.category, r.subcategory, r.account, excelNumber(r.amount), r.currency, r.note].map(cell).join(';'),
+      [excelDate(r.date), r.type, safeText(r.category), safeText(r.subcategory), safeText(r.account), excelNumber(r.amount), r.currency, safeText(r.note)]
+        .map(cell)
+        .join(';'),
     );
   }
   return BOM + lines.join('\r\n') + '\r\n';
