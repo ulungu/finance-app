@@ -14,6 +14,8 @@ import { t } from '@/i18n';
 export default function NewTransactionScreen() {
   const p = useLocalSearchParams<{ type?: string; categoryId?: string; accountId?: string; id?: string }>();
   const wide = useIsWide();
+  // Opened by a direct link there is no history to go back to: fall back to the operations list.
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/transactions'));
   const type: EntryType = p.type === 'income' || p.type === 'transfer' ? p.type : 'expense';
   const editor = (
     <TransactionEditor
@@ -23,7 +25,8 @@ export default function NewTransactionScreen() {
       initialCategoryId={p.categoryId}
       initialAccountId={p.accountId}
       inline={wide}
-      onClose={wide ? () => router.back() : undefined}
+      onSaved={close}
+      onClose={wide ? close : undefined}
     />
   );
   if (!wide) return editor;

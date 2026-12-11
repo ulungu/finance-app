@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Alert, type GestureResponderEvent, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { anchorOf, Button, DatePickerSheet, EmptyState, Keypad, PickerSheet, lineIcon, SheetGrabber, ThemedText, type Anchor, type PickerItem } from '@/components';
+import { anchorOf, Button, SegmentedControl, DatePickerSheet, EmptyState, Keypad, PickerSheet, lineIcon, SheetGrabber, ThemedText, type Anchor, type PickerItem } from '@/components';
 import { evaluate, exprFromAmount, hasOperator, pressKey, type CalcKey } from '@/domain/calculator';
 import { CURRENCY_INFO } from '@/domain/currency';
 import { formatMoney, formatNumber, parseAmount, toMajor, toMinor, type Minor } from '@/domain/money';
@@ -42,6 +42,8 @@ export interface TransactionEditorProps {
   /** Web: Esc closes the form (the window, or goes back from the page). */
   onClose?: () => void;
 }
+
+const TYPE_TABS = ['expense', 'income', 'transfer'] as const;
 
 type Picker = 'account' | 'toAccount' | 'category' | 'date' | null;
 
@@ -267,6 +269,19 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
     <View style={{ backgroundColor: inline ? 'transparent' : theme.colors.surface }}>
       {!inline && <SheetGrabber />}
       <View style={{ paddingHorizontal: inline ? 0 : 14, paddingTop: inline ? 0 : 4, gap: 8 }}>
+        {/* Web has no separate «Перевод» entry, so the type is picked here; picking a category still flips expense/income. */}
+        {web && (
+          <View style={{ marginBottom: -12 }}>
+            <SegmentedControl<EntryType>
+              segments={TYPE_TABS.map((v) => ({ value: v, label: tt.types[v] }))}
+              value={type}
+              onChange={(v) => {
+                setType(v);
+                setError(null);
+              }}
+            />
+          </View>
+        )}
         <View style={{ flexDirection: 'row', gap: 6 }}>
           {halves.map((h) => (
             <Pressable
