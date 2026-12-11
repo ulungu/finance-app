@@ -712,6 +712,13 @@ export const ru = {
   dateField: { none: 'Не указана', clear: 'Убрать дату' },
   picker: { search: 'Поиск…', nothing: 'Ничего не найдено' },
   datePicker: { prevMonth: 'Предыдущий месяц', nextMonth: 'Следующий месяц' },
+  /** Web: the database file can be open in one browser tab only. */
+  dbTab: {
+    waiting: 'Сайт открыт в другой вкладке, переношу данные сюда…',
+    busyTitle: 'Сайт уже открыт в другой вкладке',
+    busyText: 'Та вкладка не отпускает данные, возможно, браузер её усыпил. Откройте её или закройте, а потом нажмите «Повторить».',
+    retry: 'Повторить',
+  },
   common: { save: 'Сохранить', cancel: 'Отмена', delete: 'Удалить', archive: 'В архив', soon: 'Экран в разработке' },
 } as const;
 

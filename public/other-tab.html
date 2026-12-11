@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Финансы</title>
+<!--
+  The app sends a tab here when another tab of the site asks for the data: the browser lets only one
+  tab hold the database file, and leaving the app page is what frees it.
+-->
+<style>
+  :root { color-scheme: light dark; --bg: #EDF1F5; --text: #1B2733; --muted: #536273; --accent: #3A6795; --on: #fff; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #17212B; --text: #E9EEF4; --muted: #8FA1B5; --accent: #6AB2F2; --on: #0E1925; } }
+  html, body { height: 100%; margin: 0; }
+  body { display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box;
+    background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; text-align: center; }
+  main { max-width: 420px; }
+  h1 { font-size: 20px; font-weight: 600; margin: 0 0 12px; }
+  p { font-size: 15px; line-height: 1.45; color: var(--muted); margin: 0 0 24px; }
+  a { display: inline-block; padding: 12px 24px; border-radius: 22px; background: var(--accent); color: var(--on);
+    font-weight: 600; font-size: 15px; text-decoration: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Сайт открыт в другой вкладке</h1>
+  <p>Работать с данными можно в одной вкладке за раз, сейчас они открыты в другой. Чтобы вернуться сюда, нажмите кнопку: та вкладка уступит.</p>
+  <a href="/">Продолжить здесь</a>
+</main>
+</body>
+</html>

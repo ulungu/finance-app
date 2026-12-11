@@ -19,6 +19,15 @@ function openNow(): Db {
   return make(sqlite);
 }
 
+/**
+ * Web: the browser lets only one tab hold the database file (OPFS access handle).
+ * True when opening failed because another tab of the site still has it open.
+ */
+export function isDatabaseBusy(e: unknown): boolean {
+  const text = e instanceof Error ? `${e.name} ${e.message}` : String(e);
+  return /Access Handle|NoModificationAllowed|createSyncAccessHandle/i.test(text);
+}
+
 // On a phone the database opens at once. On the web the SQLite worker loads asynchronously,
 // so the database is opened by prepareDatabase() before anything renders (see DatabaseProvider).
 if (Platform.OS !== 'web') real = openNow();
