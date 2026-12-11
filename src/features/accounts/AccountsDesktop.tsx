@@ -8,6 +8,7 @@ import { ACCOUNT_GROUPS, goalEtaMonth, goalProgress } from '@/domain/accounts';
 import { MONTH_NAMES_PREP } from '@/domain/calendar';
 import { accountMovement, monthsEnding } from '@/domain/analytics';
 import { CURRENCY_INFO } from '@/domain/currency';
+import { interestGrowsAccount } from '@/domain/interest';
 import { formatMoney, type Minor } from '@/domain/money';
 import { monthOf, monthRange, toIsoDate } from '@/domain/period';
 import { useDbQuery } from '@/hooks';
@@ -17,6 +18,8 @@ import { categoriesRepository } from '@/repositories/categories';
 import { transactionsRepository } from '@/repositories/transactions';
 import { openEntry } from '@/state/entryModal';
 import { useTheme } from '@/theme';
+import { interestLine } from './AccountsList';
+import { useInterest } from './useInterest';
 import { DebtsView } from '../debts/DebtsView';
 import { FinancesView } from '../finances/FinancesView';
 import { monthShort, useWidth } from '../overview/dashboard/Panel';
@@ -80,6 +83,9 @@ function AccountDetail({ a }: { a: AccountWithBalance }) {
   const { data: txs } = useDbQuery(() => transactionsRepository.list({ accountId: a.id }), [a.id]);
   const { data: cats } = useDbQuery(() => categoriesRepository.listAll());
   const names = useMemo(() => new Map((cats ?? []).map((c) => [c.id, c.name])), [cats]);
+  const { map: interestMap } = useInterest();
+  const interestCfg = a.type === 'savings' ? interestMap[a.id] : undefined;
+  const interestText = interestLine(a, interestCfg);
 
   const info = useMemo(() => {
     const list = txs ?? [];
@@ -115,7 +121,7 @@ function AccountDetail({ a }: { a: AccountWithBalance }) {
   }, [txs, a.id, a.balance, names, from]);
 
   const pct = a.type === 'savings' ? goalProgress(a.balance, a.goalAmount) : null;
-  const eta = pct != null ? goalEtaMonth(a.balance, a.goalAmount, info.history, months[5]!) : null;
+  const eta = pct != null ? goalEtaMonth(a.balance, a.goalAmount, info.history, months[5]!, interestCfg) : null;
   const stat = (label: string, value: string, c?: string) => (
     <View style={{ flex: 1, backgroundColor: theme.colors.background, borderRadius: 14, padding: 10, paddingHorizontal: 12 }}>
       <ThemedText variant="caption">{label}</ThemedText>
@@ -140,6 +146,7 @@ function AccountDetail({ a }: { a: AccountWithBalance }) {
           {money(a.balance, a)}
         </ThemedText>
         <ThemedText variant="caption">{CURRENCY_INFO[a.currency].name}</ThemedText>
+        {interestText ? <ThemedText variant="caption" style={{ color: theme.colors.income, marginTop: 2 }}>{interestText}</ThemedText> : null}
       </View>
       {pct != null && (
         <View style={{ gap: 4 }}>
@@ -153,7 +160,7 @@ function AccountDetail({ a }: { a: AccountWithBalance }) {
             <ThemedText variant="caption" style={{ color: theme.colors.income }}>{t.accounts.goalReached}</ThemedText>
           ) : eta ? (
             <ThemedText variant="caption" style={{ color: theme.colors.text }}>
-              {t.accounts.goalEta.replace('{month}', `${MONTH_NAMES_PREP[Number(eta.slice(5)) - 1]} ${eta.slice(0, 4)}`)}
+              {(interestCfg && interestGrowsAccount(interestCfg) ? t.accounts.goalEtaInterest : t.accounts.goalEta).replace('{month}', `${MONTH_NAMES_PREP[Number(eta.slice(5)) - 1]} ${eta.slice(0, 4)}`)}
             </ThemedText>
           ) : null}
         </View>

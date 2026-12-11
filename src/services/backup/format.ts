@@ -45,6 +45,8 @@ export const PORTABLE_SETTINGS: Record<string, string> = {
   numberFormat: 'Формат чисел',
   regularPayments: 'Регулярные платежи',
   regularHandled: 'Регулярные платежи: учтённые месяцы',
+  accountInterest: 'Проценты по счетам',
+  interestHandled: 'Проценты: учтённые выплаты',
 };
 
 export const SHEETS = {
