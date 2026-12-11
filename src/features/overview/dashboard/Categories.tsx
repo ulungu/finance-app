@@ -173,9 +173,13 @@ export function CompareTable({
   title: string;
 }) {
   const theme = useTheme();
+  const [w, onLayout] = useWidth();
+  // On a phone-wide card the half-year trend would squeeze the names away.
+  const trend = w === 0 || w >= 420;
   const cell = { fontSize: 14 } as const;
   return (
     <Panel title={title} note={rows ? t.overview.dash.compareNote : undefined} style={{ flex: 1 }}>
+      <View onLayout={onLayout} style={{ marginBottom: -12 }} />
       {rows == null ? (
         <ThemedText variant="caption">{t.overview.dash.compareNone}</ThemedText>
       ) : rows.length === 0 ? (
@@ -186,7 +190,7 @@ export function CompareTable({
             <ThemedText variant="caption" style={{ flex: 1, fontSize: 12 }}>{t.overview.dash.colCategory}</ThemedText>
             <ThemedText variant="caption" style={{ width: 96, fontSize: 12, textAlign: 'right' }}>{t.overview.dash.colNow}</ThemedText>
             <ThemedText variant="caption" style={{ width: 70, fontSize: 12, textAlign: 'right' }}>{t.overview.dash.colChange}</ThemedText>
-            <ThemedText variant="caption" style={{ width: 80, fontSize: 12 }}>{t.overview.dash.colTrend}</ThemedText>
+            {trend && <ThemedText variant="caption" style={{ width: 80, fontSize: 12 }}>{t.overview.dash.colTrend}</ThemedText>}
           </View>
           {rows.slice(0, 7).map((r) => {
             const c = categoryById.get(r.categoryId);
@@ -207,9 +211,11 @@ export function CompareTable({
                 >
                   {ch == null ? t.overview.dash.new : ch === 0 ? '0 %' : `${ch > 0 ? '▲ +' : '▼ −'}${Math.abs(ch)} %`}
                 </ThemedText>
-                <View style={{ width: 80 }}>
-                  <Spark values={r.trend} color={color} />
-                </View>
+                {trend && (
+                  <View style={{ width: 80 }}>
+                    <Spark values={r.trend} color={color} />
+                  </View>
+                )}
               </View>
             );
           })}

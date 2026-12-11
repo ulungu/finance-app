@@ -46,9 +46,11 @@ function HoverColumns({ count, left, width, height, onHover }: { count: number; 
   );
 }
 
-export function MonthsChart({ flow, main, today }: { flow: MonthFlow[]; main: CurrencyCode; today: string }) {
+export function MonthsChart({ flow: all, main, today }: { flow: MonthFlow[]; main: CurrencyCode; today: string }) {
   const theme = useTheme();
   const [w, onLayout] = useWidth();
+  // A phone-wide card fits only half a year legibly.
+  const flow = w > 0 && w < 520 ? all.slice(-6) : all;
   const [hover, setHover] = useState<number | null>(null);
   const H = 250;
   const y0 = H - 40;
