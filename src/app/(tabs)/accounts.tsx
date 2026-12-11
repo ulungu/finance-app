@@ -6,12 +6,14 @@ import { AccountsDesktop } from '@/features/accounts/AccountsDesktop';
 import { AccountsList, DashedAddButton } from '@/features/accounts/AccountsList';
 import { DebtsView } from '@/features/debts/DebtsView';
 import { FinancesView } from '@/features/finances/FinancesView';
+import { PinGate } from '@/features/security/PinGate';
 import { useIsWide } from '@/hooks/useIsWide';
 import { t } from '@/i18n';
 
 type Sub = 'list' | 'finances' | 'debts';
 
-/** Счета: three sub-views (on a wide web window all three side by side) — list of accounts, «Мои финансы», «Долги». Dashed buttons add an account or a debt. */
+/** Счета: three sub-views (on a wide web window all three side by side) — list of accounts, «Мои финансы», «Долги». Dashed buttons add an account or a debt.
+ * On the phone with a PIN set, the section opens only after the PIN. */
 export default function AccountsScreen() {
   const [sub, setSub] = useState<Sub>('list');
   const wide = useIsWide();
@@ -22,6 +24,7 @@ export default function AccountsScreen() {
       </Screen>
     );
   return (
+    <PinGate hint={t.security.accountsHint}>
     <Screen>
       <SegmentedControl<Sub>
         value={sub}
@@ -41,5 +44,6 @@ export default function AccountsScreen() {
         </>
       )}
     </Screen>
+    </PinGate>
   );
 }
