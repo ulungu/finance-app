@@ -52,6 +52,18 @@ export function formatNumber(value: number, maxFraction = 2, format: NumberForma
   return sign + intText + (frac ? decimal + frac : '');
 }
 
+/**
+ * A number as the user is typing it on the keypad ("1234," / "1234,5" / "0,05"): digits grouped,
+ * but the decimal separator and the typed decimals are shown as they are, even with nothing after
+ * the separator yet. `typed` uses "," as the separator (calculator format).
+ */
+export function formatTyped(typed: string, format: NumberFormat = numberFormat): string {
+  const { group, decimal } = SEPARATORS[format];
+  const [intPart = '', frac] = typed.split(',');
+  const intText = (intPart || '0').replace(/\B(?=(\d{3})+(?!\d))/g, group);
+  return frac === undefined ? intText : intText + decimal + frac;
+}
+
 export function formatMoney(minor: Minor, currency?: CurrencyCode): string {
   const value = formatNumber(toMajor(minor));
   return currency ? `${value} ${CURRENCY_INFO[currency].symbol}` : value;

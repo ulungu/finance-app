@@ -4,8 +4,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Keypad, ThemedText } from '@/components';
 import { evaluate, exprFromAmount, hasOperator, pressKey } from '@/domain/calculator';
-import type { CurrencyCode } from '@/domain/currency';
-import { formatMoney, toMajor, toMinor, type Minor } from '@/domain/money';
+import { CURRENCY_INFO, type CurrencyCode } from '@/domain/currency';
+import { formatMoney, formatTyped, toMajor, toMinor, type Minor } from '@/domain/money';
 import { fmt, t } from '@/i18n';
 import { useTheme } from '@/theme';
 
@@ -27,7 +27,7 @@ export function BudgetSheet({
 }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const [expr, setExpr] = useState(initial > 0 ? exprFromAmount(toMajor(initial)) : '');
+  const [expr, setExpr] = useState(initial > 0 ? exprFromAmount(toMajor(initial)).replace(/,(\d)$/, ',$10') : '');
   const value = evaluate(expr);
   const invalid = value === null || value < 0;
 
@@ -50,7 +50,11 @@ export function BudgetSheet({
         <View style={{ alignItems: 'center', backgroundColor: theme.colors.surface, borderRadius: theme.radius.lg, padding: theme.spacing.lg }}>
           <ThemedText variant="caption">{caption}</ThemedText>
           <ThemedText style={{ fontSize: 30, fontWeight: '600', color: invalid ? theme.colors.expense : theme.colors.primary }}>
-            {invalid ? t.budget.sheetInvalid : formatMoney(toMinor(value), currency)}
+            {invalid
+              ? t.budget.sheetInvalid
+              : hasOperator(expr)
+                ? formatMoney(toMinor(value), currency)
+                : `${formatTyped(expr)} ${CURRENCY_INFO[currency].symbol}`}
           </ThemedText>
           {hasOperator(expr) && <ThemedText variant="caption">{expr}</ThemedText>}
         </View>

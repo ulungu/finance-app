@@ -1,13 +1,13 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, type GestureResponderEvent, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Alert, Animated, type GestureResponderEvent, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { anchorOf, Button, SegmentedControl, DatePickerSheet, EmptyState, Keypad, PickerSheet, lineIcon, SheetGrabber, ThemedText, type Anchor, type PickerItem } from '@/components';
 import { evaluate, exprFromAmount, hasOperator, pressKey, type CalcKey } from '@/domain/calculator';
 import { CURRENCY_INFO } from '@/domain/currency';
-import { formatMoney, formatNumber, parseAmount, toMajor, toMinor, type Minor } from '@/domain/money';
+import { formatMoney, formatNumber, formatTyped, parseAmount, toMajor, toMinor, type Minor } from '@/domain/money';
 import { humanDate, toIsoDate } from '@/domain/period';
 import { crossRate } from '@/domain/rates';
 import { buildTransaction, creditedAmount, isCrossCurrency, type DraftError } from '@/domain/transactionDraft';
@@ -99,7 +99,8 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
       setToAccountId(tx.toAccountId);
       setCategoryId(tx.categoryId);
       setSubcategoryId(tx.subcategoryId);
-      setExpr(exprFromAmount(toMajor(tx.amount)));
+      // Kopecks as two digits, the way amounts are shown everywhere: 1 310,30.
+      setExpr(exprFromAmount(toMajor(tx.amount)).replace(/,(\d)$/, ',$10'));
       setNote(tx.note ?? '');
       setDate(tx.date);
       if (tx.rate != null) setRateText(String(tx.rate).replace('.', ','));
@@ -362,8 +363,9 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 }}>
             <ThemedText style={{ fontSize: 38, lineHeight: 44, fontWeight: '600', letterSpacing: -1, color: ink }}>
-              {formatNumber(amountMajor)}
+              {hasOperator(expr) ? formatNumber(amountMajor) : formatTyped(expr)}
             </ThemedText>
+            {!hasOperator(expr) && <Caret color={ink} />}
             {account && (
               <View style={{ height: 30, paddingHorizontal: 10, borderRadius: 15, backgroundColor: theme.colors.surface, justifyContent: 'center' }}>
                 <ThemedText style={{ fontSize: 13, fontWeight: '600' }}>{CURRENCY_INFO[account.currency].symbol}</ThemedText>
@@ -513,4 +515,20 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
       />
     </View>
   );
+}
+
+/** Thin blinking bar after the typed amount, so it is clear where the next digit goes. */
+function Caret({ color }: { color: string }) {
+  const [opacity] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    const blink = Animated.loop(
+      Animated.sequence([
+        Animated.timing(opacity, { toValue: 0, duration: 0, delay: 530, useNativeDriver: Platform.OS !== 'web' }),
+        Animated.timing(opacity, { toValue: 1, duration: 0, delay: 530, useNativeDriver: Platform.OS !== 'web' }),
+      ]),
+    );
+    blink.start();
+    return () => blink.stop();
+  }, [opacity]);
+  return <Animated.View style={{ width: 2, height: 34, marginLeft: -4, borderRadius: 1, backgroundColor: color, opacity }} />;
 }
