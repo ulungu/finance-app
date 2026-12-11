@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PinPad, ThemedText } from '@/components';
 import { settingsRepository } from '@/repositories/settings';
 import { fmt, t } from '@/i18n';
+import { useBiometricUnlock } from '@/features/security/useBiometricUnlock';
 import { PIN_LENGTH, pinService, waitText } from '@/services/security/pinService';
 import { useTheme } from '@/theme';
 
@@ -35,6 +36,8 @@ function LockScreen({ onUnlock, onCancel, hint = t.security.lockHint }: { onUnlo
   const insets = useSafeAreaInsets();
   const [value, setValue] = useState('');
   const [error, setError] = useState<string | undefined>();
+  // The system dialog gets a title of its own when the lock opens the amounts, not the app.
+  const onBiometric = useBiometricUnlock(onUnlock, { reason: onCancel ? t.security.showAmounts : undefined });
 
   return (
     <Modal visible animationType={onCancel ? 'fade' : 'none'} statusBarTranslucent onRequestClose={() => onCancel?.()}>
@@ -52,6 +55,7 @@ function LockScreen({ onUnlock, onCancel, hint = t.security.lockHint }: { onUnlo
           title={t.security.enterPin}
           hint={hint}
           error={error}
+          onBiometric={onBiometric}
           value={value}
           length={PIN_LENGTH}
           onChange={(v) => {
