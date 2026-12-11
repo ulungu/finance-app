@@ -74,7 +74,7 @@ export function FinancesView() {
         {s.rows.map((r) => (
           <Row key={r.currency} label={r.currency} a={formatMoney(r.assets)} d={formatMoney(r.debts)} />
         ))}
-        <Row label="=" a={formatMoney(s.assets)} d={formatMoney(s.debts)} bold />
+        <Row label={t.finances.sum} a={formatMoney(s.assets)} d={formatMoney(s.debts)} bold />
         <View
           style={{
             flexDirection: 'row',

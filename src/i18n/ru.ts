@@ -479,6 +479,8 @@ export const ru = {
     assets: 'Активы',
     debts: 'Долги',
     total: 'Итого',
+    /** Row with assets and debts of all currencies, in the main one. */
+    sum: 'Всего',
     hint: 'Пересчёт в {main} по последнему курсу. Личные долги из вкладки «Долги» входят в активы и долги.',
     emptyTitle: 'Пока нечего показать',
     empty: 'Добавьте счета и долги, и здесь появится сводка: что у вас есть и сколько вы должны.',
@@ -615,6 +617,7 @@ export const ru = {
     today: 'Сегодня',
     spent: 'потрачено',
     legendSpent: 'Траты за день',
+    legendEarned: 'Доход за день',
     legendRegular: 'Регулярный платёж',
     legendIncome: 'Ожидаемый доход',
     legendDebt: 'Срок долга',

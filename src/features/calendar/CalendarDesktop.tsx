@@ -66,6 +66,7 @@ export function CalendarDesktop() {
     const to = `${month}-${String(daysInMonth(month)).padStart(2, '0')}`;
 
     const spent = dailyExpenses(txs as AnTx[], m, { from, to });
+    const earned = dailyExpenses(txs as AnTx[], m, { from, to }, 'income');
 
     // Items per day: regular payments and debt due dates.
     const items = new Map<string, DayItem[]>();
@@ -119,7 +120,7 @@ export function CalendarDesktop() {
       }
       forecast = { points: monthForecast({ month, today: lastActual, endOfDayBalance: endOfDay, avgDaily, planned }), avgDaily };
     }
-    return { spent, items, forecast };
+    return { spent, earned, items, forecast };
   }, [txs, accounts, debts, payments, handled, month, main, rates, today, thisMonth]);
 
   const weeks = monthGrid(month);
@@ -158,6 +159,7 @@ export function CalendarDesktop() {
               const inMonth = iso.startsWith(month);
               const isToday = iso === today;
               const spent = inMonth ? data?.spent.get(iso) ?? 0 : 0;
+              const earned = inMonth ? data?.earned.get(iso) ?? 0 : 0;
               const dayItems = inMonth ? data?.items.get(iso) ?? [] : [];
               return (
                 <View
@@ -179,6 +181,11 @@ export function CalendarDesktop() {
                   {spent > 0 && (
                     <ThemedText numberOfLines={1} style={{ fontSize: 12, color: theme.colors.expense, fontWeight: '600' }}>
                       −{formatMoneyWhole(spent)}
+                    </ThemedText>
+                  )}
+                  {earned > 0 && (
+                    <ThemedText numberOfLines={1} style={{ fontSize: 12, color: theme.colors.income, fontWeight: '600' }}>
+                      +{formatMoneyWhole(earned)}
                     </ThemedText>
                   )}
                   {dayItems.map((it) => {
@@ -301,6 +308,7 @@ function Legend() {
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 4 }}>
       {chip(c.legendSpent, theme.colors.expense)}
+      {chip(c.legendEarned, theme.colors.income)}
       {chip(c.legendRegular, theme.colors.expense)}
       {chip(c.legendIncome, theme.colors.income)}
       {chip(c.legendDebt, theme.colors.debt)}

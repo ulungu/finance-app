@@ -9,6 +9,7 @@ import { START_SCREENS, type StartScreen, type ThemePreference } from '@/domain/
 import { PinSetupSheet, type PinFlow } from '@/features/security/PinSetupSheet';
 import { RatesSection } from '@/features/settings/RatesSection';
 import { useMainCurrency } from '@/hooks';
+import { useIsWide } from '@/hooks/useIsWide';
 import { fmt, t } from '@/i18n';
 import { settingsRepository } from '@/repositories/settings';
 import { useLock } from '@/state/LockProvider';
@@ -60,6 +61,7 @@ function SettingsScreenBody() {
   const mainCurrency = useMainCurrency();
   const lock = useLock();
   const prefs = usePrefs();
+  const wide = useIsWide();
   const [pinFlow, setPinFlow] = useState<PinFlow | null>(null);
 
   function changeTheme(p: ThemePreference) {
@@ -95,7 +97,7 @@ function SettingsScreenBody() {
         <ChipGroup<StartScreen>
           value={prefs.startScreen}
           onChange={(v) => prefs.setPref('startScreen', v)}
-          options={START_SCREENS.map((v) => ({ value: v, label: t.settings.startScreens[v] }))}
+          options={START_SCREENS.filter((v) => !wide || v !== 'categories').map((v) => ({ value: v, label: t.settings.startScreens[v] }))}
         />
         <View style={{ height: theme.spacing.lg }} />
 
