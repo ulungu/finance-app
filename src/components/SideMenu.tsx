@@ -2,18 +2,21 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { router, type Href } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Animated, BackHandler, Easing, Modal, PanResponder, Pressable, TextInput, useWindowDimensions, View } from 'react-native';
+import { Animated, BackHandler, Easing, Image, Modal, PanResponder, Platform, Pressable, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { formatWhen } from '@/features/backup/when';
 import { useBackupNow } from '@/features/backup/useBackupActions';
 import { fmt, t } from '@/i18n';
+import { exportOperations } from '@/services/export/exportOperations';
+import { getFeedFilter } from '@/state/feedFilter';
+import { useFilters } from '@/state/FiltersProvider';
 import { useGoogle } from '@/state/GoogleProvider';
+import { showToast } from '@/state/toast';
 import { useSync } from '@/state/SyncProvider';
 import { useTheme } from '@/theme';
 import { Button } from './Button';
 import type { IconName } from './IconBadge';
-import { LineIcon } from './LineIcon';
 import { ThemedText } from './ThemedText';
 
 function MenuItem({
@@ -173,10 +176,22 @@ function CloudCard() {
           <ThemedText numberOfLines={2} style={{ fontSize: 12.5, color: failed ? theme.colors.expense : theme.colors.textMuted }}>{note ?? state.text}</ThemedText>
         </View>
       </Pressable>
+      <Pressable
+        onPress={() => void run(sync.syncNow)}
+        disabled={busy || state.kind === 'busy'}
+        accessibilityRole="button"
+        accessibilityLabel={t.menu.syncNow}
+        hitSlop={6}
+        style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' }}
+      >
+        <MaterialCommunityIcons name="refresh" size={20} color={theme.colors.primary} />
+      </Pressable>
       <Button kind="plain" title={t.menu.signOut} disabled={busy} onPress={() => void run(sync.signOut)} />
     </View>
   );
 }
+
+export const APP_ICON = require('../../assets/icon.png');
 
 /** Drawer width on a phone of the given width (84% of the screen, at most 360). */
 export function sideMenuWidth(screenWidth: number) {
@@ -198,6 +213,8 @@ export function SideMenu({ onClose, drag }: { onClose: () => void; drag?: Animat
   const google = useGoogle();
   const sync = useSync();
   const backupNow = useBackupNow();
+  const { period, accountId } = useFilters();
+  const web = Platform.OS === 'web';
   const name = google.user?.name ?? google.user?.email ?? sync.user?.email ?? null;
   const letter = name?.trim().charAt(0).toUpperCase() ?? '';
   const sheetStatus = !google.user
@@ -216,6 +233,19 @@ export function SideMenu({ onClose, drag }: { onClose: () => void; drag?: Animat
   const close = () => {
     Animated.timing(slide, { toValue: 0, duration: 180, easing: Easing.in(Easing.cubic), useNativeDriver: true }).start(() => onClose());
   };
+
+  // Web: Esc closes the menu.
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopImmediatePropagation();
+        close();
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  });
 
   // Drawn without a Modal: the system Back button has to close it by hand.
   useEffect(() => {
@@ -297,14 +327,23 @@ export function SideMenu({ onClose, drag }: { onClose: () => void; drag?: Animat
           </MenuCard>
 
           <MenuItem icon="database-outline" title={t.menu.data} hint={t.menu.dataHint} onPress={() => go('/data')} />
+          {web && (
+            <MenuItem
+              icon="microsoft-excel"
+              title={t.menu.exportExcel}
+              hint={t.menu.exportExcelHint}
+              onPress={() => {
+                close();
+                void exportOperations(period, accountId, getFeedFilter()).then((m) => m && showToast(m));
+              }}
+            />
+          )}
           <MenuItem icon="cog-outline" title={t.menu.settings} onPress={() => go('/settings')} />
           <MenuItem icon="information-outline" title={t.menu.about} onPress={() => go('/about')} />
 
           <View style={{ flex: 1 }} />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 6 }}>
-            <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: theme.colors.primary, alignItems: 'center', justifyContent: 'center' }}>
-              <LineIcon name="logo" size={14} strokeWidth={2} color={theme.colors.onPrimary} />
-            </View>
+            <Image source={APP_ICON} style={{ width: 24, height: 24, borderRadius: 7 }} accessibilityIgnoresInvertColors />
             <ThemedText style={{ fontSize: 13, color: theme.colors.textMuted }}>{fmt(t.menu.version, { version: Constants.expoConfig?.version ?? '' })}</ThemedText>
           </View>
         </Animated.View>

@@ -13,13 +13,10 @@ import { useTheme } from '@/theme';
 import { AccountHeader } from './AccountHeader';
 import type { IconName } from './IconBadge';
 import { LineIcon, type LineIconName } from './LineIcon';
-import { SideMenu, syncState } from './SideMenu';
+import { APP_ICON, SideMenu, syncState } from './SideMenu';
 import { ThemedText } from './ThemedText';
 
 /** Round 44px icon button (header actions). */
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const APP_ICON = require('../../assets/icon.png');
-
 export function HeaderIconButton({ icon, onPress, active = false }: { icon: string; onPress: () => void; active?: boolean }) {
   const theme = useTheme();
   return (
@@ -224,13 +221,18 @@ export function WebTopBar({
         backgroundColor: theme.colors.background,
       }}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <Pressable
+        onPress={() => setMenuOpen(true)}
+        accessibilityRole="button"
+        accessibilityLabel={t.menu.openMenu}
+        style={({ hovered }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, marginLeft: -8, paddingVertical: 4, paddingLeft: 8, paddingRight: 12, borderRadius: 16, backgroundColor: hovered ? theme.colors.surface : undefined })}
+      >
         <Image source={APP_ICON} style={{ width: 36, height: 36, borderRadius: 10 }} accessibilityIgnoresInvertColors />
         <View>
           <ThemedText style={{ fontSize: 20, lineHeight: 22, fontWeight: '600', letterSpacing: -0.4 }}>Финансы</ThemedText>
           <SyncStatus />
         </View>
-      </View>
+      </Pressable>
       <View accessibilityRole="tablist" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, backgroundColor: theme.colors.surface, borderRadius: 22, padding: 4 }}>
         {tabs.map((tab) => {
           const on = tab.name === active;

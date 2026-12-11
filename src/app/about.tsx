@@ -4,8 +4,9 @@ import { View } from 'react-native';
 import { Card, IconBadge, Screen, ThemedText } from '@/components';
 import { fmt, t } from '@/i18n';
 import { useTheme } from '@/theme';
+import { WebModalFrame } from '@/components/WebModalFrame';
 
-export default function AboutScreen() {
+function AboutScreenBody() {
   const theme = useTheme();
   const version = Constants.expoConfig?.version ?? '1.0.0';
   return (
@@ -22,5 +23,14 @@ export default function AboutScreen() {
         </ThemedText>
       </Card>
     </Screen>
+  );
+}
+
+/** On a wide web window it opens as a compact window over the page (see WebModalFrame). */
+export default function AboutScreen() {
+  return (
+    <WebModalFrame title={t.about.title} width={560}>
+      <AboutScreenBody />
+    </WebModalFrame>
   );
 }

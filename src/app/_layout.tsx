@@ -80,9 +80,9 @@ function RootStack() {
         <Stack.Screen name="account/[id]" options={{ title: t.accounts.form.editTitle, ...formWindow }} />
         <Stack.Screen name="category/[id]" options={{ title: t.categories.form.editTitle, ...formWindow }} />
         <Stack.Screen name="debt/[id]" options={{ title: t.debts.form.title, ...formWindow }} />
-        <Stack.Screen name="settings" options={{ title: t.settings.title }} />
-        <Stack.Screen name="data" options={{ title: t.data.title }} />
-        <Stack.Screen name="about" options={{ title: t.about.title }} />
+        <Stack.Screen name="settings" options={{ title: t.settings.title, ...formWindow }} />
+        <Stack.Screen name="data" options={{ title: t.data.title, ...formWindow }} />
+        <Stack.Screen name="about" options={{ title: t.about.title, ...formWindow }} />
       </Stack>
       <ToastHost />
     </NavigationThemeProvider>

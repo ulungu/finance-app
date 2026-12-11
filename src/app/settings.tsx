@@ -14,6 +14,7 @@ import { settingsRepository } from '@/repositories/settings';
 import { useLock } from '@/state/LockProvider';
 import { usePrefs } from '@/state/PrefsProvider';
 import { useTheme, useThemeContext } from '@/theme';
+import { WebModalFrame } from '@/components/WebModalFrame';
 
 function DayStepper({ value, onChange }: { value: number; onChange: (day: number) => void }) {
   const theme = useTheme();
@@ -53,7 +54,7 @@ function DayStepper({ value, onChange }: { value: number; onChange: (day: number
   );
 }
 
-export default function SettingsScreen() {
+function SettingsScreenBody() {
   const theme = useTheme();
   const { preference, setPreference } = useThemeContext();
   const mainCurrency = useMainCurrency();
@@ -141,5 +142,14 @@ export default function SettingsScreen() {
         />
       )}
     </Screen>
+  );
+}
+
+/** On a wide web window it opens as a compact window over the page (see WebModalFrame). */
+export default function SettingsScreen() {
+  return (
+    <WebModalFrame title={t.settings.title} width={560}>
+      <SettingsScreenBody />
+    </WebModalFrame>
   );
 }

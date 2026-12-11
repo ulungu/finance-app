@@ -14,6 +14,7 @@ import type { ReadResult } from '@/services/backup/reader';
 import { backupService } from '@/services/backup/backupService';
 import { useGoogle } from '@/state/GoogleProvider';
 import { useTheme } from '@/theme';
+import { WebModalFrame } from '@/components/WebModalFrame';
 
 function GoogleSection() {
   const theme = useTheme();
@@ -124,7 +125,7 @@ function GoogleSection() {
 }
 
 /** «Данные»: where the data lives, what is stored, Google Sheets copy and restore. */
-export default function DataScreen() {
+function DataScreenBody() {
   const theme = useTheme();
   const { data: stats } = useDbQuery(() => dataStats());
   const d = t.data;
@@ -160,5 +161,14 @@ export default function DataScreen() {
         ))}
       </Card>
     </Screen>
+  );
+}
+
+/** On a wide web window it opens as a compact window over the page (see WebModalFrame). */
+export default function DataScreen() {
+  return (
+    <WebModalFrame title={t.data.title} width={560}>
+      <DataScreenBody />
+    </WebModalFrame>
   );
 }
