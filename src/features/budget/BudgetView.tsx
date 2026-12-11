@@ -5,7 +5,7 @@ import { Pressable, View } from 'react-native';
 
 import { Card, EmptyState, PeriodSwitcher, SegmentedControl, ThemedText, lineIcon } from '@/components';
 import { sumInCurrency } from '@/domain/accounts';
-import { progressPercent, type BudgetTarget } from '@/domain/budget';
+import { budgetTotals, progressPercent, type BudgetTarget } from '@/domain/budget';
 import { formatMoneyWhole, type Minor } from '@/domain/money';
 import { monthOf, monthRange, toIsoDate } from '@/domain/period';
 import { useDbQuery, useMainCurrency, useRates } from '@/hooks';
@@ -172,9 +172,7 @@ export function BudgetView() {
       : section === 'savings'
         ? savings.map((a) => ({ key: a.id, icon: a.icon, color: a.color, name: a.name, done: saved.get(a.id) ?? 0, plan: limit(`a:${a.id}`), onPress: () => edit({ accountId: a.id }, a.name, t.budget.sheetPlan, `a:${a.id}`), setPlan: (v: Minor) => void budgetsRepository.setLimit(month, { accountId: a.id }, v) }))
         : incomeCats.map((c) => ({ key: c.id, icon: c.icon, color: c.color, name: c.name, done: received.get(c.id) ?? 0, plan: limit(c.id), onPress: () => edit({ categoryId: c.id }, c.name, t.budget.sheetExpect, c.id), setPlan: (v: Minor) => void budgetsRepository.setLimit(month, { categoryId: c.id }, v) }));
-  const planTotal = rows.reduce((s, r) => s + r.plan, 0);
-  const doneTotal = rows.reduce((s, r) => s + r.done, 0);
-  const rest = planTotal - doneTotal;
+  const { plan: planTotal, done: doneTotal, rest } = budgetTotals(rows);
 
   // «До конца месяца N дней»: only while the month being shown is the current one.
   const todayIso = toIsoDate(new Date());

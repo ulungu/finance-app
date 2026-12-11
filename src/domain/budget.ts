@@ -47,3 +47,15 @@ export function shiftMonth(month: string, delta: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
+
+/**
+ * Header of a budget section («План / Потрачено / Можно ещё»). Only rows with a plan count towards
+ * the done total, so a single limit is compared with the spending in that category alone.
+ * With no plan at all the done total covers every row (nothing to compare it with).
+ */
+export function budgetTotals(rows: { plan: Minor; done: Minor }[]): { plan: Minor; done: Minor; rest: Minor } {
+  const planned = rows.filter((r) => r.plan > 0);
+  const plan = planned.reduce((s, r) => s + r.plan, 0);
+  const done = (planned.length > 0 ? planned : rows).reduce((s, r) => s + r.done, 0);
+  return { plan, done, rest: plan - done };
+}
