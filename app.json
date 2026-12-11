@@ -2,7 +2,7 @@
   "expo": {
     "name": "Финансы",
     "slug": "finance-app",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -28,6 +28,7 @@
       "@react-native-google-signin/google-signin",
       "expo-web-browser",
       "expo-updates",
+      "expo-local-authentication",
       [
         "expo-splash-screen",
         {
