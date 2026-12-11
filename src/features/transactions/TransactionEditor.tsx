@@ -278,6 +278,8 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
               onChange={(v) => {
                 setType(v);
                 setError(null);
+                // A focused tab would take Enter for itself (press again) instead of saving the operation.
+                (globalThis.document?.activeElement as HTMLElement | null | undefined)?.blur?.();
               }}
             />
           </View>
