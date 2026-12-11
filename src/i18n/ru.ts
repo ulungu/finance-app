@@ -505,6 +505,7 @@ export const ru = {
     exportExcel: 'Выгрузить в Excel',
     exportExcelHint: 'Операции выбранного периода, .csv для Excel',
     openMenu: 'Открыть меню',
+    openInBrowser: 'Открыть в браузере',
     guest: 'Гость',
     syncOff: 'Синхронизация выключена',
     syncedAt: 'Копия: {when}',

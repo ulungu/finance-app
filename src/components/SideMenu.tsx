@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { router, type Href } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Animated, BackHandler, Easing, Image, Modal, PanResponder, Platform, Pressable, TextInput, useWindowDimensions, View } from 'react-native';
+import { Animated, BackHandler, Easing, Image, Linking, Modal, PanResponder, Platform, Pressable, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { formatWhen } from '@/features/backup/when';
@@ -191,6 +191,9 @@ function CloudCard() {
   );
 }
 
+/** The web version of the app (Cloudflare, deployed from main). */
+const SITE_URL = 'https://finance-app.ulungu2005.workers.dev';
+
 export const APP_ICON = require('../../assets/icon.png');
 
 /** Drawer width on a phone of the given width (84% of the screen, at most 360). */
@@ -340,6 +343,17 @@ export function SideMenu({ onClose, drag }: { onClose: () => void; drag?: Animat
           )}
           <MenuItem icon="cog-outline" title={t.menu.settings} onPress={() => go('/settings')} />
           <MenuItem icon="information-outline" title={t.menu.about} onPress={() => go('/about')} />
+          {!web && (
+            <MenuItem
+              icon="open-in-new"
+              title={t.menu.openInBrowser}
+              hint={SITE_URL.replace('https://', '')}
+              onPress={() => {
+                close();
+                void Linking.openURL(SITE_URL);
+              }}
+            />
+          )}
 
           <View style={{ flex: 1 }} />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 6 }}>
