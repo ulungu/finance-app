@@ -8,6 +8,7 @@ export const LINE_ICONS = {
   budget: 'M12 3a9 9 0 1 0 9 9M12 7a5 5 0 1 0 5 5M12 12l7-7',
   overview: 'M4 20V10M10 20V4M16 20v-7M21 20H3',
   chevronDown: 'M6 9l6 6 6-6',
+  chevronUp: 'M6 15l6-6 6 6',
   chevronLeft: 'M15 5l-7 7 7 7',
   chevronRight: 'M9 5l7 7-7 7',
   plus: 'M12 5v14M5 12h14',

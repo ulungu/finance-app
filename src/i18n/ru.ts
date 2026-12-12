@@ -335,6 +335,7 @@ export const ru = {
       accounts: 'Счета',
       categories: 'Категории',
       budget: 'Бюджет',
+      calendar: 'Календарь',
     },
     numberFormat: 'Формат чисел',
   },
@@ -401,7 +402,7 @@ export const ru = {
     /** Web dashboard («Обзор» on a wide screen). */
     dash: {
       months: 'Доходы и расходы по месяцам',
-      monthsNote: 'цифра под месяцем — сколько отложено',
+      monthsNote: 'под месяцем: сколько отложено',
       monthsHover: '{month}: доход {income}, расход {expense}',
       pace: 'Темп трат',
       paceDays: '{n} из {total} дней',
@@ -484,7 +485,7 @@ export const ru = {
     debts: 'Долги',
     total: 'Итого',
     /** Row with assets and debts of all currencies, in the main one. */
-    sum: 'Всего',
+    sum: 'Всего в {main}',
     hint: 'Пересчёт в {main} по последнему курсу. Личные долги из вкладки «Долги» входят в активы и долги.',
     emptyTitle: 'Пока нечего показать',
     empty: 'Добавьте счета и долги, и здесь появится сводка: что у вас есть и сколько вы должны.',
@@ -676,6 +677,19 @@ export const ru = {
     toggleTheme: 'Тёмная / светлая тема',
     openCalendar: 'Календарь платежей',
     footer: '↑ ↓ — выбор · Enter — открыть · Esc — закрыть',
+  },
+  /** Web version, redesign 2026-12 (header, pages on a wide window, the operation window). */
+  web: {
+    search: 'Найти или записать',
+    newOperation: 'Новая операция',
+    avatarMenu: 'Меню: тема, скрыть суммы, синхронизация',
+    darkTheme: 'Тёмная тема',
+    hideAmounts: 'Скрыть суммы',
+    hideAmountsHint: 'Остатки счетов и доходы показываются точками',
+    prevPeriod: 'Предыдущий период',
+    nextPeriod: 'Следующий период',
+    periodMonth: 'Месяц',
+    periodYear: 'Год',
   },
   sync: {
     saved: 'Сохранено в облаке',

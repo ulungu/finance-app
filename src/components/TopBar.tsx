@@ -1,13 +1,12 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState, type ReactNode } from 'react';
-import { Image, Pressable, View, type GestureResponderEvent } from 'react-native';
+import { Image, Pressable, useWindowDimensions, View, type GestureResponderEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { t } from '@/i18n';
 import { useGoogle } from '@/state/GoogleProvider';
 import { openEntry } from '@/state/entryModal';
 import { openPalette } from '@/state/palette';
-import { useThemeToggle } from '@/state/useThemeToggle';
 import { useSync } from '@/state/SyncProvider';
 import { useLock } from '@/state/LockProvider';
 import { useTheme } from '@/theme';
@@ -155,34 +154,6 @@ export function TopBar({ right }: { right?: ReactNode }) {
   );
 }
 
-/** Header: a coloured dot and a short line about the cloud copy (green saved, amber waiting, grey signed out). */
-function SyncStatus() {
-  const theme = useTheme();
-  const sync = useSync();
-  if (!sync.configured) return null;
-  let color = theme.colors.textMuted;
-  let text: string = t.sync.signedOut;
-  if (sync.user) {
-    if (sync.status === 'error') {
-      color = theme.colors.expense;
-      text = t.sync.error;
-    } else if (sync.pending > 0 || sync.status === 'syncing') {
-      color = theme.colors.star;
-      text = sync.offline ? t.sync.offline : t.sync.pending;
-    } else {
-      color = theme.colors.income;
-      text = t.sync.saved;
-    }
-  }
-  return (
-    <View accessibilityLabel={text} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: color }} />
-      <ThemedText numberOfLines={1} style={{ fontSize: 11, color: theme.colors.textMuted }}>{text}</ThemedText>
-    </View>
-  );
-}
-
-/** Sun / moon button: switches the theme and saves it like the setting in «Настройки». */
 /**
  * Lock next to the avatar: open shows every amount, closed hides account amounts and incomes.
  * Opening asks for the PIN when one is set (phone only: the site has no PIN, so there it simply toggles).
@@ -200,22 +171,27 @@ function AmountsLockButton() {
   );
 }
 
-function ThemeToggleButton() {
+/** Same width as the page content under the header (web). */
+export const WEB_CONTENT_MAX = 1240;
+export const WEB_CONTENT_PAD = 32;
+
+/** Colour of the small dot on the avatar: green all saved, amber waiting, red error, grey no network. */
+function useSyncDot(): { color: string; label: string } | null {
   const theme = useTheme();
-  const { dark, toggle } = useThemeToggle();
-  return (
-    <Pressable
-      onPress={toggle}
-      accessibilityRole="button"
-      accessibilityLabel={dark ? t.sync.themeLight : t.sync.themeDark}
-      style={({ hovered }) => ({ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: hovered ? theme.colors.surface2 : theme.colors.surface })}
-    >
-      <MaterialCommunityIcons name={dark ? 'white-balance-sunny' : 'weather-night'} size={20} color={theme.colors.text} />
-    </Pressable>
-  );
+  const sync = useSync();
+  if (!sync.configured || !sync.user) return null;
+  const s = syncState(sync);
+  if (s.kind === 'error') return { color: theme.colors.expense, label: t.menu.syncError };
+  if (s.kind === 'offline') return { color: theme.colors.textMuted, label: t.menu.offline };
+  if (s.kind === 'busy') return { color: theme.colors.star, label: t.menu.syncing };
+  return { color: theme.colors.income, label: t.sync.saved };
 }
 
-/** Desktop header (style Б, web): logo, section pills, balance and the avatar. */
+/**
+ * Desktop header (web, ≥900 px): one row in the page's centred container. Left: icon, «Финансы», the sections;
+ * right: search («Найти или записать», Ctrl K), «Новая операция» and the avatar. The theme and the amounts lock
+ * live in the avatar menu; the dot on the avatar shows the sync state.
+ */
 export function WebTopBar({
   tabs,
   active,
@@ -226,84 +202,129 @@ export function WebTopBar({
   onTab: (name: string) => void;
 }) {
   const theme = useTheme();
+  const { width } = useWindowDimensions();
   const [menuOpen, setMenuOpen] = useState(false);
+  const google = useGoogle();
+  const sync = useSync();
+  const dot = useSyncDot();
+  const name = google.user?.name ?? google.user?.email ?? sync.user?.email ?? '';
+  const letter = name.trim().charAt(0).toUpperCase();
+  // Below ~1100 px the search keeps only its icon, so the row never wraps.
+  const compactSearch = width < 1100;
   return (
-    <View
-      style={{
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        columnGap: 28,
-        rowGap: 16,
-        paddingTop: 18,
-        paddingHorizontal: 28,
-        paddingBottom: 20,
-        backgroundColor: theme.colors.background,
-      }}
-    >
-      <Pressable
-        onPress={() => setMenuOpen(true)}
-        accessibilityRole="button"
-        accessibilityLabel={t.menu.openMenu}
-        style={({ hovered }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, marginLeft: -8, paddingVertical: 4, paddingLeft: 8, paddingRight: 12, borderRadius: 16, backgroundColor: hovered ? theme.colors.surface : undefined })}
-      >
-        <Image source={APP_ICON} style={{ width: 36, height: 36, borderRadius: 10 }} accessibilityIgnoresInvertColors />
-        <View>
-          <ThemedText style={{ fontSize: 20, lineHeight: 22, fontWeight: '600', letterSpacing: -0.4 }}>Финансы</ThemedText>
-          <SyncStatus />
-        </View>
-      </Pressable>
-      <View accessibilityRole="tablist" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, backgroundColor: theme.colors.surface, borderRadius: 22, padding: 4 }}>
-        {tabs.map((tab) => {
-          const on = tab.name === active;
-          return (
-            <Pressable
-              key={tab.name}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: on }}
-              onPress={() => onTab(tab.name)}
-              style={{ height: 40, paddingHorizontal: 16, borderRadius: 18, justifyContent: 'center', backgroundColor: on ? theme.colors.primarySoft : 'transparent' }}
-            >
-              <ThemedText style={{ fontSize: 15, fontWeight: '500', color: on ? theme.colors.primaryInk : theme.colors.textMuted }}>{tab.title}</ThemedText>
-            </Pressable>
-          );
-        })}
-      </View>
-      <View style={{ flex: 1 }} />
-      <Pressable
-        onPress={openPalette}
-        accessibilityRole="button"
-        accessibilityLabel={t.palette.open}
-        style={({ hovered }) => ({
-          height: 40,
-          minWidth: 150,
-          paddingLeft: 14,
-          paddingRight: 8,
-          borderRadius: 20,
+    <View style={{ backgroundColor: theme.colors.surface, borderBottomWidth: 1, borderBottomColor: theme.colors.border }}>
+      <View
+        style={{
+          width: '100%',
+          maxWidth: WEB_CONTENT_MAX,
+          alignSelf: 'center',
           flexDirection: 'row',
+          flexWrap: 'nowrap',
           alignItems: 'center',
-          gap: 8,
-          backgroundColor: hovered ? theme.colors.surface2 : theme.colors.surface,
-        })}
+          gap: 20,
+          paddingHorizontal: WEB_CONTENT_PAD,
+          paddingVertical: 12,
+        }}
       >
-        <MaterialCommunityIcons name="magnify" size={18} color={theme.colors.textMuted} />
-        <ThemedText style={{ flex: 1, fontSize: 14, color: theme.colors.textMuted }}>{t.palette.open}</ThemedText>
-        <View style={{ paddingHorizontal: 7, paddingVertical: 2, borderRadius: 7, backgroundColor: theme.colors.background }}>
-          <ThemedText style={{ fontSize: 11, color: theme.colors.textMuted }}>{t.palette.shortcut}</ThemedText>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 0 }}>
+          <Image source={APP_ICON} style={{ width: 34, height: 34, borderRadius: 10 }} accessibilityIgnoresInvertColors />
+          <ThemedText style={{ fontSize: 19, fontWeight: '600', letterSpacing: -0.4 }}>Финансы</ThemedText>
         </View>
-      </Pressable>
-      <Pressable
-        onPress={() => openEntry()}
-        accessibilityRole="button"
-        style={{ height: 40, paddingHorizontal: 18, borderRadius: 20, justifyContent: 'center', backgroundColor: theme.colors.primary }}
-      >
-        <ThemedText style={{ fontSize: 15, fontWeight: '600', color: theme.colors.onPrimary }}>{t.desk.addOperation}</ThemedText>
-      </Pressable>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <AccountHeader inline />
-        <ThemeToggleButton />
-        <AmountsLockButton />
-        <AvatarButton size={40} onPress={() => setMenuOpen(true)} />
+        <View accessibilityRole="tablist" style={{ flexDirection: 'row', gap: 2, flexShrink: 0 }}>
+          {tabs.map((tab) => {
+            const on = tab.name === active;
+            return (
+              <Pressable
+                key={tab.name}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: on }}
+                onPress={() => onTab(tab.name)}
+                style={({ hovered }) => ({
+                  height: 38,
+                  paddingHorizontal: 14,
+                  borderRadius: 19,
+                  justifyContent: 'center',
+                  backgroundColor: on ? theme.colors.primarySoft : hovered ? theme.colors.background : 'transparent',
+                })}
+              >
+                <ThemedText style={{ fontSize: 15, fontWeight: '500', color: on ? theme.colors.primaryInk : theme.colors.textMuted }}>{tab.title}</ThemedText>
+              </Pressable>
+            );
+          })}
+        </View>
+        <View style={{ flex: 1 }} />
+        <Pressable
+          onPress={openPalette}
+          accessibilityRole="button"
+          accessibilityLabel={t.web.search}
+          style={({ hovered }) => ({
+            height: 40,
+            width: compactSearch ? 40 : 240,
+            flexShrink: 1,
+            paddingLeft: compactSearch ? 0 : 14,
+            paddingRight: compactSearch ? 0 : 8,
+            borderRadius: 12,
+            borderWidth: 1,
+            borderColor: theme.colors.border,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: compactSearch ? 'center' : 'flex-start',
+            gap: 10,
+            backgroundColor: hovered ? theme.colors.surface2 : theme.colors.background,
+          })}
+        >
+          <MaterialCommunityIcons name="magnify" size={18} color={theme.colors.textMuted} />
+          {!compactSearch && (
+            <>
+              <ThemedText numberOfLines={1} style={{ flex: 1, fontSize: 14, color: theme.colors.textMuted }}>{t.web.search}</ThemedText>
+              <View style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: theme.colors.surface2 }}>
+                <ThemedText style={{ fontSize: 11, color: theme.colors.textMuted }}>Ctrl K</ThemedText>
+              </View>
+            </>
+          )}
+        </Pressable>
+        <Pressable
+          onPress={() => openEntry()}
+          accessibilityRole="button"
+          style={({ hovered }) => ({
+            height: 40,
+            paddingHorizontal: 18,
+            borderRadius: 12,
+            justifyContent: 'center',
+            flexShrink: 0,
+            backgroundColor: theme.colors.primary,
+            opacity: hovered ? 0.92 : 1,
+          })}
+        >
+          <ThemedText style={{ fontSize: 15, fontWeight: '600', color: theme.colors.onPrimary }}>{t.web.newOperation}</ThemedText>
+        </Pressable>
+        <Pressable
+          onPress={() => setMenuOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel={t.web.avatarMenu + (dot ? '. ' + dot.label : '')}
+          style={{ width: 40, height: 40, borderRadius: 20, flexShrink: 0, backgroundColor: theme.colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}
+        >
+          {letter ? (
+            <ThemedText style={{ fontSize: 16, fontWeight: '600', color: theme.colors.primaryInk }}>{letter}</ThemedText>
+          ) : (
+            <MaterialCommunityIcons name="account-outline" size={22} color={theme.colors.primaryInk} />
+          )}
+          {dot && (
+            <View
+              style={{
+                position: 'absolute',
+                right: 0,
+                bottom: 0,
+                width: 11,
+                height: 11,
+                borderRadius: 6,
+                borderWidth: 2,
+                borderColor: theme.colors.surface,
+                backgroundColor: dot.color,
+              }}
+            />
+          )}
+        </Pressable>
       </View>
       {menuOpen && <SideMenu onClose={() => setMenuOpen(false)} />}
     </View>

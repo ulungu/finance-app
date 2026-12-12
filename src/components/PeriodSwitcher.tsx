@@ -11,6 +11,7 @@ import { FormField } from './FormField';
 import { ListRow } from './ListRow';
 import { IconBadge } from './IconBadge';
 import { LineIcon } from './LineIcon';
+import { AccountHeader } from './AccountHeader';
 import { AdaptiveSheet, anchorOf, type Anchor } from './Popover';
 import { SquareIconButton } from './TopBar';
 import { ThemedText } from './ThemedText';
@@ -131,6 +132,99 @@ export function PeriodSwitcher({ extra, compact = false }: { extra?: ReactNode; 
           }}
         />
       )}
+    </View>
+  );
+}
+
+/** ‹ › of the web period row: 36 px squares on the card colour. */
+function ArrowButton({ dir, disabled, onPress }: { dir: -1 | 1; disabled: boolean; onPress: () => void }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={dir < 0 ? t.web.prevPeriod : t.web.nextPeriod}
+      style={({ hovered }) => ({
+        width: 36,
+        height: 36,
+        borderRadius: 10,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: hovered ? theme.colors.surface2 : theme.colors.surface,
+        opacity: disabled ? 0.35 : 1,
+      })}
+    >
+      <LineIcon name={dir < 0 ? 'chevronLeft' : 'chevronRight'} size={18} strokeWidth={2} color={theme.colors.textMuted} />
+    </Pressable>
+  );
+}
+
+/**
+ * Web period row (redesign): ‹ «Декабрь 2026» › (the title opens the period picker), an optional control after it
+ * (Месяц/Год, budget tabs), then on the right the page's own figures and «Все счета N PRB» (the account picker).
+ */
+export function WebPeriodBar({ middle, right, account = true }: { middle?: ReactNode; right?: ReactNode; account?: boolean }) {
+  const theme = useTheme();
+  const { period, setPeriod } = useFilters();
+  const [open, setOpen] = useState(false);
+  const [anchor, setAnchor] = useState<Anchor | null>(null);
+  const canShift = period.kind !== 'all' && period.kind !== 'range';
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 12, rowGap: 10, marginBottom: 20 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <ArrowButton dir={-1} disabled={!canShift} onPress={() => setPeriod(shiftPeriod(period, -1))} />
+        <Pressable
+          onPress={(e) => {
+            setAnchor(anchorOf(e));
+            setOpen(true);
+          }}
+          accessibilityRole="button"
+          accessibilityLabel={t.period.title}
+          style={({ hovered }) => ({ minWidth: 160, height: 36, paddingHorizontal: 8, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: hovered ? theme.colors.surface : undefined })}
+        >
+          <ThemedText role="heading" style={{ fontSize: 22, fontWeight: '600', letterSpacing: -0.3 }}>{periodLabel(period)}</ThemedText>
+        </Pressable>
+        <ArrowButton dir={1} disabled={!canShift} onPress={() => setPeriod(shiftPeriod(period, 1))} />
+      </View>
+      {middle}
+      <View style={{ flex: 1 }} />
+      {right}
+      {account && <AccountHeader inline />}
+      {open && (
+        <PeriodSheet
+          value={period}
+          anchor={anchor}
+          onClose={() => setOpen(false)}
+          onPick={(p) => {
+            setPeriod(p);
+            setOpen(false);
+          }}
+        />
+      )}
+    </View>
+  );
+}
+
+/** Small segmented control of the web period row (Месяц/Год, Расходы/Сбережения/Доходы). */
+export function WebSegmented<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
+  const theme = useTheme();
+  return (
+    <View accessibilityRole="tablist" style={{ flexDirection: 'row', backgroundColor: theme.colors.surface2, borderRadius: 10, padding: 3 }}>
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <Pressable
+            key={o.value}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            onPress={() => onChange(o.value)}
+            style={{ paddingVertical: 6, paddingHorizontal: 14, borderRadius: 8, backgroundColor: on ? theme.colors.surface : 'transparent' }}
+          >
+            <ThemedText style={{ fontSize: 13, fontWeight: on ? '600' : '400', color: on ? theme.colors.text : theme.colors.textMuted }}>{o.label}</ThemedText>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }

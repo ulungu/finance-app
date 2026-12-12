@@ -24,9 +24,9 @@ export function Screen({ children, scroll = true, wideMaxWidth = 760 }: { childr
     <ScrollView
       style={framed ? style : [styles.fill, style]}
       contentContainerStyle={{
-        paddingHorizontal: framed ? 18 : wide ? 28 : theme.spacing.md,
-        paddingTop: 4,
-        paddingBottom: 32,
+        paddingHorizontal: framed ? 18 : wide ? 32 : theme.spacing.md,
+        paddingTop: wide && !framed ? 24 : 4,
+        paddingBottom: wide && !framed ? 48 : 32,
         width: '100%',
         maxWidth: wide ? wideMaxWidth : undefined,
         alignSelf: 'center',

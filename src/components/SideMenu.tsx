@@ -14,6 +14,8 @@ import { useFilters } from '@/state/FiltersProvider';
 import { useGoogle } from '@/state/GoogleProvider';
 import { showToast } from '@/state/toast';
 import { useSync } from '@/state/SyncProvider';
+import { useLock } from '@/state/LockProvider';
+import { useThemeToggle } from '@/state/useThemeToggle';
 import { useTheme } from '@/theme';
 import { Button } from './Button';
 import type { IconName } from './IconBadge';
@@ -54,6 +56,28 @@ function MenuItem({
       <View style={{ flex: 1 }}>
         <ThemedText style={{ fontSize: 15, fontWeight: '500' }}>{title}</ThemedText>
         {hint ? <ThemedText style={{ fontSize: 12.5, color: theme.colors.textMuted }}>{hint}</ThemedText> : null}
+      </View>
+    </Pressable>
+  );
+}
+
+/** Web: a switch row in the avatar menu (dark theme, hide amounts). */
+function MenuToggle({ icon, title, hint, value, onToggle }: { icon: string; title: string; hint?: string; value: boolean; onToggle: () => void }) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      onPress={onToggle}
+      accessibilityRole="switch"
+      accessibilityState={{ checked: value }}
+      style={({ hovered }) => ({ flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 10, paddingVertical: 10, minHeight: 52, borderRadius: 14, backgroundColor: hovered ? theme.colors.background : undefined })}
+    >
+      <MaterialCommunityIcons name={icon as IconName} size={22} color={theme.colors.primary} />
+      <View style={{ flex: 1 }}>
+        <ThemedText style={{ fontSize: 15, fontWeight: '500' }}>{title}</ThemedText>
+        {hint ? <ThemedText style={{ fontSize: 12.5, color: theme.colors.textMuted }}>{hint}</ThemedText> : null}
+      </View>
+      <View style={{ width: 40, height: 24, borderRadius: 12, padding: 3, backgroundColor: value ? theme.colors.primary : theme.colors.surface2, alignItems: value ? 'flex-end' : 'flex-start' }}>
+        <View style={{ width: 18, height: 18, borderRadius: 9, backgroundColor: value ? theme.colors.onPrimary : theme.colors.surface }} />
       </View>
     </Pressable>
   );
@@ -218,6 +242,10 @@ export function SideMenu({ onClose, drag }: { onClose: () => void; drag?: Animat
   const backupNow = useBackupNow();
   const { period, accountId } = useFilters();
   const web = Platform.OS === 'web';
+  // Wide web window: the avatar is on the right, so the menu slides in from the right.
+  const fromRight = web && screenWidth >= 900;
+  const themeToggle = useThemeToggle();
+  const lock = useLock();
   const name = google.user?.name ?? google.user?.email ?? sync.user?.email ?? null;
   const letter = name?.trim().charAt(0).toUpperCase() ?? '';
   const sheetStatus = !google.user
@@ -286,7 +314,7 @@ export function SideMenu({ onClose, drag }: { onClose: () => void; drag?: Animat
   };
 
   const panel = (
-    <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, flexDirection: 'row', zIndex: 100, elevation: 100 }} {...swipeClose.panHandlers}>
+    <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, flexDirection: fromRight ? 'row-reverse' : 'row', zIndex: 100, elevation: 100 }} {...swipeClose.panHandlers}>
         <Animated.View
           pointerEvents="none"
           style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: theme.colors.scrim, opacity: slide }}
@@ -295,12 +323,14 @@ export function SideMenu({ onClose, drag }: { onClose: () => void; drag?: Animat
           style={{
             width,
             backgroundColor: theme.colors.surface,
-            borderTopRightRadius: 28,
-            borderBottomRightRadius: 28,
+            borderTopRightRadius: fromRight ? 0 : 28,
+            borderBottomRightRadius: fromRight ? 0 : 28,
+            borderTopLeftRadius: fromRight ? 28 : 0,
+            borderBottomLeftRadius: fromRight ? 28 : 0,
             paddingTop: insets.top + 24,
             paddingBottom: insets.bottom + 16,
             paddingHorizontal: 14,
-            transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [-width, 0], extrapolate: 'clamp' }) }],
+            transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [fromRight ? width : -width, 0], extrapolate: 'clamp' }) }],
           }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 6, paddingBottom: 18 }}>
@@ -320,6 +350,19 @@ export function SideMenu({ onClose, drag }: { onClose: () => void; drag?: Animat
           </View>
 
           <CloudCard />
+
+          {web && (
+            <View style={{ marginBottom: 6 }}>
+              <MenuToggle icon="weather-night" title={t.web.darkTheme} value={themeToggle.dark} onToggle={themeToggle.toggle} />
+              <MenuToggle
+                icon={lock.amountsHidden ? 'lock-outline' : 'lock-open-variant-outline'}
+                title={t.web.hideAmounts}
+                hint={t.web.hideAmountsHint}
+                value={lock.amountsHidden}
+                onToggle={lock.amountsHidden ? lock.showAmounts : lock.hideAmounts}
+              />
+            </View>
+          )}
 
           <MenuCard title={t.menu.googleSheet} status={sheetStatus}>
             {google.user ? (
