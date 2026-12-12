@@ -1,3 +1,4 @@
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { View } from 'react-native';
 import Svg, { ClipPath, Defs, G, Line, Pattern, Rect } from 'react-native-svg';
 
@@ -99,7 +100,7 @@ function Stat({ label, value, color, sub, subColor, compact }: { label: string; 
  */
 export function Hero({ a, compact = false }: { a: Analytics; compact?: boolean }) {
   const theme = useTheme();
-  const { mask } = useMoneyMask();
+  const { mask, hidden } = useMoneyMask();
   const { period } = useFilters();
   const words = periodWords(period);
   const segments = useHeroSegments(a);
@@ -123,15 +124,16 @@ export function Hero({ a, compact = false }: { a: Analytics; compact?: boolean }
     line = null;
   } else if (over) {
     title = `Расходы ${words.of} больше дохода на`;
-    big = money(-left);
+    big = mask(money(-left));
     bigColor = theme.colors.expense;
-    line = `Потрачено ${Math.round((a.expense / a.income) * 100)} % дохода`;
+    line = hidden ? null : `Потрачено ${Math.round((a.expense / a.income) * 100)} % дохода`;
   } else {
     title = compact ? 'Из дохода осталось' : `Из дохода ${words.of} осталось`;
     big = mask(money(left));
     bigColor = theme.colors.income;
     const before = prevKept != null ? `${words.inPrev}${a.ongoing ? ' к этому дню' : ''} было ${Math.max(0, prevKept)} %` : null;
-    line = compact ? `${kept} %${before ? ', ' + before : ''}` : `${kept} % дохода${before ? ', ' + before : ''}`;
+    // The closed amounts lock hides the share of income too: it would give the income away.
+    line = hidden ? null : compact ? `${kept} %${before ? ', ' + before : ''}` : `${kept} % дохода${before ? ', ' + before : ''}`;
   }
 
   const inc = a.curInWindow && a.prev ? compareText(a.curInWindow.income, a.prev.income, words.inPrev) : null;
@@ -154,7 +156,7 @@ export function Hero({ a, compact = false }: { a: Analytics; compact?: boolean }
         borderTopColor: theme.colors.border,
       }}
     >
-      <Stat compact={compact} label="Доходы" value={mask('+' + short(a.income))} color={theme.colors.income} sub={compact ? null : inc?.text} />
+      <Stat compact={compact} label="Доходы" value={mask('+' + short(a.income))} color={theme.colors.income} sub={compact || hidden ? null : inc?.text} />
       <Stat
         compact={compact}
         label="Расходы"
@@ -191,7 +193,7 @@ export function Hero({ a, compact = false }: { a: Analytics; compact?: boolean }
       </ThemedText>
       {a.income > 0 && (
         <ThemedText style={[NUM, { fontSize: 13, fontWeight: over ? '600' : '400', color: over ? theme.colors.expense : theme.colors.textMuted }]}>
-          {over ? `Перерасход ${money(-left)}` : `Осталось ${mask(money(left))}`}
+          {over ? `Перерасход ${mask(money(-left))}` : `Осталось ${mask(money(left))}`}
         </ThemedText>
       )}
     </View>
@@ -226,7 +228,18 @@ export function Hero({ a, compact = false }: { a: Analytics; compact?: boolean }
       {head}
       <View style={{ flex: side ? 1 : undefined, minWidth: 0 }}>
         {barCaption}
-        {scale > 0 && <IncomeBar segments={segments} income={a.income} expense={a.expense} height={compact ? 28 : 44} />}
+        {scale > 0 &&
+          (hidden && a.income > 0 ? (
+            // Locked: the bar's proportions would show the income, so a plain grey bar with a lock instead.
+            <View
+              accessibilityLabel="Полоса дохода скрыта"
+              style={{ height: compact ? 28 : 44, borderRadius: compact ? 9 : 12, backgroundColor: theme.colors.surface2, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <MaterialCommunityIcons name="lock-outline" size={compact ? 16 : 20} color={theme.colors.textMuted} />
+            </View>
+          ) : (
+            <IncomeBar segments={segments} income={a.income} expense={a.expense} height={compact ? 28 : 44} />
+          ))}
         {legend}
         {stats}
       </View>
