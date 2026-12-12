@@ -1,22 +1,22 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useMoneyMask } from '@/state/LockProvider';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
+import Svg, { Line, Rect } from 'react-native-svg';
 
-import { ThemedText, lineIcon } from '@/components';
-import { shiftMonth } from '@/domain/budget';
-import { convert } from '@/domain/rates';
+import { ThemedText } from '@/components';
+import { budgetTotals, shiftMonth } from '@/domain/budget';
 import { exprFromAmount, parseAmountExpr } from '@/domain/calculator';
 import { formatMoneyWhole, toMajor, toMinor, type Minor } from '@/domain/money';
-import { monthRange } from '@/domain/period';
+import { monthRange, toIsoDate } from '@/domain/period';
+import { convert } from '@/domain/rates';
 import { useDbQuery, useMainCurrency, useRates } from '@/hooks';
-import { fmt, t } from '@/i18n';
-import { categoriesRepository } from '@/repositories/categories';
+import { budgetsRepository } from '@/repositories/budgets';
 import { transactionsRepository } from '@/repositories/transactions';
 import { openEntry } from '@/state/entryModal';
-import { fontFamilyFor, useTheme, withAlpha } from '@/theme';
+import { useMoneyMask } from '@/state/LockProvider';
+import { fontFamilyFor, useTheme } from '@/theme';
 import { monthShort, useWidth } from '../overview/dashboard/Panel';
+import { dayMonth } from '../overview/dashboard/words';
 
 export interface BoardRow {
   key: string;
@@ -26,171 +26,97 @@ export interface BoardRow {
   done: Minor;
   plan: Minor;
   onPress: () => void;
-  /** Web: saves the plan typed into the inline field (0 = no plan). */
+  /** Web: saves the plan typed into the field (0 = no plan). */
   setPlan?: (amount: Minor) => void;
-}
-
-/**
- * «План на месяц» as a small keyboard field: click, type (120+45 works), Enter saves, Esc cancels,
- * an empty field removes the plan.
- */
-function PlanInput({ plan, label, onSave, m = (x: string) => x }: { plan: Minor; label: string; onSave: (amount: Minor) => void; m?: (text: string) => string }) {
-  const theme = useTheme();
-  const main = useMainCurrency();
-  const [text, setText] = useState<string | null>(null);
-  const [bad, setBad] = useState(false);
-  const commit = () => {
-    if (text === null) return;
-    const trimmed = text.trim();
-    if (!trimmed) {
-      onSave(0);
-      setText(null);
-      return;
-    }
-    const v = parseAmountExpr(trimmed.replace(/\s/g, ''));
-    if (v == null) return setBad(true);
-    onSave(toMinor(v));
-    setText(null);
-  };
-  if (text === null) {
-    return (
-      <Pressable
-        onPress={() => setText(plan > 0 ? exprFromAmount(toMajor(plan)) : '')}
-        accessibilityRole="button"
-        style={({ hovered }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, paddingHorizontal: 12, borderRadius: 14, backgroundColor: hovered ? theme.colors.surface2 : theme.colors.background })}
-      >
-        <ThemedText style={{ flex: 1, fontSize: 13, color: theme.colors.textMuted }}>{label}</ThemedText>
-        <ThemedText style={{ fontWeight: '600' }}>{plan > 0 ? m(formatMoneyWhole(plan, main)) : '—'}</ThemedText>
-        <MaterialCommunityIcons name="pencil-outline" size={16} color={theme.colors.primary} />
-      </Pressable>
-    );
-  }
-  return (
-    <View style={{ gap: 4 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 12, paddingRight: 6, borderRadius: 14, backgroundColor: theme.colors.background, borderWidth: 1.5, borderColor: bad ? theme.colors.expense : theme.colors.primary }}>
-        <ThemedText style={{ fontSize: 13, color: theme.colors.textMuted }}>{label}</ThemedText>
-        <TextInput
-          value={text}
-          autoFocus
-          onChangeText={(v) => {
-            setText(v);
-            setBad(false);
-          }}
-          onSubmitEditing={commit}
-          onKeyPress={(e) => {
-            if (e.nativeEvent.key === 'Escape') setText(null);
-          }}
-          onBlur={() => setText(null)}
-          placeholder="0"
-          placeholderTextColor={theme.colors.textMuted}
-          accessibilityLabel={label}
-          style={{ flex: 1, minWidth: 0, height: 40, textAlign: 'right', fontSize: 16, color: theme.colors.text, fontFamily: fontFamilyFor('600') }}
-        />
-        <ThemedText style={{ fontSize: 13, color: theme.colors.textMuted }}>{main}</ThemedText>
-      </View>
-      <ThemedText variant="caption" style={{ fontSize: 12 }}>{t.budget.inlineHint}</ThemedText>
-    </View>
-  );
 }
 
 export type BoardSection = 'expense' | 'savings' | 'income';
 
-const TILE = 200;
-const GAP = 10;
+const NUM = { fontVariant: ['tabular-nums' as const] };
 
-function Tile({ r, section, share, selected, width, onPress }: { r: BoardRow; section: BoardSection; share: number; selected: boolean; width: number; onPress: () => void }) {
+/** Words that differ between the three budget tabs. */
+const WORDS: Record<BoardSection, { left: string; done: string; free: string; freeHint: string; doneShort: string; add: string; limit: string; perDay: boolean }> = {
+  expense: { left: 'Можно ещё потратить', done: 'Потрачено по лимитам', free: 'Без лимита', freeHint: 'нажмите, чтобы задать лимит', doneShort: 'Без лимита ещё', add: 'Новая категория', limit: 'Лимит на месяц', perDay: true },
+  savings: { left: 'Осталось отложить', done: 'Отложено', free: 'Без плана', freeHint: 'нажмите, чтобы задать план', doneShort: 'Без плана отложено', add: 'Новый счёт', limit: 'План на месяц', perDay: false },
+  income: { left: 'Ещё ожидается', done: 'Получено', free: 'Без плана', freeHint: 'нажмите, чтобы задать ожидаемую сумму', doneShort: 'Без плана получено', add: 'Новая категория', limit: 'Ожидаю за месяц', perDay: false },
+};
+
+/** Plan field: type a sum (120+45 works), Enter or leaving the field saves, Esc cancels, empty removes the plan. */
+function PlanField({ plan, label, onSave }: { plan: Minor; label: string; onSave: (amount: Minor) => void }) {
   const theme = useTheme();
-  const { mask } = useMoneyMask();
-  // The closed lock hides the income plan and what came in.
-  const m = (text: string) => mask(text, section === 'income');
-  const color = theme.cat(r.color);
-  const over = r.plan > 0 && r.done > r.plan;
-  const bad = over && section === 'expense';
-  const fast = section === 'expense' && !over && r.plan > 0 && share < 1 && r.done > r.plan * share * 1.1;
-  const note =
-    r.plan === 0
-      ? section === 'expense'
-        ? t.budget.rowSet
-        : t.budget.rowSetPlan
-      : bad
-        ? fmt(t.budget.rowOver, { amount: m(formatMoneyWhole(r.done - r.plan)) })
-        : over
-          ? t.budget.rowDone
-          : fast
-            ? fmt(t.desk.fast, { plan: m(formatMoneyWhole(r.plan)) })
-            : fmt(t.desk.ofLeft, { plan: m(formatMoneyWhole(r.plan)), left: m(formatMoneyWhole(r.plan - r.done)) });
+  const main = useMainCurrency();
+  const [text, setText] = useState(plan > 0 ? formatMoneyWhole(plan) : '');
+  const [bad, setBad] = useState(false);
+  const commit = () => {
+    const trimmed = text.replace(/\s/g, '');
+    if (!trimmed) return onSave(0);
+    const v = parseAmountExpr(trimmed);
+    if (v == null) return setBad(true);
+    setText(formatMoneyWhole(toMinor(v)));
+    if (toMinor(v) !== plan) onSave(toMinor(v));
+  };
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      style={({ hovered }) => ({
-        width,
-        padding: 12,
-        paddingHorizontal: 14,
-        gap: 6,
-        borderRadius: 18,
-        backgroundColor: theme.colors.surface,
-        borderWidth: 2,
-        borderColor: selected ? theme.colors.primary : hovered ? theme.colors.border : 'transparent',
-      })}
-    >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <View style={{ width: 28, height: 28, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: withAlpha(color, 0.18) }}>
-          <MaterialCommunityIcons name={lineIcon(r.icon)} size={17} color={color} />
-        </View>
-        <ThemedText numberOfLines={1} style={{ flex: 1, fontWeight: '500' }}>{r.name}</ThemedText>
+    <View style={{ gap: 6 }}>
+      <ThemedText style={{ fontSize: 13, color: theme.colors.textMuted }}>{label}</ThemedText>
+      <View style={{ flexDirection: 'row', alignItems: 'center', height: 42, borderRadius: 12, borderWidth: 1, borderColor: bad ? theme.colors.expense : theme.colors.border, backgroundColor: theme.colors.background, paddingHorizontal: 12, gap: 8 }}>
+        <TextInput
+          value={text}
+          onChangeText={(v) => {
+            setText(v);
+            setBad(false);
+          }}
+          onFocus={() => setText(plan > 0 ? exprFromAmount(toMajor(plan)) : '')}
+          onSubmitEditing={commit}
+          onBlur={commit}
+          onKeyPress={(e) => {
+            if (e.nativeEvent.key === 'Escape') setText(plan > 0 ? formatMoneyWhole(plan) : '');
+          }}
+          placeholder="нет"
+          placeholderTextColor={theme.colors.textMuted}
+          accessibilityLabel={label}
+          style={[NUM, { flex: 1, minWidth: 0, height: 40, fontSize: 15, color: theme.colors.text, fontFamily: fontFamilyFor('400') }]}
+        />
+        <ThemedText style={{ fontSize: 13, color: theme.colors.textMuted }}>{main}</ThemedText>
       </View>
-      <ThemedText style={{ fontSize: 18, fontWeight: '600' }}>{m(formatMoneyWhole(r.done))}</ThemedText>
-      {r.plan > 0 && (
-        <View style={{ height: 8, borderRadius: 4, backgroundColor: theme.colors.surface2 }}>
-          <View style={{ width: `${Math.min(1, r.done / r.plan) * 100}%`, height: 8, borderRadius: 4, backgroundColor: bad ? theme.colors.expense : color }} />
-          {section === 'expense' && share > 0 && share < 1 && (
-            <View style={{ position: 'absolute', left: `${share * 100}%`, top: -4, bottom: -4, width: 2, marginLeft: -1, borderRadius: 1, backgroundColor: theme.colors.text }} />
-          )}
-        </View>
-      )}
-      <ThemedText
-        numberOfLines={1}
-        style={{ fontSize: 12, color: r.plan === 0 ? theme.colors.primary : bad || fast ? theme.colors.expense : theme.colors.textMuted, fontWeight: bad ? '600' : '400' }}
-      >
-        {note}
-      </ThemedText>
-    </Pressable>
+    </View>
   );
 }
 
-/** Right panel: the selected category (or savings account) in detail. */
+/** Status at the right of a row with a plan: «ещё N», amber when ahead of the pace, «сверх N». */
+function rowStatus(r: BoardRow, section: BoardSection, share: number, theme: ReturnType<typeof useTheme>, m: (s: string) => string) {
+  const over = r.done > r.plan;
+  if (section !== 'expense') return over ? { text: 'выполнено', color: theme.colors.positive } : { text: 'ещё ' + m(formatMoneyWhole(r.plan - r.done)), color: theme.colors.textMuted };
+  if (over) return { text: 'сверх ' + formatMoneyWhole(r.done - r.plan), color: theme.colors.expense };
+  const fast = share > 0 && share < 1 && r.done / r.plan > share + 0.1;
+  return { text: 'ещё ' + formatMoneyWhole(r.plan - r.done), color: fast ? theme.colors.debt : theme.colors.positive };
+}
+
+/** Right panel: the selected category (or savings account) with its plan and the last six months. */
 function Detail({ r, section, month }: { r: BoardRow; section: BoardSection; month: string }) {
   const theme = useTheme();
   const { mask } = useMoneyMask();
-  // The closed lock hides the income plan and what came in.
   const m = (text: string) => mask(text, section === 'income');
   const main = useMainCurrency();
   const rates = useRates();
   const color = theme.cat(r.color);
   const isAccount = section === 'savings';
+  const target = isAccount ? { accountId: r.key } : { categoryId: r.key };
+  const key = isAccount ? `a:${r.key}` : r.key;
+  const next = shiftMonth(month, 1);
   const from = monthRange(shiftMonth(month, -5)).from;
   const to = monthRange(month).to;
   const { data: txs } = useDbQuery(
-    () =>
-      transactionsRepository.list({
-        period: { kind: 'range', from, to },
-        categoryId: isAccount ? null : r.key,
-        accountId: isAccount ? r.key : null,
-      }),
+    () => transactionsRepository.list({ period: { kind: 'range', from, to }, categoryId: isAccount ? null : r.key, accountId: isAccount ? r.key : null }),
     [r.key, from, to, isAccount],
   );
-  const { data: all } = useDbQuery(() => categoriesRepository.listAll());
-  const names = useMemo(() => new Map((all ?? []).map((c) => [c.id, c.name])), [all]);
+  const { data: nextLimits } = useDbQuery(() => budgetsRepository.limitsFor(next), [next]);
+  const { data: pastLimits } = useDbQuery(async () => Promise.all(Array.from({ length: 6 }, (_, i) => budgetsRepository.limitsFor(shiftMonth(month, i - 5)))), [month]);
+  const repeats = r.plan > 0 && (nextLimits?.get(key) ?? 0) > 0;
 
-  const info = useMemo(() => {
-    const months = Array.from({ length: 6 }, (_, i) => shiftMonth(month, i - 5));
-    const ranges = months.map((m) => monthRange(m));
-    const sums = months.map(() => 0);
-    const subs = new Map<string, Minor>();
-    const recent: { id: string; date: string; label: string; value: Minor }[] = [];
-    const cur = ranges[5]!;
+  const months = useMemo(() => Array.from({ length: 6 }, (_, i) => shiftMonth(month, i - 5)), [month]);
+  const sums = useMemo(() => {
+    const ranges = months.map((mo) => monthRange(mo));
+    const out = months.map(() => 0);
     for (const tx of txs ?? []) {
       let v: Minor;
       if (isAccount) {
@@ -201,141 +127,270 @@ function Detail({ r, section, month }: { r: BoardRow; section: BoardSection; mon
         v = convert(rates, tx.amount, tx.currency, main) ?? 0;
       }
       const i = ranges.findIndex((rg) => tx.date >= rg.from && tx.date <= rg.to);
-      if (i >= 0) sums[i]! += v;
-      if (tx.date >= cur.from && tx.date <= cur.to) {
-        if (!isAccount && tx.subcategoryId) subs.set(tx.subcategoryId, (subs.get(tx.subcategoryId) ?? 0) + v);
-        if (recent.length < 5) recent.push({ id: tx.id, date: tx.date, label: (tx.subcategoryId && names.get(tx.subcategoryId)) || tx.note || r.name, value: v });
-      }
+      if (i >= 0) out[i]! += v;
     }
-    return { months, sums, subs: [...subs.entries()].sort((a, b) => b[1] - a[1]), recent };
-  }, [txs, isAccount, r.key, r.name, section, month, main, rates, names]);
+    return out;
+  }, [txs, months, isAccount, r.key, section, main, rates]);
 
-  const max = Math.max(1, ...info.sums);
-  const sign = section === 'expense' ? '−' : '+';
-  const valueColor = section === 'expense' ? theme.colors.expense : theme.colors.income;
+  const [w, onLayout] = useWidth();
+  const H = 96;
+  const limitsByMonth = (pastLimits ?? []).map((l) => l.get(key) ?? 0);
+  const max = Math.max(1, ...sums, ...limitsByMonth);
+  const y = (v: number) => H - 18 - (v / max) * (H - 26);
+  const step = w / 6;
+  const over = r.plan > 0 && r.done > r.plan;
 
   return (
-    <View style={{ backgroundColor: theme.colors.surface, borderRadius: theme.radius.card, padding: 18, gap: 12 }}>
+    <View accessibilityLabel={r.name} style={{ backgroundColor: theme.colors.surface, borderRadius: 22, padding: 22, gap: 14 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <MaterialCommunityIcons name={lineIcon(r.icon)} size={22} color={color} />
-        <ThemedText numberOfLines={1} style={{ flex: 1, fontSize: 17, fontWeight: '600' }}>{r.name}</ThemedText>
+        <View style={{ width: 12, height: 12, borderRadius: 4, backgroundColor: color }} />
+        <ThemedText role="heading" numberOfLines={1} style={{ flex: 1, fontSize: 17, fontWeight: '600' }}>{r.name}</ThemedText>
         {!isAccount && (
-          <Pressable onPress={() => router.push({ pathname: '/category/[id]', params: { id: r.key } })} accessibilityRole="button" style={pill(theme)}>
-            <ThemedText style={{ fontSize: 13, color: theme.colors.primaryInk, fontWeight: '500' }}>{t.desk.settings}</ThemedText>
+          <Pressable onPress={() => router.push({ pathname: '/category/[id]', params: { id: r.key } })} accessibilityRole="link">
+            <ThemedText style={{ fontSize: 13, color: theme.colors.primary }}>Настройки</ThemedText>
           </Pressable>
         )}
       </View>
-      <ThemedText style={{ fontSize: 30, fontWeight: '600', letterSpacing: -0.5 }}>
-        {m(formatMoneyWhole(r.done, main))}
+      <ThemedText style={[NUM, { fontSize: 32, fontWeight: '600', letterSpacing: -0.6 }]}>
+        {m(formatMoneyWhole(r.done))}
+        {r.plan > 0 && <ThemedText style={[NUM, { fontSize: 16, fontWeight: '500', color: theme.colors.textMuted }]}>{' из ' + m(formatMoneyWhole(r.plan))}</ThemedText>}
       </ThemedText>
-      {r.setPlan ? (
-        <PlanInput key={r.key} plan={r.plan} label={t.desk.planMonth} onSave={r.setPlan} m={m} />
-      ) : (
-        <Pressable onPress={r.onPress} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, paddingHorizontal: 12, borderRadius: 14, backgroundColor: theme.colors.background }}>
-          <ThemedText style={{ flex: 1, fontSize: 13, color: theme.colors.textMuted }}>{t.desk.planMonth}</ThemedText>
-          <ThemedText style={{ fontWeight: '600' }}>{r.plan > 0 ? m(formatMoneyWhole(r.plan, main)) : '—'}</ThemedText>
-          <MaterialCommunityIcons name="pencil-outline" size={16} color={theme.colors.primary} />
+      {over && section === 'expense' && (
+        <ThemedText style={{ padding: 10, paddingHorizontal: 12, borderRadius: 12, backgroundColor: theme.colors.expenseSoft, color: theme.colors.expenseInk, fontSize: 14 }}>
+          {`Сверх плана на ${formatMoneyWhole(r.done - r.plan, main)}.`}
+        </ThemedText>
+      )}
+      {r.setPlan && <PlanField key={r.key + r.plan} plan={r.plan} label={WORDS[section].limit} onSave={r.setPlan} />}
+      {r.plan > 0 && (
+        <Pressable
+          onPress={() => void (repeats ? budgetsRepository.setLimit(next, target, 0) : budgetsRepository.clearLimit(next, target))}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: repeats }}
+          style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
+        >
+          <View style={{ width: 16, height: 16, borderRadius: 4, borderWidth: 1.5, borderColor: repeats ? theme.colors.primary : theme.colors.grabber, backgroundColor: repeats ? theme.colors.primary : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
+            {repeats && <ThemedText style={{ fontSize: 11, lineHeight: 12, color: theme.colors.onPrimary, fontWeight: '700' }}>✓</ThemedText>}
+          </View>
+          <ThemedText style={{ fontSize: 14 }}>Повторять каждый месяц</ThemedText>
         </Pressable>
       )}
-
-      <ThemedText variant="caption">{t.desk.byMonths}</ThemedText>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 6, height: 80 }}>
-        {info.sums.map((v, i) => (
-          <View key={i} style={{ flex: 1, height: `${Math.max(3, (v / max) * 100)}%`, borderTopLeftRadius: 4, borderTopRightRadius: 4, borderRadius: 2, backgroundColor: color, opacity: i === 5 ? 1 : 0.45 }} />
-        ))}
-      </View>
-      <View style={{ flexDirection: 'row', gap: 6, marginTop: -6 }}>
-        {info.months.map((m) => (
-          <ThemedText key={m} variant="caption" style={{ flex: 1, textAlign: 'center', fontSize: 11 }}>{monthShort(m)}</ThemedText>
-        ))}
-      </View>
-
-      {info.subs.length > 0 && (
-        <View style={{ gap: 6 }}>
-          <ThemedText variant="caption">{t.desk.subcategories}</ThemedText>
-          {info.subs.map(([id, v]) => (
-            <View key={id} style={{ gap: 3 }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <ThemedText numberOfLines={1} style={{ fontSize: 14, flex: 1 }}>{names.get(id) ?? '—'}</ThemedText>
-                <ThemedText style={{ fontSize: 14, fontWeight: '600' }}>{m(formatMoneyWhole(v))}</ThemedText>
-              </View>
-              <View style={{ height: 6, borderRadius: 3, backgroundColor: theme.colors.surface2 }}>
-                <View style={{ width: `${r.done > 0 ? Math.min(1, v / r.done) * 100 : 0}%`, height: 6, borderRadius: 3, backgroundColor: color }} />
-              </View>
-            </View>
+      <ThemedText style={{ fontSize: 12, color: theme.colors.textMuted }}>По месяцам</ThemedText>
+      <View onLayout={onLayout} style={{ height: H }} accessibilityRole="image" accessibilityLabel={months.map((mo, i) => `${monthShort(mo)} ${m(formatMoneyWhole(sums[i]!))}`).join(', ')}>
+        {w > 0 && (
+          <Svg width={w} height={H}>
+            {sums.map((v, i) => {
+              const lim = limitsByMonth[i] ?? 0;
+              const bad = section === 'expense' && lim > 0 && v > lim;
+              return <Rect key={i} x={i * step + 6} y={y(v)} width={Math.max(4, step - 12)} height={Math.max(2, H - 18 - y(v))} rx={4} fill={bad ? theme.colors.expense : color} opacity={i === 5 ? 1 : 0.7} />;
+            })}
+            {r.plan > 0 && <Line x1={0} x2={w} y1={y(r.plan)} y2={y(r.plan)} stroke={theme.colors.text} strokeOpacity={0.5} strokeDasharray="4 4" />}
+          </Svg>
+        )}
+        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row' }}>
+          {months.map((mo) => (
+            <ThemedText key={mo} style={{ flex: 1, textAlign: 'center', fontSize: 12, color: theme.colors.textMuted }}>{monthShort(mo)}</ThemedText>
           ))}
         </View>
-      )}
-
-      <View style={{ gap: 2 }}>
-        <ThemedText variant="caption">{t.desk.recent}</ThemedText>
-        {info.recent.length === 0 ? (
-          <ThemedText variant="caption">{t.desk.noOps}</ThemedText>
-        ) : (
-          info.recent.map((op) => (
-            <View key={op.id} style={{ flexDirection: 'row', paddingVertical: 6, borderTopWidth: 1, borderTopColor: theme.colors.border }}>
-              <ThemedText variant="caption" style={{ width: 52 }}>{`${op.date.slice(8, 10)}.${op.date.slice(5, 7)}`}</ThemedText>
-              <ThemedText numberOfLines={1} style={{ flex: 1, fontSize: 14 }}>{op.label}</ThemedText>
-              <ThemedText style={{ fontSize: 14, fontWeight: '600', color: valueColor }}>{m(sign + formatMoneyWhole(op.value))}</ThemedText>
-            </View>
-          ))
-        )}
       </View>
-
       {!isAccount && (
         <Pressable
           onPress={() => openEntry({ type: section === 'income' ? 'income' : 'expense', categoryId: r.key })}
           accessibilityRole="button"
-          style={{ height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.primary }}
+          style={({ hovered }) => ({ height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.primary, opacity: hovered ? 0.92 : 1 })}
         >
-          <ThemedText style={{ color: theme.colors.onPrimary, fontWeight: '600' }}>
-            {fmt(section === 'income' ? t.desk.addIncome : t.desk.addExpense, { name: r.name })}
-          </ThemedText>
+          <ThemedText style={{ fontSize: 15, fontWeight: '600', color: theme.colors.onPrimary }}>{`${section === 'income' ? 'Доход' : 'Расход'} в «${r.name}»`}</ThemedText>
         </Pressable>
       )}
     </View>
   );
 }
 
-function pill(theme: ReturnType<typeof useTheme>) {
-  return { height: 32, paddingHorizontal: 12, borderRadius: 16, justifyContent: 'center' as const, backgroundColor: theme.colors.primarySoft };
+/** Spent of the plan with a vertical «today by plan» mark. */
+function PlanBar({ done, plan, share, color, height }: { done: Minor; plan: Minor; share: number; color: string; height: number }) {
+  const theme = useTheme();
+  return (
+    <View style={{ height, borderRadius: height / 2, backgroundColor: theme.colors.surface2 }}>
+      <View style={{ width: `${Math.min(1, done / Math.max(1, plan)) * 100}%`, height, borderRadius: height / 2, backgroundColor: color }} />
+      {share > 0 && share < 1 && (
+        <View style={{ position: 'absolute', left: `${share * 100}%`, top: -5, bottom: -5, width: 2, marginLeft: -1, backgroundColor: theme.colors.text, opacity: 0.6 }} />
+      )}
+    </View>
+  );
 }
 
-/** Desktop budget: category tiles with their plan, details of the selected one on the right. */
+/** Web «Бюджет» on a wide window: summary, categories with a limit as rows, the others as chips, details on the right. */
 export function BudgetBoard({ rows, section, month, share }: { rows: BoardRow[]; section: BoardSection; month: string; share: number }) {
   const theme = useTheme();
-  const [w, onLayout] = useWidth();
+  const { mask } = useMoneyMask();
+  const m = (text: string) => mask(text, section === 'income');
   const [selected, setSelected] = useState<string | null>(null);
-  const sel = rows.find((r) => r.key === selected) ?? rows[0];
-  const cols = Math.max(1, Math.floor((w + GAP) / (TILE + GAP)));
-  const tileW = w > 0 ? Math.floor((w - (cols - 1) * GAP) / cols) : TILE;
-  const newKind = section === 'income' ? 'income' : 'expense';
+  const words = WORDS[section];
+  const limited = rows.filter((r) => r.plan > 0);
+  const free = rows.filter((r) => r.plan <= 0);
+  const sel = rows.find((r) => r.key === selected) ?? limited[0] ?? rows[0];
+  const { plan, done, rest } = budgetTotals(rows);
+  const doneLimited = limited.reduce((s, r) => s + r.done, 0);
+  const freeDone = free.reduce((s, r) => s + r.done, 0);
+  const today = toIsoDate(new Date());
+  const { to: last } = monthRange(month);
+  const current = today >= monthRange(month).from && today <= last;
+  const daysLeft = current ? Math.round((Date.parse(last) - Date.parse(today)) / 86400000) + 1 : 0;
+  const byToday = Math.round(plan * share);
+  const showMark = section === 'expense' && current;
+
+  const addNew = () =>
+    section === 'savings'
+      ? router.push({ pathname: '/account/[id]', params: { id: 'new' } })
+      : router.push({ pathname: '/category/[id]', params: { id: 'new', kind: section === 'income' ? 'income' : 'expense' } });
+
+  const summary = (
+    <View accessibilityLabel="Итог бюджета" style={{ backgroundColor: theme.colors.surface, borderRadius: 22, paddingVertical: 24, paddingHorizontal: 26 }}>
+      {plan === 0 ? (
+        <View style={{ gap: 6 }}>
+          <ThemedText style={{ fontSize: 14, color: theme.colors.textMuted }}>{section === 'expense' ? 'Лимитов на этот месяц нет' : 'Плана на этот месяц нет'}</ThemedText>
+          <ThemedText style={{ fontSize: 15 }}>{`Нажмите на категорию ниже и задайте сумму. ${section === 'expense' ? 'Потрачено' : words.done} за месяц: ${m(formatMoneyWhole(done))}.`}</ThemedText>
+        </View>
+      ) : (
+        <>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', columnGap: 32, rowGap: 6 }}>
+            <View>
+              <ThemedText style={{ fontSize: 14, color: theme.colors.textMuted }}>{rest < 0 && section === 'expense' ? 'Сверх плана' : words.left}</ThemedText>
+              <ThemedText style={[NUM, { fontSize: 44, lineHeight: 48, fontWeight: '600', letterSpacing: -1, color: rest < 0 && section === 'expense' ? theme.colors.expense : section === 'expense' ? theme.colors.positive : theme.colors.text }]}>
+                {m(formatMoneyWhole(Math.abs(rest), 'PRB'))}
+              </ThemedText>
+            </View>
+            {words.perDay && daysLeft > 0 && rest > 0 && (
+              <ThemedText style={{ fontSize: 15, paddingBottom: 6 }}>
+                {'около '}
+                <ThemedText style={[NUM, { fontSize: 15, fontWeight: '600' }]}>{`${formatMoneyWhole(Math.floor(rest / daysLeft))} в день`}</ThemedText>
+                {` до ${dayMonth(last)}`}
+              </ThemedText>
+            )}
+          </View>
+          <View style={{ marginTop: 20, marginBottom: showMark ? 22 : 0 }} accessibilityRole="image" accessibilityLabel={`${words.done} ${formatMoneyWhole(doneLimited)} из плана ${formatMoneyWhole(plan)}`}>
+            <PlanBar done={doneLimited} plan={plan} share={showMark ? share : 0} height={14} color={rest < 0 && section === 'expense' ? theme.colors.expense : theme.colors.primary} />
+            {showMark && (
+              <ThemedText style={[NUM, { position: 'absolute', top: 20, left: `${share * 100}%`, transform: [{ translateX: '-50%' }], fontSize: 12, color: theme.colors.textMuted, whiteSpace: 'nowrap' } as object]}>
+                {`сегодня по плану ${formatMoneyWhole(byToday)}`}
+              </ThemedText>
+            )}
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 28, rowGap: 6, marginTop: 14 }}>
+            {(
+              [
+                ['План', plan],
+                [words.done, doneLimited],
+                ...(freeDone > 0 ? [[words.doneShort, freeDone] as const] : []),
+              ] as const
+            ).map(([label, v]) => (
+              <ThemedText key={label} style={{ fontSize: 14, color: theme.colors.textMuted }}>
+                {label + ' '}
+                <ThemedText style={[NUM, { fontSize: 14, fontWeight: '600', color: theme.colors.text }]}>{m(formatMoneyWhole(v))}</ThemedText>
+              </ThemedText>
+            ))}
+          </View>
+        </>
+      )}
+    </View>
+  );
+
+  const limitedCard = limited.length > 0 && (
+    <View accessibilityLabel="С лимитом" style={{ backgroundColor: theme.colors.surface, borderRadius: 18, paddingVertical: 8 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingHorizontal: 22, paddingTop: 14, paddingBottom: 8 }}>
+        <ThemedText role="heading" style={{ fontSize: 17, fontWeight: '600' }}>{section === 'expense' ? 'С лимитом' : 'С планом'}</ThemedText>
+        {showMark && <ThemedText style={{ fontSize: 12, color: theme.colors.textMuted }}>черта на полосе: где надо быть сегодня</ThemedText>}
+      </View>
+      {limited.map((r) => {
+        const on = sel?.key === r.key;
+        const st = rowStatus(r, section, share, theme, m);
+        const over = r.done > r.plan && section === 'expense';
+        return (
+          <Pressable
+            key={r.key}
+            onPress={() => setSelected(r.key)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: on }}
+            style={({ hovered }) => ({
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 18,
+              paddingVertical: 12,
+              paddingHorizontal: 22,
+              backgroundColor: on ? theme.colors.primarySoft : hovered ? theme.colors.background : 'transparent',
+            })}
+          >
+            {on && <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 3, backgroundColor: theme.colors.primary }} />}
+            <View style={{ width: 150, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: theme.cat(r.color) }} />
+              <ThemedText numberOfLines={1} style={{ flex: 1, fontSize: 15 }}>{r.name}</ThemedText>
+            </View>
+            <View style={{ flex: 1, minWidth: 80 }}>
+              <PlanBar done={r.done} plan={r.plan} share={showMark ? share : 0} height={10} color={over ? theme.colors.expense : theme.cat(r.color)} />
+            </View>
+            <ThemedText numberOfLines={1} style={[NUM, { width: 140, textAlign: 'right', fontSize: 14 }]}>
+              {m(formatMoneyWhole(r.done))}
+              <ThemedText style={[NUM, { fontSize: 14, color: theme.colors.textMuted }]}>{' из ' + m(formatMoneyWhole(r.plan))}</ThemedText>
+            </ThemedText>
+            <ThemedText numberOfLines={1} style={[NUM, { width: 110, textAlign: 'right', fontSize: 14, fontWeight: '600', color: st.color }]}>{st.text}</ThemedText>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+
+  const freeCard = (
+    <View accessibilityLabel={words.free} style={{ backgroundColor: theme.colors.surface, borderRadius: 18, padding: 22, gap: 12 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+        <ThemedText role="heading" style={{ fontSize: 17, fontWeight: '600' }}>{words.free}</ThemedText>
+        <ThemedText style={{ fontSize: 12, color: theme.colors.textMuted }}>{words.freeHint}</ThemedText>
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {free.map((r) => {
+          const on = sel?.key === r.key;
+          return (
+            <Pressable
+              key={r.key}
+              onPress={() => setSelected(r.key)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: on }}
+              style={({ hovered }) => ({
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 8,
+                paddingVertical: 8,
+                paddingHorizontal: 12,
+                borderRadius: 12,
+                borderWidth: on ? 2 : 1,
+                borderColor: on ? theme.colors.primary : hovered ? theme.colors.grabber : theme.colors.border,
+                backgroundColor: on ? theme.colors.primarySoft : theme.colors.background,
+              })}
+            >
+              <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: theme.cat(r.color) }} />
+              <ThemedText style={{ fontSize: 14 }}>{r.name}</ThemedText>
+              <ThemedText style={[NUM, { fontSize: 14, fontWeight: '600' }]}>{m(formatMoneyWhole(r.done))}</ThemedText>
+            </Pressable>
+          );
+        })}
+        <Pressable
+          onPress={addNew}
+          accessibilityRole="button"
+          style={({ hovered }) => ({ paddingVertical: 8, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: theme.colors.outline, backgroundColor: hovered ? theme.colors.primarySoft : 'transparent' })}
+        >
+          <ThemedText style={{ fontSize: 14, color: theme.colors.primary }}>{words.add}</ThemedText>
+        </Pressable>
+      </View>
+    </View>
+  );
 
   return (
-    <View style={{ flexDirection: 'row', gap: 16, alignItems: 'flex-start' }}>
-      <View onLayout={onLayout} style={{ flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', gap: GAP }}>
-        {w > 0 &&
-          rows.map((r) => (
-            <Tile key={r.key} r={r} section={section} share={share} selected={sel?.key === r.key} width={tileW} onPress={() => setSelected(r.key)} />
-          ))}
-        {w > 0 && (
-          <Pressable
-            onPress={() =>
-              section === 'savings'
-                ? router.push({ pathname: '/account/[id]', params: { id: 'new' } })
-                : router.push({ pathname: '/category/[id]', params: { id: 'new', kind: newKind } })
-            }
-            accessibilityRole="button"
-            style={{ width: tileW, minHeight: 110, borderRadius: 18, borderWidth: 2, borderStyle: 'dashed', borderColor: theme.colors.border, alignItems: 'center', justifyContent: 'center' }}
-          >
-            <ThemedText style={{ color: theme.colors.primary, fontWeight: '500' }}>
-              {section === 'savings' ? t.budget.addSavings : t.desk.newCategory}
-            </ThemedText>
-          </Pressable>
-        )}
+    <View style={{ flexDirection: 'row', gap: 20, alignItems: 'flex-start' }}>
+      <View style={{ flex: 1, minWidth: 0, gap: 20 }}>
+        {summary}
+        {limitedCard}
+        {freeCard}
       </View>
       {sel && (
-        <View style={{ width: 380 }}>
+        <View style={{ width: 360 }}>
           <Detail key={sel.key} r={sel} section={section} month={month} />
         </View>
       )}

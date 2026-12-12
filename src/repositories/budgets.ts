@@ -45,6 +45,22 @@ export const budgetsRepository = {
     }
   },
 
+  /** Removes the plan set exactly for `month`, so the month takes the plan of the months before again. */
+  async clearLimit(month: string, target: BudgetTarget): Promise<void> {
+    const categoryId = 'categoryId' in target ? target.categoryId : null;
+    const accountId = 'accountId' in target ? target.accountId : null;
+    await db
+      .update(budgets)
+      .set({ deleted: true, updatedAt: nowIso() })
+      .where(
+        and(
+          eq(budgets.month, month),
+          eq(budgets.deleted, false),
+          categoryId ? eq(budgets.categoryId, categoryId) : eq(budgets.accountId, accountId!),
+        ),
+      );
+  },
+
   /** Money transferred into savings accounts during the month, per account in its own currency. */
   async savingsInflow(month: string): Promise<SavingsInflow[]> {
     const { from, to } = monthRange(month);

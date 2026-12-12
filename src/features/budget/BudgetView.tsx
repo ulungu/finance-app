@@ -19,6 +19,7 @@ import { useTheme, withAlpha } from '@/theme';
 import { monthShare } from '@/domain/analytics';
 import { useIsWide } from '@/hooks/useIsWide';
 import { BudgetBoard } from './BudgetBoard';
+import { WebPeriodBar, WebSegmented } from '@/components/PeriodSwitcher';
 import { BudgetSheet } from './BudgetSheet';
 import { useMonthTotals } from './useMonthTotals';
 
@@ -203,6 +204,29 @@ export function BudgetView() {
       <EmptyState compact icon="cash-plus" title={t.budget.noIncomeCategories} text={t.budget.noIncomeCategoriesText} />
     );
 
+  if (wide)
+    return (
+      <View>
+        <WebPeriodBar
+          middle={
+            <WebSegmented<Section>
+              value={section}
+              onChange={setSection}
+              options={[
+                { value: 'expense', label: t.budget.expenses },
+                { value: 'savings', label: t.budget.savings },
+                { value: 'income', label: t.budget.income },
+              ]}
+            />
+          }
+        />
+        {period.kind !== 'month' && (
+          <ThemedText style={{ fontSize: 13, color: theme.colors.textMuted, marginBottom: 12 }}>{fmt(t.budget.forMonth, { month: monthName(month) })}</ThemedText>
+        )}
+        {rows.length === 0 ? <Card>{empty}</Card> : <BudgetBoard rows={rows} section={section} month={month} share={current ? monthShare(month, todayIso) : 0} />}
+      </View>
+    );
+
   return (
     <View>
       <PeriodSwitcher />
@@ -245,8 +269,6 @@ export function BudgetView() {
 
         {rows.length === 0 ? (
           <Card>{empty}</Card>
-        ) : wide ? (
-          <BudgetBoard rows={rows} section={section} month={month} share={monthShare(month, todayIso)} />
         ) : (
           <View style={{ gap: 6 }}>
             {rows.map((r) => (
@@ -266,11 +288,9 @@ export function BudgetView() {
           </View>
         )}
 
-        {!wide && (
-          <ThemedText style={{ fontSize: 12, color: theme.colors.textMuted, textAlign: 'center', paddingHorizontal: theme.spacing.lg, paddingBottom: theme.spacing.md }}>
-            {t.budget.hint}
-          </ThemedText>
-        )}
+        <ThemedText style={{ fontSize: 12, color: theme.colors.textMuted, textAlign: 'center', paddingHorizontal: theme.spacing.lg, paddingBottom: theme.spacing.md }}>
+          {t.budget.hint}
+        </ThemedText>
       </View>
 
       {editing && (

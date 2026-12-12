@@ -5,7 +5,7 @@ import { useIsWide } from '@/hooks/useIsWide';
 export default function BudgetScreen() {
   const wide = useIsWide();
   return (
-    <Screen wideMaxWidth={wide ? 1320 : undefined}>
+    <Screen wideMaxWidth={wide ? 1240 : undefined}>
       <BudgetView />
     </Screen>
   );
