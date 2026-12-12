@@ -171,6 +171,13 @@ function AmountsLockButton() {
   );
 }
 
+/** Web header: a lock shown only while the amounts are hidden; a click shows them again. */
+function WebHiddenAmountsButton() {
+  const lock = useLock();
+  if (!lock.amountsHidden) return null;
+  return <HeaderIconButton icon="lock-outline" active label={t.security.showAmounts} onPress={lock.showAmounts} />;
+}
+
 /** Same width as the page content under the header (web). */
 export const WEB_CONTENT_MAX = 1240;
 export const WEB_CONTENT_PAD = 32;
@@ -298,6 +305,8 @@ export function WebTopBar({
         >
           <ThemedText style={{ fontSize: 15, fontWeight: '600', color: theme.colors.onPrimary }}>{t.web.newOperation}</ThemedText>
         </Pressable>
+        {/* The lock itself lives in the avatar menu; while amounts are hidden a lock shows here too, one click opens them. */}
+        <WebHiddenAmountsButton />
         <Pressable
           onPress={() => setMenuOpen(true)}
           accessibilityRole="button"
