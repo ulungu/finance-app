@@ -1,3 +1,4 @@
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
@@ -54,6 +55,16 @@ export function Donut({
           })}
       </Svg>
       {children}
+    </View>
+  );
+}
+
+/** Middle of a ring while the amounts lock is closed: a grey circle with a lock, instead of a percentage that would give away the income. */
+export function LockedRingCenter({ size }: { size: number }) {
+  const theme = useTheme();
+  return (
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: theme.colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+      <MaterialCommunityIcons name="lock-outline" size={Math.round(size * 0.55)} color={theme.colors.textMuted} />
     </View>
   );
 }

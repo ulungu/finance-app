@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
-import { Card, Donut, EmptyState, PeriodSwitcher, ThemedText, lineIcon } from '@/components';
+import { Card, Donut, EmptyState, LockedRingCenter, PeriodSwitcher, ThemedText, lineIcon } from '@/components';
 import { formatMoney, formatNumber, toMajor } from '@/domain/money';
 import { computeOverview, type OverviewKind } from '@/domain/overview';
 import { useMainCurrency, useRates } from '@/hooks';
@@ -26,7 +26,7 @@ export function OverviewView() {
   const { txs, categoryById } = useFeedData();
   const [kind, setKind] = useState<OverviewKind>('expense');
   const [more, setMore] = useState(false);
-  const { mask } = useMoneyMask();
+  const { mask, hidden } = useMoneyMask();
   // The closed lock hides incomes: the income tab's figures and «осталось» (income minus spending).
   const mi = (text: string) => mask(text, kind === 'income');
 
@@ -64,12 +64,20 @@ export function OverviewView() {
         <Donut
           size={64}
           stroke={8}
-          segments={[
-            { value: Math.max(o.keptPercent ?? 0, 0), color: theme.colors.income },
-            { value: 100 - Math.max(o.keptPercent ?? 0, 0), color: theme.colors.surface2 },
-          ]}
+          segments={
+            hidden
+              ? []
+              : [
+                  { value: Math.max(o.keptPercent ?? 0, 0), color: theme.colors.income },
+                  { value: 100 - Math.max(o.keptPercent ?? 0, 0), color: theme.colors.surface2 },
+                ]
+          }
         >
-          <ThemedText style={{ fontSize: 13, fontWeight: '600' }}>{o.keptPercent == null ? '—' : `${o.keptPercent} %`}</ThemedText>
+          {hidden ? (
+            <LockedRingCenter size={34} />
+          ) : (
+            <ThemedText style={{ fontSize: 13, fontWeight: '600' }}>{o.keptPercent == null ? '—' : `${o.keptPercent} %`}</ThemedText>
+          )}
         </Donut>
         <View style={{ flex: 1 }}>
           <ThemedText style={{ fontSize: 13, color: theme.colors.textMuted }}>{t.overview.kept}</ThemedText>

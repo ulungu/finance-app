@@ -1,7 +1,7 @@
 import { Children, type ReactNode } from 'react';
 import { View } from 'react-native';
 
-import { Donut, EmptyState, PeriodSwitcher, ThemedText } from '@/components';
+import { Donut, EmptyState, LockedRingCenter, PeriodSwitcher, ThemedText } from '@/components';
 import { changePercent, monthShare } from '@/domain/analytics';
 import { formatMoneyWhole } from '@/domain/money';
 import type { PeriodKind } from '@/domain/period';
@@ -63,7 +63,7 @@ function Delta({ pct, goodWhenUp }: { pct: number | null; goodWhenUp: boolean })
 /** Web «Обзор»: a dashboard of the period on a wide screen. */
 export function OverviewDashboard() {
   const theme = useTheme();
-  const { mask } = useMoneyMask();
+  const { mask, hidden } = useMoneyMask();
   const { period } = useFilters();
   const a = useAnalytics();
   const [w, onLayout] = useWidth();
@@ -99,20 +99,26 @@ export function OverviewDashboard() {
         />
         <Kpi
           label={t.overview.kept}
-          value={kept == null ? '—' : `${kept} %`}
+          value={kept == null ? '—' : mask(`${kept} %`)}
           aside={
             <Donut
               size={56}
               stroke={7}
-              segments={[
-                { value: Math.min(kept ?? 0, 100), color: theme.colors.income },
-                { value: 100 - Math.min(kept ?? 0, 100), color: theme.colors.surface2 },
-              ]}
-            />
+              segments={
+                hidden
+                  ? []
+                  : [
+                      { value: Math.min(kept ?? 0, 100), color: theme.colors.income },
+                      { value: 100 - Math.min(kept ?? 0, 100), color: theme.colors.surface2 },
+                    ]
+              }
+            >
+              {hidden ? <LockedRingCenter size={30} /> : null}
+            </Donut>
           }
           sub={
             mask(formatMoneyWhole(a.income - a.expense, a.main)) +
-            (prevKept != null && prev ? ' · ' + fmt(t.overview.dash.keptBefore, { pct: prevKept, when: prev.in }) : '')
+            (prevKept != null && prev && !hidden ? ' · ' + fmt(t.overview.dash.keptBefore, { pct: prevKept, when: prev.in }) : '')
           }
         />
         <Kpi
