@@ -1,7 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
 
-import { ThemedText } from '@/components';
 import { useDbQuery } from '@/hooks';
 import { t } from '@/i18n';
 import { transactionsRepository } from '@/repositories/transactions';
@@ -26,37 +25,28 @@ export function EntryModal() {
           style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: theme.colors.scrim }}
         />
         <View
+          accessibilityRole="none"
+          aria-modal
+          accessibilityLabel={title}
           style={{
             width: '100%',
-            maxWidth: 440,
+            maxWidth: 560,
             maxHeight: '100%',
-            backgroundColor: theme.colors.background,
-            borderRadius: theme.radius.card,
-            paddingTop: 14,
-            paddingHorizontal: 18,
-            paddingBottom: 18,
-            shadowColor: '#000',
-            shadowOpacity: 0.25,
+            backgroundColor: theme.colors.surface,
+            borderRadius: 28,
+            shadowColor: '#121C28',
+            shadowOpacity: 0.35,
             shadowRadius: 30,
-            shadowOffset: { width: 0, height: 12 },
+            shadowOffset: { width: 0, height: 24 },
           }}
         >
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-            <ThemedText style={{ fontSize: 17, fontWeight: '600' }}>{title}</ThemedText>
-            <Pressable
-              onPress={closeEntry}
-              accessibilityRole="button"
-              accessibilityLabel={t.desk.close}
-              style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.surface }}
-            >
-              <MaterialCommunityIcons name="close" size={18} color={theme.colors.textMuted} />
-            </Pressable>
-          </View>
-          <ScrollView>
+          <ScrollView contentContainerStyle={{ paddingVertical: 26, paddingHorizontal: 28 }}>
             <TransactionEditor
               key={req.key}
               id={req.id}
+              copyFromId={req.copyId}
               inline
+              webModal
               initialType={req.type}
               initialCategoryId={req.categoryId}
               initialAccountId={req.accountId}
@@ -64,6 +54,14 @@ export function EntryModal() {
               onClose={closeEntry}
             />
           </ScrollView>
+          <Pressable
+            onPress={closeEntry}
+            accessibilityRole="button"
+            accessibilityLabel={t.desk.close}
+            style={({ hovered }) => ({ position: 'absolute', top: 24, right: 26, width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: hovered ? theme.colors.surface2 : theme.colors.background })}
+          >
+            <MaterialCommunityIcons name="close" size={18} color={theme.colors.textMuted} />
+          </Pressable>
         </View>
       </View>
     </Modal>

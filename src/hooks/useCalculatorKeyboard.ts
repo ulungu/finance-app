@@ -45,6 +45,10 @@ export function useCalculatorKeyboard(handlers: {
   onKey: (k: CalcKey) => void;
   onEnter?: () => void;
   onEscape?: () => void;
+  /** A letter or a space typed outside a text field (the entry window filters categories with it). */
+  onLetter?: (ch: string) => void;
+  /** Backspace outside a text field; return true when it was used (then the amount is left alone). */
+  onBackspace?: () => boolean;
   disabled?: boolean;
 }): void {
   const ref = useRef(handlers);
@@ -69,6 +73,15 @@ export function useCalculatorKeyboard(handlers: {
         if (!h.onEnter) return;
         e.preventDefault();
         h.onEnter();
+        return;
+      }
+      if (h.onLetter && e.key.length === 1 && /[\p{L} ]/u.test(e.key)) {
+        e.preventDefault();
+        h.onLetter(e.key);
+        return;
+      }
+      if (e.key === 'Backspace' && h.onBackspace?.()) {
+        e.preventDefault();
         return;
       }
       const k = calcKeyFor(e.key);
