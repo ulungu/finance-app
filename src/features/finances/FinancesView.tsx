@@ -27,7 +27,7 @@ function Row({ label, a, d, bold }: { label: string; a: string; d: string; bold?
         borderTopColor: theme.colors.border,
       }}
     >
-      <ThemedText style={{ width: 56, fontWeight: bold ? theme.fontWeight.bold : undefined }}>{label}</ThemedText>
+      <ThemedText style={{ width: 104, fontWeight: bold ? theme.fontWeight.bold : undefined }}>{label}</ThemedText>
       <ThemedText style={[cell, { color: theme.colors.income }]}>{a}</ThemedText>
       <ThemedText style={[cell, { color: d === '0' ? theme.colors.textMuted : theme.colors.expense }]}>{d}</ThemedText>
     </View>
@@ -69,14 +69,14 @@ export function FinancesView() {
     <View>
       <Card>
         <View style={{ flexDirection: 'row', paddingHorizontal: theme.spacing.lg, paddingTop: theme.spacing.md }}>
-          <View style={{ width: 56 }} />
+          <View style={{ width: 104 }} />
           <ThemedText variant="caption" style={cell}>{t.finances.assets}</ThemedText>
           <ThemedText variant="caption" style={cell}>{t.finances.debts}</ThemedText>
         </View>
         {s.rows.map((r) => (
           <Row key={r.currency} label={r.currency} a={mask(formatMoney(r.assets))} d={mask(formatMoney(r.debts))} />
         ))}
-        <Row label={t.finances.sum} a={mask(formatMoney(s.assets))} d={mask(formatMoney(s.debts))} bold />
+        <Row label={fmt(t.finances.sum, { main })} a={mask(formatMoney(s.assets))} d={mask(formatMoney(s.debts))} bold />
         <View
           style={{
             flexDirection: 'row',

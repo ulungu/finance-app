@@ -7,7 +7,8 @@ import { usePrefs } from '@/state/PrefsProvider';
 export default function Index() {
   const { startScreen } = usePrefs();
   const wide = useIsWide();
-  // The wide web window has no «Категории» section: categories live inside «Бюджет» there.
-  const screen = wide && startScreen === 'categories' ? 'budget' : startScreen;
+  // The wide web window has no «Категории» section: categories live inside «Бюджет» there;
+  // the phone has no «Календарь» tab: the calendar lives inside «Обзор» there.
+  const screen = wide && startScreen === 'categories' ? 'budget' : !wide && startScreen === 'calendar' ? 'overview' : startScreen;
   return <Redirect href={`/${screen}`} />;
 }

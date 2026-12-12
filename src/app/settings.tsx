@@ -6,6 +6,7 @@ import { ChipGroup, Screen, SegmentedControl, ThemedText, ToggleRow } from '@/co
 import { CURRENCIES, type CurrencyCode } from '@/domain/currency';
 import { formatNumber, NUMBER_FORMATS, type NumberFormat } from '@/domain/money';
 import { START_SCREENS, type StartScreen, type ThemePreference } from '@/domain/types';
+
 import { PinSetupSheet, type PinFlow } from '@/features/security/PinSetupSheet';
 import { RatesSection } from '@/features/settings/RatesSection';
 import { useMainCurrency } from '@/hooks';
@@ -16,6 +17,9 @@ import { useLock } from '@/state/LockProvider';
 import { usePrefs } from '@/state/PrefsProvider';
 import { useTheme, useThemeContext } from '@/theme';
 import { WebModalFrame } from '@/components/WebModalFrame';
+
+/** The web header's sections, in its order. */
+const WEB_START_SCREENS: StartScreen[] = ['overview', 'transactions', 'budget', 'calendar', 'accounts'];
 
 function DayStepper({ value, onChange }: { value: number; onChange: (day: number) => void }) {
   const theme = useTheme();
@@ -97,7 +101,7 @@ function SettingsScreenBody() {
         <ChipGroup<StartScreen>
           value={prefs.startScreen}
           onChange={(v) => prefs.setPref('startScreen', v)}
-          options={START_SCREENS.filter((v) => !wide || v !== 'categories').map((v) => ({ value: v, label: t.settings.startScreens[v] }))}
+          options={(wide ? WEB_START_SCREENS : START_SCREENS.filter((v) => v !== 'calendar')).map((v) => ({ value: v, label: t.settings.startScreens[v] }))}
         />
         <View style={{ height: theme.spacing.lg }} />
 

@@ -39,5 +39,5 @@ export type RateSource = (typeof RATE_SOURCES)[number];
 export type ThemePreference = 'light' | 'dark' | 'system';
 
 /** Tabs that can be chosen as the start screen. */
-export const START_SCREENS = ['transactions', 'overview', 'accounts', 'categories', 'budget'] as const;
+export const START_SCREENS = ['transactions', 'overview', 'accounts', 'categories', 'budget', 'calendar'] as const;
 export type StartScreen = (typeof START_SCREENS)[number];
