@@ -4,11 +4,11 @@ import { ScrollView, View } from 'react-native';
 import { AddButton } from '@/components';
 import { SelectionBar } from '@/features/transactions/SelectionBar';
 import { TransactionsFeed } from '@/features/transactions/TransactionsFeed';
+import { OperationsDesk } from '@/features/transactions/OperationsDesk';
 import type { Selection } from '@/features/transactions/TransactionRow';
 import { InterestDrafts } from '@/features/accounts/InterestDrafts';
 import { RegularDrafts } from '@/features/calendar/RegularDrafts';
 import { useIsWide } from '@/hooks/useIsWide';
-import { useFeedFilter } from '@/state/feedFilter';
 import { useTheme } from '@/theme';
 
 /**
@@ -18,7 +18,6 @@ import { useTheme } from '@/theme';
 export default function TransactionsScreen() {
   const theme = useTheme();
   const wide = useIsWide();
-  const [filter, setFilter] = useFeedFilter();
   const [filterOpen, setFilterOpen] = useState(false);
   const [ids, setIds] = useState<Set<string>>(() => new Set());
 
@@ -35,21 +34,16 @@ export default function TransactionsScreen() {
   if (wide) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 28, paddingBottom: 28 }}>
-          <View style={{ width: '100%', maxWidth: 1320, alignSelf: 'center' }}>
-            <RegularDrafts />
-            <InterestDrafts />
-            <TransactionsFeed
-              filterOpen={filterOpen}
-              setFilterOpen={setFilterOpen}
-              selection={selection}
-              wide
-              filter={filter}
-              onFilterChange={setFilter}
-            />
-          </View>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 32, paddingTop: 24, paddingBottom: 48, width: '100%', maxWidth: 1240, alignSelf: 'center' }}>
+          <OperationsDesk
+            top={
+              <>
+                <RegularDrafts />
+                <InterestDrafts />
+              </>
+            }
+          />
         </ScrollView>
-        {selection.active && <SelectionBar ids={ids} onDone={() => setIds(new Set())} />}
       </View>
     );
   }

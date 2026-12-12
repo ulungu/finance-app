@@ -9,6 +9,8 @@ export interface EntryRequest {
   accountId?: string;
   /** Existing operation to edit. */
   id?: string;
+  /** «Повторить»: a new operation filled from this one (today's date). */
+  copyId?: string;
   /** Changes on every open so the form starts fresh. */
   key: number;
 }
