@@ -86,6 +86,7 @@ export function LockProvider({ children }: { children: ReactNode }) {
   const [locked, setLocked] = useState(true);
   const backgroundAt = useRef<number | null>(null);
   const [amountsHidden, setAmountsHidden] = useState(false);
+  const [hiddenLoaded, setHiddenLoaded] = useState(false);
   const [askPin, setAskPin] = useState(false);
 
   const setHidden = useCallback((hidden: boolean) => {
@@ -105,7 +106,10 @@ export function LockProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    void settingsRepository.get('amountsHidden').then((h) => setAmountsHidden(h ?? false));
+    void settingsRepository
+      .get('amountsHidden')
+      .then((h) => setAmountsHidden(h ?? false))
+      .finally(() => setHiddenLoaded(true));
     void pinService.isEnabled().then(setEnabled);
   }, []);
 
@@ -125,8 +129,9 @@ export function LockProvider({ children }: { children: ReactNode }) {
     [enabled, refresh, amountsHidden, hideAmounts, showAmounts],
   );
 
-  // Nothing is shown until we know whether a PIN is set, so data never flashes before the lock screen.
-  if (enabled === null) return null;
+  // Nothing is shown until we know whether a PIN is set and whether the amounts lock is closed,
+  // so data never flashes before the lock screen or before the dots.
+  if (enabled === null || !hiddenLoaded) return null;
 
   return (
     <LockContext.Provider value={value}>

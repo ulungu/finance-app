@@ -349,7 +349,7 @@ export function OperationsDesk({ top }: { top?: ReactNode }) {
             isFilterActive(filter) ? (
               <EmptyState icon="filter-remove-outline" title={t.feed.emptyFilteredTitle} text={t.feed.emptyFiltered} action={t.feed.resetFilter} onAction={() => setFilter(EMPTY_FILTER)} />
             ) : (
-              <EmptyState icon="receipt-text-outline" title={t.feed.emptyTitle} text={t.feed.empty} />
+              <EmptyState icon="receipt-text-outline" title={t.feed.emptyTitle} text={t.feed.emptyDesk} />
             )
           ) : (
             groups.map((g) => (

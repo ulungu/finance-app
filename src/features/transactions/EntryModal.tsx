@@ -19,8 +19,11 @@ export function EntryModal() {
   return (
     <Modal visible transparent animationType="fade" onRequestClose={closeEntry}>
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 }}>
+        {/* Not focusable: the window focuses its first focusable element on open, and a focused backdrop
+            took Enter for itself and closed the window instead of saving the operation. */}
         <Pressable
           accessibilityLabel={t.desk.close}
+          focusable={false}
           onPress={closeEntry}
           style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: theme.colors.scrim }}
         />

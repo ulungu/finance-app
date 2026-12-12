@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Animated, type GestureResponderEvent, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -18,6 +18,7 @@ import { fmt, t } from '@/i18n';
 import { accountsRepository } from '@/repositories/accounts';
 import { categoriesRepository } from '@/repositories/categories';
 import { transactionsRepository } from '@/repositories/transactions';
+import { useMoneyMask } from '@/state/LockProvider';
 import { showToast } from '@/state/toast';
 import { useTheme, withAlpha } from '@/theme';
 
@@ -56,6 +57,23 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const rates = useRates();
+  // A closed lock hides account balances here too (the account pickers show them).
+  const { mask } = useMoneyMask();
+
+  // Web window: the modal focuses its first focusable element when it opens (the backdrop or a type tab),
+  // and that element took Enter for itself: the window closed without saving. The amount box takes the
+  // focus first instead, so typed digits go to the amount and Enter saves, as the hint under the form says.
+  // After a click on a tab, a category or a picker the focus goes back there too, for the same reason.
+  const amountBoxRef = useRef<unknown>(null);
+  const focusAmount = () => {
+    if (webModal && Platform.OS === 'web') (amountBoxRef.current as HTMLElement | null)?.focus?.();
+  };
+  useEffect(focusAmount, [webModal]); // eslint-disable-line react-hooks/exhaustive-deps
+  const closePicker = () => {
+    setPicker(null);
+    // The closing dropdown hands the focus back to its field first; take it after that.
+    if (webModal) setTimeout(focusAmount, 0);
+  };
 
   // "chosen*" hold what the user picked (or null). Effective values below fall back to sensible defaults,
   // derived during render instead of being written back from effects.
@@ -245,7 +263,7 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
   const accountItems = (excludeId?: string | null): PickerItem[] =>
     (accounts ?? [])
       .filter((a) => !a.archived && a.id !== excludeId)
-      .map((a) => ({ id: a.id, title: a.name, icon: a.icon, color: a.color, right: formatMoney(a.balance, a.currency) }));
+      .map((a) => ({ id: a.id, title: a.name, icon: a.icon, color: a.color, right: mask(formatMoney(a.balance, a.currency)) }));
   // No expense/income switch: expense categories first, then income ones marked as such;
   // picking an income category makes the operation an income.
   const categoryItems: PickerItem[] = (allCategories ?? [])
@@ -284,13 +302,13 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
         anchor={anchor}
         selectedId={accountId}
         items={accountItems()}
-        onClose={() => setPicker(null)}
+        onClose={closePicker}
         onPick={(pid) => {
           setAccountId(pid);
           if (pid === toAccountId) setToAccountId(null);
           setRateText(null);
           setCredited(null);
-          setPicker(null);
+          closePicker();
         }}
       />
       <PickerSheet
@@ -299,12 +317,12 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
         anchor={anchor}
         selectedId={toAccountId}
         items={accountItems(accountId)}
-        onClose={() => setPicker(null)}
+        onClose={closePicker}
         onPick={(pid) => {
           setToAccountId(pid);
           setRateText(null);
           setCredited(null);
-          setPicker(null);
+          closePicker();
         }}
       />
       <PickerSheet
@@ -314,14 +332,14 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
         selectedId={categoryId}
         search
         items={categoryItems}
-        onClose={() => setPicker(null)}
+        onClose={closePicker}
         onPick={(pid) => {
           const kind = allCategories?.find((c) => c.id === pid)?.kind;
           if (kind && type !== 'transfer') setType(kind === 'income' ? 'income' : 'expense');
           setCategoryId(pid);
           setSubcategoryId(null);
           setError(null);
-          setPicker(null);
+          closePicker();
         }}
       />
       <DatePickerSheet
@@ -329,10 +347,10 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
         value={date}
         anchor={anchor}
         title={tt.chooseDate}
-        onClose={() => setPicker(null)}
+        onClose={closePicker}
         onPick={(d) => {
           setDate(d);
-          setPicker(null);
+          closePicker();
         }}
       />
     </>
@@ -360,7 +378,7 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
         <ThemedText style={lab}>{label}</ThemedText>
         <Pressable onPress={openPicker(p)} accessibilityRole="button" accessibilityLabel={`${label}: ${acc?.name ?? tt.choose}`} style={({ hovered }) => [field, hovered && { borderColor: theme.colors.primary }]}>
           <ThemedText numberOfLines={1} style={{ flex: 1, fontSize: 15 }}>{acc?.name ?? tt.choose}</ThemedText>
-          {showBalance && acc ? <ThemedText style={{ fontSize: 13, color: theme.colors.textMuted, fontVariant: ['tabular-nums'] }}>{formatMoney(acc.balance)}</ThemedText> : null}
+          {showBalance && acc ? <ThemedText style={{ fontSize: 13, color: theme.colors.textMuted, fontVariant: ['tabular-nums'] }}>{mask(formatMoney(acc.balance))}</ThemedText> : null}
         </Pressable>
       </View>
     );
@@ -404,7 +422,7 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
                   setError(null);
                   setCatQuery('');
                   // A focused tab would take Enter for itself instead of saving the operation.
-                  (globalThis.document?.activeElement as HTMLElement | null | undefined)?.blur?.();
+                  focusAmount();
                 }}
                 style={{ paddingVertical: 8, paddingHorizontal: 18, borderRadius: 10, backgroundColor: on ? tabColor : 'transparent' }}
               >
@@ -415,7 +433,11 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
         </View>
 
         <View style={{ gap: 6 }}>
-          <View style={{ backgroundColor: soft, borderRadius: 18, paddingVertical: 14, paddingHorizontal: 20 }}>
+          <View
+            ref={amountBoxRef as never}
+            tabIndex={-1}
+            style={[{ backgroundColor: soft, borderRadius: 18, paddingVertical: 14, paddingHorizontal: 20 }, { outlineStyle: 'none' } as object]}
+          >
             <ThemedText style={{ fontSize: 13, color: ink }}>{type === 'transfer' && cross && account ? `Списать, ${account.currency}` : 'Сумма'}</ThemedText>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 2 }}>
               <ThemedText numberOfLines={1} style={{ flexShrink: 1, fontSize: 44, lineHeight: 52, fontWeight: '600', letterSpacing: -1, color: ink, fontVariant: ['tabular-nums'] }}>
@@ -483,6 +505,7 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
                         setSubcategoryId(null);
                         setCatQuery('');
                         setError(null);
+                        focusAmount();
                       }}
                       accessibilityRole="radio"
                       accessibilityState={{ checked: on }}

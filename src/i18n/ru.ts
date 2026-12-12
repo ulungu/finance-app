@@ -186,6 +186,8 @@ export const ru = {
   feed: {
     emptyTitle: 'Операций нет',
     empty: 'За этот период операций нет. Нажмите «+», чтобы добавить.',
+    /** Wide web window: the button is «Новая операция» in the header, there is no «+». */
+    emptyDesk: 'За этот период операций нет. Нажмите «Новая операция» вверху, чтобы добавить.',
     emptyFilteredTitle: 'Ничего не нашлось',
     emptyFiltered: 'Под фильтр ничего не попало. Измените условия или сбросьте фильтр.',
     resetFilter: 'Сбросить фильтр',
