@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState, type ReactNode } from 'react';
-import { Image, Platform, Pressable, View, type GestureResponderEvent } from 'react-native';
+import { Image, Pressable, View, type GestureResponderEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { t } from '@/i18n';
@@ -184,13 +184,12 @@ function SyncStatus() {
 
 /** Sun / moon button: switches the theme and saves it like the setting in «Настройки». */
 /**
- * Lock next to the avatar: open shows every amount, closed hides account amounts and incomes (PIN to open again).
- * Phone only for now: the site has no PIN and its desktop screens are not masked yet.
+ * Lock next to the avatar: open shows every amount, closed hides account amounts and incomes.
+ * Opening asks for the PIN when one is set (phone only: the site has no PIN, so there it simply toggles).
  */
 function AmountsLockButton() {
   const lock = useLock();
   const hidden = lock.amountsHidden;
-  if (Platform.OS === 'web') return null;
   return (
     <HeaderIconButton
       icon={hidden ? 'lock-outline' : 'lock-open-variant-outline'}
@@ -303,6 +302,7 @@ export function WebTopBar({
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <AccountHeader inline />
         <ThemeToggleButton />
+        <AmountsLockButton />
         <AvatarButton size={40} onPress={() => setMenuOpen(true)} />
       </View>
       {menuOpen && <SideMenu onClose={() => setMenuOpen(false)} />}

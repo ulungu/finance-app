@@ -1,4 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useMoneyMask } from '@/state/LockProvider';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
@@ -43,6 +44,7 @@ function includes(hay: string | null | undefined, q: string): boolean {
 
 function PaletteBody() {
   const theme = useTheme();
+  const { mask } = useMoneyMask();
   const { period, setPeriod, accountId, setAccountId } = useFilters();
   const themeToggle = useThemeToggle();
   const [text, setText] = useState('');
@@ -96,7 +98,7 @@ function PaletteBody() {
           group: p.operations,
           title: c?.name ?? (x.type === 'transfer' ? t.feed.transfer : t.feed.deletedCategory),
           subtitle: [humanDate(x.date), x.note, accById.get(x.accountId)?.name].filter(Boolean).join(' · '),
-          right: (x.type === 'expense' ? '−' : x.type === 'income' ? '+' : '') + formatMoney(x.amount, x.currency),
+          right: mask((x.type === 'expense' ? '−' : x.type === 'income' ? '+' : '') + formatMoney(x.amount, x.currency), x.type === 'income'),
           icon: c?.icon ?? 'swap-horizontal',
           color: c?.color ?? theme.colors.transfer,
           run: go(() => openEntry({ id: x.id })),
@@ -109,7 +111,7 @@ function PaletteBody() {
         key: `acc-${a.id}`,
         group: p.accounts,
         title: a.name,
-        right: formatMoney(a.balance, a.currency),
+        right: mask(formatMoney(a.balance, a.currency)),
         icon: a.icon,
         color: a.color,
         run: go(() => {
@@ -140,13 +142,13 @@ function PaletteBody() {
         group: p.debts,
         title: d.person,
         subtitle: d.comment ?? undefined,
-        right: formatMoney(d.amount, d.currency),
+        right: mask(formatMoney(d.amount, d.currency)),
         icon: 'handshake-outline',
         color: theme.colors.debt,
         run: go(() => router.push({ pathname: '/debt/[id]', params: { id: d.id } })),
       }));
     return [...ops, ...accs, ...cats, ...dbs, ...commands];
-  }, [text, txs, accounts, categories, debts, theme, period, accountId, setPeriod, setAccountId, themeToggle.toggle]);
+  }, [text, txs, accounts, categories, debts, theme, period, accountId, setPeriod, setAccountId, themeToggle.toggle, mask]);
 
   const index = Math.min(active, Math.max(0, items.length - 1));
   const ref = useRef({ items, index });

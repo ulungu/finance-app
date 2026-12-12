@@ -7,6 +7,7 @@ import { useDbQuery } from '@/hooks';
 import { t } from '@/i18n';
 import { categoriesRepository } from '@/repositories/categories';
 import { useFilters } from '@/state/FiltersProvider';
+import { useMoneyMask } from '@/state/LockProvider';
 import { useTheme } from '@/theme';
 import { useCategoryTotals } from './useCategoryTotals';
 
@@ -16,6 +17,7 @@ import { useCategoryTotals } from './useCategoryTotals';
  */
 export function CategoriesPanel({ selectedId, onSelect }: { selectedId: string | null; onSelect: (id: string | null) => void }) {
   const theme = useTheme();
+  const { mask } = useMoneyMask();
   const { period } = useFilters();
   const { data: expense } = useDbQuery(() => categoriesRepository.listTopLevel('expense'));
   const totals = useCategoryTotals('expense');
@@ -36,7 +38,7 @@ export function CategoriesPanel({ selectedId, onSelect }: { selectedId: string |
       <ThemedText style={{ fontSize: 14, color: theme.colors.textMuted }}>
         {t.categories.spent}{' '}
         <ThemedText style={{ fontSize: 22, fontWeight: '600' }}>{formatMoneyWhole(spent)}</ThemedText>
-        {income.total > 0 ? ` ${t.categories.of} ${formatMoneyWhole(income.total)}` : ''}
+        {income.total > 0 ? ` ${t.categories.of} ${mask(formatMoneyWhole(income.total))}` : ''}
       </ThemedText>
       <View style={{ flexDirection: 'row', height: 10, borderRadius: 5, overflow: 'hidden', gap: 2, backgroundColor: theme.colors.surface2 }}>
         {list

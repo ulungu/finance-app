@@ -1,4 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useMoneyMask } from '@/state/LockProvider';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
@@ -33,7 +34,7 @@ export interface BoardRow {
  * «План на месяц» as a small keyboard field: click, type (120+45 works), Enter saves, Esc cancels,
  * an empty field removes the plan.
  */
-function PlanInput({ plan, label, onSave }: { plan: Minor; label: string; onSave: (amount: Minor) => void }) {
+function PlanInput({ plan, label, onSave, m = (x: string) => x }: { plan: Minor; label: string; onSave: (amount: Minor) => void; m?: (text: string) => string }) {
   const theme = useTheme();
   const main = useMainCurrency();
   const [text, setText] = useState<string | null>(null);
@@ -59,7 +60,7 @@ function PlanInput({ plan, label, onSave }: { plan: Minor; label: string; onSave
         style={({ hovered }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, paddingHorizontal: 12, borderRadius: 14, backgroundColor: hovered ? theme.colors.surface2 : theme.colors.background })}
       >
         <ThemedText style={{ flex: 1, fontSize: 13, color: theme.colors.textMuted }}>{label}</ThemedText>
-        <ThemedText style={{ fontWeight: '600' }}>{plan > 0 ? formatMoneyWhole(plan, main) : '—'}</ThemedText>
+        <ThemedText style={{ fontWeight: '600' }}>{plan > 0 ? m(formatMoneyWhole(plan, main)) : '—'}</ThemedText>
         <MaterialCommunityIcons name="pencil-outline" size={16} color={theme.colors.primary} />
       </Pressable>
     );
@@ -99,6 +100,9 @@ const GAP = 10;
 
 function Tile({ r, section, share, selected, width, onPress }: { r: BoardRow; section: BoardSection; share: number; selected: boolean; width: number; onPress: () => void }) {
   const theme = useTheme();
+  const { mask } = useMoneyMask();
+  // The closed lock hides the income plan and what came in.
+  const m = (text: string) => mask(text, section === 'income');
   const color = theme.cat(r.color);
   const over = r.plan > 0 && r.done > r.plan;
   const bad = over && section === 'expense';
@@ -109,12 +113,12 @@ function Tile({ r, section, share, selected, width, onPress }: { r: BoardRow; se
         ? t.budget.rowSet
         : t.budget.rowSetPlan
       : bad
-        ? fmt(t.budget.rowOver, { amount: formatMoneyWhole(r.done - r.plan) })
+        ? fmt(t.budget.rowOver, { amount: m(formatMoneyWhole(r.done - r.plan)) })
         : over
           ? t.budget.rowDone
           : fast
-            ? fmt(t.desk.fast, { plan: formatMoneyWhole(r.plan) })
-            : fmt(t.desk.ofLeft, { plan: formatMoneyWhole(r.plan), left: formatMoneyWhole(r.plan - r.done) });
+            ? fmt(t.desk.fast, { plan: m(formatMoneyWhole(r.plan)) })
+            : fmt(t.desk.ofLeft, { plan: m(formatMoneyWhole(r.plan)), left: m(formatMoneyWhole(r.plan - r.done)) });
   return (
     <Pressable
       onPress={onPress}
@@ -137,7 +141,7 @@ function Tile({ r, section, share, selected, width, onPress }: { r: BoardRow; se
         </View>
         <ThemedText numberOfLines={1} style={{ flex: 1, fontWeight: '500' }}>{r.name}</ThemedText>
       </View>
-      <ThemedText style={{ fontSize: 18, fontWeight: '600' }}>{formatMoneyWhole(r.done)}</ThemedText>
+      <ThemedText style={{ fontSize: 18, fontWeight: '600' }}>{m(formatMoneyWhole(r.done))}</ThemedText>
       {r.plan > 0 && (
         <View style={{ height: 8, borderRadius: 4, backgroundColor: theme.colors.surface2 }}>
           <View style={{ width: `${Math.min(1, r.done / r.plan) * 100}%`, height: 8, borderRadius: 4, backgroundColor: bad ? theme.colors.expense : color }} />
@@ -159,6 +163,9 @@ function Tile({ r, section, share, selected, width, onPress }: { r: BoardRow; se
 /** Right panel: the selected category (or savings account) in detail. */
 function Detail({ r, section, month }: { r: BoardRow; section: BoardSection; month: string }) {
   const theme = useTheme();
+  const { mask } = useMoneyMask();
+  // The closed lock hides the income plan and what came in.
+  const m = (text: string) => mask(text, section === 'income');
   const main = useMainCurrency();
   const rates = useRates();
   const color = theme.cat(r.color);
@@ -219,14 +226,14 @@ function Detail({ r, section, month }: { r: BoardRow; section: BoardSection; mon
         )}
       </View>
       <ThemedText style={{ fontSize: 30, fontWeight: '600', letterSpacing: -0.5 }}>
-        {formatMoneyWhole(r.done, main)}
+        {m(formatMoneyWhole(r.done, main))}
       </ThemedText>
       {r.setPlan ? (
-        <PlanInput key={r.key} plan={r.plan} label={t.desk.planMonth} onSave={r.setPlan} />
+        <PlanInput key={r.key} plan={r.plan} label={t.desk.planMonth} onSave={r.setPlan} m={m} />
       ) : (
         <Pressable onPress={r.onPress} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, paddingHorizontal: 12, borderRadius: 14, backgroundColor: theme.colors.background }}>
           <ThemedText style={{ flex: 1, fontSize: 13, color: theme.colors.textMuted }}>{t.desk.planMonth}</ThemedText>
-          <ThemedText style={{ fontWeight: '600' }}>{r.plan > 0 ? formatMoneyWhole(r.plan, main) : '—'}</ThemedText>
+          <ThemedText style={{ fontWeight: '600' }}>{r.plan > 0 ? m(formatMoneyWhole(r.plan, main)) : '—'}</ThemedText>
           <MaterialCommunityIcons name="pencil-outline" size={16} color={theme.colors.primary} />
         </Pressable>
       )}
@@ -250,7 +257,7 @@ function Detail({ r, section, month }: { r: BoardRow; section: BoardSection; mon
             <View key={id} style={{ gap: 3 }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                 <ThemedText numberOfLines={1} style={{ fontSize: 14, flex: 1 }}>{names.get(id) ?? '—'}</ThemedText>
-                <ThemedText style={{ fontSize: 14, fontWeight: '600' }}>{formatMoneyWhole(v)}</ThemedText>
+                <ThemedText style={{ fontSize: 14, fontWeight: '600' }}>{m(formatMoneyWhole(v))}</ThemedText>
               </View>
               <View style={{ height: 6, borderRadius: 3, backgroundColor: theme.colors.surface2 }}>
                 <View style={{ width: `${r.done > 0 ? Math.min(1, v / r.done) * 100 : 0}%`, height: 6, borderRadius: 3, backgroundColor: color }} />
@@ -269,7 +276,7 @@ function Detail({ r, section, month }: { r: BoardRow; section: BoardSection; mon
             <View key={op.id} style={{ flexDirection: 'row', paddingVertical: 6, borderTopWidth: 1, borderTopColor: theme.colors.border }}>
               <ThemedText variant="caption" style={{ width: 52 }}>{`${op.date.slice(8, 10)}.${op.date.slice(5, 7)}`}</ThemedText>
               <ThemedText numberOfLines={1} style={{ flex: 1, fontSize: 14 }}>{op.label}</ThemedText>
-              <ThemedText style={{ fontSize: 14, fontWeight: '600', color: valueColor }}>{sign}{formatMoneyWhole(op.value)}</ThemedText>
+              <ThemedText style={{ fontSize: 14, fontWeight: '600', color: valueColor }}>{m(sign + formatMoneyWhole(op.value))}</ThemedText>
             </View>
           ))
         )}

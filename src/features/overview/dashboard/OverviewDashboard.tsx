@@ -7,6 +7,7 @@ import { formatMoneyWhole } from '@/domain/money';
 import type { PeriodKind } from '@/domain/period';
 import { fmt, t } from '@/i18n';
 import { useFilters } from '@/state/FiltersProvider';
+import { useMoneyMask } from '@/state/LockProvider';
 import { useTheme } from '@/theme';
 import { CALENDAR_WEEKS, useAnalytics } from '../useAnalytics';
 import { CategoryTiles, CompareTable, PlanFact } from './Categories';
@@ -62,6 +63,7 @@ function Delta({ pct, goodWhenUp }: { pct: number | null; goodWhenUp: boolean })
 /** Web «Обзор»: a dashboard of the period on a wide screen. */
 export function OverviewDashboard() {
   const theme = useTheme();
+  const { mask } = useMoneyMask();
   const { period } = useFilters();
   const a = useAnalytics();
   const [w, onLayout] = useWidth();
@@ -85,7 +87,7 @@ export function OverviewDashboard() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: GAP }}>
         <Kpi
           label={t.categories.income}
-          value={'+' + formatMoneyWhole(a.income, a.main)}
+          value={mask('+' + formatMoneyWhole(a.income, a.main))}
           color={theme.colors.income}
           sub={a.prev && a.curInWindow ? <><Delta pct={changePercent(a.curInWindow.income, a.prev.income)} goodWhenUp />{changePercent(a.curInWindow.income, a.prev.income) != null ? deltaNote : ''}</> : undefined}
         />
@@ -109,18 +111,18 @@ export function OverviewDashboard() {
             />
           }
           sub={
-            formatMoneyWhole(a.income - a.expense, a.main) +
+            mask(formatMoneyWhole(a.income - a.expense, a.main)) +
             (prevKept != null && prev ? ' · ' + fmt(t.overview.dash.keptBefore, { pct: prevKept, when: prev.in }) : '')
           }
         />
         <Kpi
           label={t.overview.dash.capital}
-          value={formatMoneyWhole(a.net, a.main)}
+          value={mask(formatMoneyWhole(a.net, a.main))}
           sub={
             capChange != null ? (
               <>
                 <ThemedText style={{ fontSize: 13, fontWeight: '600', color: capChange < 0 ? theme.colors.expense : theme.colors.income }}>
-                  {`${capChange < 0 ? '▼' : '▲'} ${formatMoneyWhole(Math.abs(capChange), a.main)} `}
+                  {`${capChange < 0 ? '▼' : '▲'} ${mask(formatMoneyWhole(Math.abs(capChange), a.main))} `}
                 </ThemedText>
                 {t.overview.dash.capitalChange}
               </>

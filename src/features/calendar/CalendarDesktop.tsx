@@ -1,4 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useMoneyMask } from '@/state/LockProvider';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
@@ -44,6 +45,7 @@ function money(v: Minor, main: Parameters<typeof formatMoneyWhole>[1]): string {
 /** Web «Календарь»: month grid with spending and planned items, balance forecast, regular payments. */
 export function CalendarDesktop() {
   const theme = useTheme();
+  const { mask } = useMoneyMask();
   const main = useMainCurrency();
   const rates = useRates();
   const today = toIsoDate(new Date());
@@ -185,7 +187,7 @@ export function CalendarDesktop() {
                   )}
                   {earned > 0 && (
                     <ThemedText numberOfLines={1} style={{ fontSize: 12, color: theme.colors.income, fontWeight: '600' }}>
-                      +{formatMoneyWhole(earned)}
+                      {mask('+' + formatMoneyWhole(earned))}
                     </ThemedText>
                   )}
                   {dayItems.map((it) => {
@@ -207,7 +209,7 @@ export function CalendarDesktop() {
                           {it.label}
                         </ThemedText>
                         <ThemedText numberOfLines={1} style={{ fontSize: 11, color, fontWeight: '600' }}>
-                          {it.kind === 'income' ? '+' : it.kind === 'expense' ? '−' : ''}{formatMoneyWhole(it.amount)}
+                          {mask((it.kind === 'income' ? '+' : it.kind === 'expense' ? '−' : '') + formatMoneyWhole(it.amount), it.kind === 'income')}
                         </ThemedText>
                       </View>
                     );
@@ -273,7 +275,7 @@ export function CalendarDesktop() {
                   </ThemedText>
                 </View>
                 <ThemedText style={{ fontSize: 14, fontWeight: '600', color: p.type === 'income' ? theme.colors.income : theme.colors.expense }}>
-                  {p.type === 'income' ? '+' : '−'}{formatMoneyWhole(p.amount, acc?.currency)}
+                  {mask((p.type === 'income' ? '+' : '−') + formatMoneyWhole(p.amount, acc?.currency), p.type === 'income')}
                 </ThemedText>
                 <Pressable
                   onPress={() => void regularActions.setActive(p.id, !p.active)}
@@ -319,17 +321,19 @@ function Legend() {
 
 function LowestLine({ points, today, main }: { points: ReturnType<typeof monthForecast>; today: string; main: Parameters<typeof formatMoneyWhole>[1] }) {
   const theme = useTheme();
+  const { mask } = useMoneyMask();
   const low = lowestAhead(points, today);
   if (!low) return null;
   return (
     <ThemedText style={{ fontSize: 14, fontWeight: '500', color: low.balance < 0 ? theme.colors.expense : theme.colors.text }}>
-      {fmt(c.lowest, { date: dayMonth(low.date), amount: money(low.balance, main) })}
+      {fmt(c.lowest, { date: dayMonth(low.date), amount: mask(money(low.balance, main)) })}
     </ThemedText>
   );
 }
 
 function ForecastChart({ points, today, main }: { points: ReturnType<typeof monthForecast>; today: string | null; main: Parameters<typeof formatMoneyWhole>[1] }) {
   const theme = useTheme();
+  const { mask } = useMoneyMask();
   const [w, onLayout] = useWidth();
   const H = 190;
   const PAD_L = 8;
@@ -352,7 +356,7 @@ function ForecastChart({ points, today, main }: { points: ReturnType<typeof mont
     <View onLayout={onLayout} style={{ height: H }}>
       {w > 0 && (
         <Svg width={w} height={H}>
-          <SvgText fontFamily={fontFamilyFor('400')} x={w - PAD_R} y={y(hi) - 6} fontSize={11} fill={theme.colors.textMuted} textAnchor="end">{money(hi, main)}</SvgText>
+          <SvgText fontFamily={fontFamilyFor('400')} x={w - PAD_R} y={y(hi) - 6} fontSize={11} fill={theme.colors.textMuted} textAnchor="end">{mask(money(hi, main))}</SvgText>
           {min < 0 && max > 0 && <Line x1={PAD_L} x2={w - PAD_R} y1={y(0)} y2={y(0)} stroke={theme.colors.border} strokeWidth={1} />}
           <Polyline points={actual} fill="none" stroke={theme.colors.primary} strokeWidth={2.5} strokeLinejoin="round" />
           {points.length - 1 > lastActual && (
@@ -369,7 +373,7 @@ function ForecastChart({ points, today, main }: { points: ReturnType<typeof mont
                 fill={theme.colors.expense}
                 textAnchor="middle"
               >
-                {money(points[lowIdx]!.balance, main)}
+                {mask(money(points[lowIdx]!.balance, main))}
               </SvgText>
             </>
           )}

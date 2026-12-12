@@ -6,20 +6,21 @@ import { compact, niceTicks, type CapitalPoint, type MonthFlow, type Pace } from
 import type { CurrencyCode } from '@/domain/currency';
 import { formatMoneyWhole } from '@/domain/money';
 import { fmt, t } from '@/i18n';
+import { useMoneyMask } from '@/state/LockProvider';
 import { useTheme } from '@/theme';
 import { AxisText, HoverNote, Legend, Panel, monthLong, monthShort, useWidth } from './Panel';
 
 const AXIS = 40;
 
 /** Horizontal grid lines with labels on the left. */
-function Grid({ ticks, y, width }: { ticks: number[]; y: (v: number) => number; width: number }) {
+function Grid({ ticks, y, width, hideLabels = false }: { ticks: number[]; y: (v: number) => number; width: number; hideLabels?: boolean }) {
   const theme = useTheme();
   return (
     <>
       {ticks.map((v) => (
         <Line key={v} x1={AXIS} x2={width} y1={y(v)} y2={y(v)} stroke={theme.colors.border} strokeWidth={1} />
       ))}
-      {ticks.map((v) => (
+      {!hideLabels && ticks.map((v) => (
         <AxisText key={`l${v}`} x={AXIS - 6} y={y(v) + 4} anchor="end">
           {compact(v)}
         </AxisText>
@@ -48,6 +49,7 @@ function HoverColumns({ count, left, width, height, onHover }: { count: number; 
 
 export function MonthsChart({ flow: all, main, today }: { flow: MonthFlow[]; main: CurrencyCode; today: string }) {
   const theme = useTheme();
+  const { mask, hidden } = useMoneyMask();
   const [w, onLayout] = useWidth();
   // A phone-wide card fits only half a year legibly.
   const flow = w > 0 && w < 520 ? all.slice(-6) : all;
@@ -68,7 +70,7 @@ export function MonthsChart({ flow: all, main, today }: { flow: MonthFlow[]; mai
       note={
         <HoverNote
           fallback={t.overview.dash.monthsNote}
-          text={h ? fmt(t.overview.dash.monthsHover, { month: monthLong(h.month), income: formatMoneyWhole(h.income, main), expense: formatMoneyWhole(h.expense, main) }) : null}
+          text={h ? fmt(t.overview.dash.monthsHover, { month: monthLong(h.month), income: mask(formatMoneyWhole(h.income, main)), expense: formatMoneyWhole(h.expense, main) }) : null}
         />
       }
       style={{ flex: 1 }}
@@ -76,7 +78,7 @@ export function MonthsChart({ flow: all, main, today }: { flow: MonthFlow[]; mai
       <View onLayout={onLayout} style={{ height: H }}>
         {w > 0 && (
           <Svg width={w} height={H}>
-            <Grid ticks={ticks} y={y} width={w} />
+            <Grid ticks={ticks} y={y} width={w} hideLabels={hidden} />
             {flow.map((f, i) => {
               const cx = AXIS + step * i + step / 2;
               const dim = f.month >= nowMonth || (hover != null && hover !== i) ? 0.55 : 1;
@@ -168,6 +170,7 @@ export function PaceChart({ pace, plan, month, main }: { pace: Pace; plan: numbe
 
 export function CapitalChart({ points, main }: { points: CapitalPoint[]; main: CurrencyCode }) {
   const theme = useTheme();
+  const { mask, hidden } = useMoneyMask();
   const [w, onLayout] = useWidth();
   const [hover, setHover] = useState<number | null>(null);
   const H = 230;
@@ -191,7 +194,7 @@ export function CapitalChart({ points, main }: { points: CapitalPoint[]; main: C
       note={
         <HoverNote
           fallback={t.overview.dash.capitalNote}
-          text={h ? fmt(t.overview.dash.capitalHover, { month: monthLong(h.month), net: formatMoneyWhole(h.assets - h.debts, main), debts: formatMoneyWhole(h.debts, main) }) : null}
+          text={h ? fmt(t.overview.dash.capitalHover, { month: monthLong(h.month), net: mask(formatMoneyWhole(h.assets - h.debts, main)), debts: mask(formatMoneyWhole(h.debts, main)) }) : null}
         />
       }
       style={{ flex: 1 }}
@@ -199,7 +202,7 @@ export function CapitalChart({ points, main }: { points: CapitalPoint[]; main: C
       <View onLayout={onLayout} style={{ height: H }}>
         {w > 0 && (
           <Svg width={w} height={H}>
-            <Grid ticks={ticks.slice(1)} y={y} width={w} />
+            <Grid ticks={ticks.slice(1)} y={y} width={w} hideLabels={hidden} />
             <Line x1={AXIS} x2={w} y1={mid} y2={mid} stroke={theme.colors.textMuted} strokeWidth={1} />
             {points.map((p, i) => {
               const cx = AXIS + step * i + step / 2;
@@ -218,7 +221,7 @@ export function CapitalChart({ points, main }: { points: CapitalPoint[]; main: C
             ))}
             {net.length > 0 && (
               <AxisText x={net.at(-1)![0]} y={net.at(-1)![1] - 12} anchor="end" weight="600" size={12} color={theme.colors.text}>
-                {formatMoneyWhole(lastNet, main)}
+                {mask(formatMoneyWhole(lastNet, main))}
               </AxisText>
             )}
           </Svg>

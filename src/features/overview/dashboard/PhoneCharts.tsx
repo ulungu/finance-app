@@ -8,6 +8,7 @@ import { computeOverview, type OverviewKind } from '@/domain/overview';
 import { useMainCurrency, useRates } from '@/hooks';
 import { t } from '@/i18n';
 import { useFilters } from '@/state/FiltersProvider';
+import { useMoneyMask } from '@/state/LockProvider';
 import { useTheme } from '@/theme';
 import { useFeedData } from '../../transactions/useFeedData';
 import { BarChart } from '../BarChart';
@@ -45,6 +46,7 @@ function KindSwitch({ kind, onChange }: { kind: OverviewKind; onChange: (k: Over
  */
 export function PhoneCharts({ wide, gap }: { wide: boolean; gap: number }) {
   const theme = useTheme();
+  const { mask } = useMoneyMask();
   const main = useMainCurrency();
   const rates = useRates();
   const { period } = useFilters();
@@ -55,6 +57,8 @@ export function PhoneCharts({ wide, gap }: { wide: boolean; gap: number }) {
   const o = useMemo(() => computeOverview(txs ?? [], kind, period, main, rates), [txs, kind, period, main, rates]);
   const colorOf = (id: string) => theme.cat(categoryById.get(id)?.color ?? theme.colors.transfer);
   const total = kind === 'expense' ? o.expense : o.income;
+  // The closed lock hides incomes: every figure of the income view.
+  const mi = (text: string) => mask(text, kind === 'income');
   const top = more ? o.top : o.top.slice(0, TOP_COLLAPSED);
 
   const bars = (
@@ -64,7 +68,7 @@ export function PhoneCharts({ wide, gap }: { wide: boolean; gap: number }) {
       style={{ flex: 1 }}
     >
       <ThemedText variant="caption">{t.overview.dash.barsNote}</ThemedText>
-      <BarChart buckets={o.buckets} colorOf={colorOf} height={200} />
+      <BarChart buckets={o.buckets} colorOf={colorOf} height={200} mask={mi} />
       <View style={{ flexDirection: 'row', marginTop: 4 }}>
         {(
           [
@@ -75,7 +79,7 @@ export function PhoneCharts({ wide, gap }: { wide: boolean; gap: number }) {
         ).map(([label, value]) => (
           <View key={label} style={{ flex: 1, alignItems: 'center', gap: 2 }}>
             <ThemedText variant="caption">{label}</ThemedText>
-            <ThemedText style={{ fontWeight: '600' }}>{formatMoneyWhole(value, main)}</ThemedText>
+            <ThemedText style={{ fontWeight: '600' }}>{mi(formatMoneyWhole(value, main))}</ThemedText>
           </View>
         ))}
       </View>
@@ -91,7 +95,7 @@ export function PhoneCharts({ wide, gap }: { wide: boolean; gap: number }) {
           <Donut size={150} stroke={18} segments={o.top.map((r) => ({ value: r.value, color: colorOf(r.categoryId) }))}>
             <ThemedText variant="caption">{t.categories[kind]}</ThemedText>
             <ThemedText style={{ fontWeight: '600', color: kind === 'expense' ? theme.colors.expense : theme.colors.income }}>
-              {formatMoneyWhole(total, main)}
+              {mi(formatMoneyWhole(total, main))}
             </ThemedText>
           </Donut>
           <View style={{ flex: 1, minWidth: 220 }}>
@@ -104,7 +108,7 @@ export function PhoneCharts({ wide, gap }: { wide: boolean; gap: number }) {
                   <View style={{ flex: 1, gap: 4 }}>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
                       <ThemedText numberOfLines={1} style={{ flex: 1, fontSize: 14 }}>{c?.name ?? t.overview.noCategory}</ThemedText>
-                      <ThemedText style={{ fontSize: 14, fontWeight: '600' }}>{formatMoneyWhole(row.value, main)}</ThemedText>
+                      <ThemedText style={{ fontSize: 14, fontWeight: '600' }}>{mi(formatMoneyWhole(row.value, main))}</ThemedText>
                     </View>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                       <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: theme.colors.surface2, overflow: 'hidden' }}>
