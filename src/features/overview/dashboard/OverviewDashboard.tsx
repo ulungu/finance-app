@@ -1,29 +1,34 @@
-import { Children, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { Pressable, View } from 'react-native';
 
-import { Donut, EmptyState, PeriodSwitcher, ThemedText } from '@/components';
-import { changePercent, monthShare } from '@/domain/analytics';
+import { EmptyState, LineIcon, PeriodSwitcher, ThemedText, WebPeriodBar, WebSegmented } from '@/components';
+import { compact, monthShare } from '@/domain/analytics';
 import { formatMoneyWhole } from '@/domain/money';
-import type { PeriodKind } from '@/domain/period';
-import { fmt, t } from '@/i18n';
+import { periodContaining, toIsoDate, type Period } from '@/domain/period';
+import { useIsWide } from '@/hooks/useIsWide';
+import { t } from '@/i18n';
 import { useFilters } from '@/state/FiltersProvider';
 import { useMoneyMask } from '@/state/LockProvider';
 import { useTheme } from '@/theme';
-import { CALENDAR_WEEKS, useAnalytics } from '../useAnalytics';
-import { CategoryTiles, CompareTable, PlanFact } from './Categories';
-import { CapitalChart, MonthsChart, PaceChart } from './FlowCharts';
+import { CALENDAR_WEEKS, useAnalytics, type Analytics } from '../useAnalytics';
+import { PlanFact } from './Categories';
+import { CategoryTable } from './CategoryTable';
+import { CapitalArea, MonthsChart, PaceChart } from './FlowCharts';
+import { Hero } from './Hero';
+import { MonthCalendar } from './MonthCalendar';
 import { useWidth } from './Panel';
-import { PhoneCharts } from './PhoneCharts';
+import { RecentOps } from './RecentOps';
 import { SpendCalendar } from './SpendCalendar';
+import { periodWords } from './words';
 
-const GAP = 16;
+const GAP = 20;
 
-/** Side-by-side cards with the given widths on a wide screen, stacked otherwise. */
-function Row({ wide, flex, children }: { wide: boolean; flex: number[]; children: ReactNode }) {
+/** Cards side by side on a 12-column grid (spans per child); one column below 900 px. */
+function Row({ wide, span, children }: { wide: boolean; span: number[]; children: ReactNode[] }) {
   return (
     <View style={{ flexDirection: wide ? 'row' : 'column', gap: GAP, alignItems: 'stretch' }}>
-      {Children.toArray(children).map((child, i) => (
-        <View key={i} style={wide ? { flex: flex[i] ?? 1, flexBasis: 0, minWidth: 0 } : undefined}>
+      {children.map((child, i) => (
+        <View key={i} style={wide ? { flex: span[i] ?? 1, flexBasis: 0, minWidth: 0, gap: GAP } : { gap: GAP }}>
           {child}
         </View>
       ))}
@@ -31,126 +36,148 @@ function Row({ wide, flex, children }: { wide: boolean; flex: number[]; children
   );
 }
 
-type PrevForms = { vs: string; with: string; in: string };
-const PREV: Partial<Record<PeriodKind, PrevForms>> = t.overview.dash.prev;
+/** Date inside the period used to switch between Месяц and Год without jumping away from it. */
+function anchorOf(p: Period, today: string): Date {
+  const iso = p.from && p.to && today >= p.from && today <= p.to ? today : (p.from ?? today);
+  const [y, m, d] = iso.split('-').map(Number) as [number, number, number];
+  return new Date(y, m - 1, d);
+}
 
-function Kpi({ label, value, color, sub, aside }: { label: string; value: string; color?: string; sub?: ReactNode; aside?: ReactNode }) {
-  const theme = useTheme();
+function MonthYearSwitch() {
+  const { period, setPeriod } = useFilters();
+  const today = toIsoDate(new Date());
   return (
-    <View style={{ flex: 1, minWidth: 220, flexDirection: 'row', alignItems: 'center', gap: 14, backgroundColor: theme.colors.surface, borderRadius: theme.radius.card, paddingVertical: 16, paddingHorizontal: 20 }}>
-      {aside}
-      <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-        <ThemedText variant="caption">{label}</ThemedText>
-        <ThemedText numberOfLines={1} style={{ fontSize: 26, fontWeight: '600', letterSpacing: -0.5, color: color ?? theme.colors.text }}>{value}</ThemedText>
-        {sub ? <ThemedText variant="caption">{sub}</ThemedText> : null}
-      </View>
-    </View>
+    <WebSegmented<'month' | 'year' | 'other'>
+      value={period.kind === 'month' || period.kind === 'year' ? period.kind : 'other'}
+      options={[
+        { value: 'month', label: t.web.periodMonth },
+        { value: 'year', label: t.web.periodYear },
+      ]}
+      onChange={(k) => {
+        if (k !== 'other') setPeriod(periodContaining(k, anchorOf(period, today)));
+      }}
+    />
   );
 }
 
-/** «▲ 6 %» coloured by whether the change is good. */
-function Delta({ pct, goodWhenUp }: { pct: number | null; goodWhenUp: boolean }) {
-  const theme = useTheme();
-  if (pct == null) return null;
-  const good = pct === 0 ? null : pct > 0 === goodWhenUp;
-  return (
-    <ThemedText style={{ fontSize: 13, fontWeight: '600', color: good == null ? theme.colors.textMuted : good ? theme.colors.income : theme.colors.expense }}>
-      {pct === 0 ? '0 %' : `${pct > 0 ? '▲' : '▼'} ${Math.abs(pct)} %`}{' '}
-    </ThemedText>
-  );
-}
-
-/** Web «Обзор»: a dashboard of the period on a wide screen. */
-export function OverviewDashboard() {
-  const theme = useTheme();
-  const { mask } = useMoneyMask();
+/** Month view: calendar of the month; other periods: the year heatmap. */
+function DaysCard({ a, embedded = false }: { a: Analytics; embedded?: boolean }) {
   const { period } = useFilters();
-  const a = useAnalytics();
+  const avg = a.passedDays > 0 ? Math.round(a.expense / a.passedDays) : 0;
+  if (period.kind === 'month' && period.from && period.to)
+    return <MonthCalendar daily={a.calendar} from={period.from} to={period.to} today={a.today} average={avg} embedded={embedded} />;
+  return <SpendCalendar daily={a.calendar} end={a.calEnd} weeks={CALENDAR_WEEKS} main={a.main} />;
+}
+
+/** Web «Обзор», wide window: hero, then cards on a 12-column grid. */
+function WideOverview({ a }: { a: Analytics }) {
+  const { period } = useFilters();
+  const words = periodWords(period);
   const [w, onLayout] = useWidth();
-  const wide = w >= 1100;
-
-  if (!a) return <PeriodSwitcher />;
-
-  const prev = PREV[period.kind];
-  const ongoing = !!a.prev && a.prev.cur.to === a.today && period.to !== a.today;
-  const deltaNote = prev ? prev.vs + (ongoing ? ' ' + t.overview.dash.sameDays : '') : '';
-  const kept = a.income > 0 ? Math.max(0, Math.round(((a.income - a.expense) / a.income) * 100)) : null;
-  const prevKept = a.prev && a.prev.income > 0 ? Math.max(0, Math.round(((a.prev.income - a.prev.expense) / a.prev.income) * 100)) : null;
-  const cap = a.capital;
-  const capChange = cap.length >= 2 ? cap.at(-1)!.assets - cap.at(-1)!.debts - (cap.at(-2)!.assets - cap.at(-2)!.debts) : null;
+  const cols = w === 0 || w >= 836;
   const empty = a.income === 0 && a.expense === 0 && a.flow.every((f) => f.income === 0 && f.expense === 0);
 
   return (
     <View onLayout={onLayout} style={{ gap: GAP }}>
-      <PeriodSwitcher />
-
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: GAP }}>
-        <Kpi
-          label={t.categories.income}
-          value={mask('+' + formatMoneyWhole(a.income, a.main))}
-          color={theme.colors.income}
-          sub={a.prev && a.curInWindow ? <><Delta pct={changePercent(a.curInWindow.income, a.prev.income)} goodWhenUp />{changePercent(a.curInWindow.income, a.prev.income) != null ? deltaNote : ''}</> : undefined}
-        />
-        <Kpi
-          label={t.categories.expense}
-          value={'−' + formatMoneyWhole(a.expense, a.main)}
-          color={theme.colors.expense}
-          sub={a.prev && a.curInWindow ? <><Delta pct={changePercent(a.curInWindow.expense, a.prev.expense)} goodWhenUp={false} />{changePercent(a.curInWindow.expense, a.prev.expense) != null ? deltaNote : ''}</> : undefined}
-        />
-        <Kpi
-          label={t.overview.kept}
-          value={kept == null ? '—' : `${kept} %`}
-          aside={
-            <Donut
-              size={56}
-              stroke={7}
-              segments={[
-                { value: Math.min(kept ?? 0, 100), color: theme.colors.income },
-                { value: 100 - Math.min(kept ?? 0, 100), color: theme.colors.surface2 },
-              ]}
-            />
-          }
-          sub={
-            mask(formatMoneyWhole(a.income - a.expense, a.main)) +
-            (prevKept != null && prev ? ' · ' + fmt(t.overview.dash.keptBefore, { pct: prevKept, when: prev.in }) : '')
-          }
-        />
-        <Kpi
-          label={t.overview.dash.capital}
-          value={mask(formatMoneyWhole(a.net, a.main))}
-          sub={
-            capChange != null ? (
-              <>
-                <ThemedText style={{ fontSize: 13, fontWeight: '600', color: capChange < 0 ? theme.colors.expense : theme.colors.income }}>
-                  {`${capChange < 0 ? '▼' : '▲'} ${mask(formatMoneyWhole(Math.abs(capChange), a.main))} `}
-                </ThemedText>
-                {t.overview.dash.capitalChange}
-              </>
-            ) : undefined
-          }
-        />
-      </View>
-
+      <Hero a={a} />
       {empty ? (
         <EmptyState icon="chart-bar" title={t.overview.emptyTitle} text={t.overview.empty} />
       ) : (
         <>
-          <Row wide={wide} flex={[8, 4]}>
-            <MonthsChart flow={a.flow} main={a.main} today={a.today} />
-            <PaceChart pace={a.pace} plan={a.planTotal} month={a.month} main={a.main} />
+          <Row wide={cols} span={[8, 4]}>
+            <MonthsChart flow={a.flow} main={a.main} today={a.today} ongoing={a.ongoing || period.kind !== 'month'} />
+            <PaceChart pace={a.pace} plan={a.planTotal} month={a.month} main={a.main} prevWords={words.prevMonth} />
           </Row>
-          <PhoneCharts wide={wide} gap={GAP} />
-          <Row wide={wide} flex={[7, 5]}>
-            <CategoryTiles tree={a.tree} categoryById={a.categoryById} main={a.main} />
-            <CompareTable rows={a.prev ? a.compare : null} categoryById={a.categoryById} main={a.main} title={prev ? fmt(t.overview.dash.compare, { with: prev.with }) : t.overview.dash.compareTitle} />
+          <Row wide={cols} span={[8, 4]}>
+            <CategoryTable a={a} />
+            {[
+              <PlanFact key="p" rows={a.plans} share={monthShare(a.month, a.today)} categoryById={a.categoryById} main={a.main} month={a.month} />,
+              <CapitalArea key="c" points={a.capital} main={a.main} net={a.net} />,
+            ]}
           </Row>
-          <Row wide={wide} flex={[6, 6]}>
-            <PlanFact rows={a.plans} share={monthShare(a.month, a.today)} categoryById={a.categoryById} main={a.main} />
-            <CapitalChart points={a.capital} main={a.main} />
+          <Row wide={cols} span={[7, 5]}>
+            <DaysCard a={a} />
+            <RecentOps items={a.recent} categoryById={a.categoryById} accountById={a.accountById} />
           </Row>
-          <SpendCalendar daily={a.calendar} end={a.calEnd} weeks={CALENDAR_WEEKS} main={a.main} />
         </>
       )}
     </View>
   );
 }
+
+/** A row of the phone Overview that opens its chart on tap. */
+function Collapsible({ title, hint, children, first = false }: { title: string; hint: string; children: ReactNode; first?: boolean }) {
+  const theme = useTheme();
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={{ borderTopWidth: first ? 0 : 1, borderTopColor: theme.colors.surface2 }}>
+      <Pressable
+        onPress={() => setOpen((v) => !v)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        style={{ height: 52, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}
+      >
+        <ThemedText style={{ flex: 1, fontSize: 15 }}>{title}</ThemedText>
+        <ThemedText style={{ fontSize: 12, color: theme.colors.textMuted, fontVariant: ['tabular-nums'] }}>{hint}</ThemedText>
+        <LineIcon name={open ? 'chevronUp' : 'chevronDown'} size={16} strokeWidth={2} color={theme.colors.textMuted} />
+      </Pressable>
+      {open && <View style={{ paddingHorizontal: 4, paddingBottom: 12 }}>{children}</View>}
+    </View>
+  );
+}
+
+/** Web «Обзор» on a phone-wide window: hero, pace sentence, categories, then charts folded into rows. */
+function NarrowOverview({ a }: { a: Analytics }) {
+  const theme = useTheme();
+  const { mask } = useMoneyMask();
+  const { period } = useFilters();
+  const words = periodWords(period);
+  const cur = a.flow.at(-1);
+  const net = cur ? cur.income - cur.expense : 0;
+  const avg = a.passedDays > 0 ? Math.round(a.expense / a.passedDays) : 0;
+  return (
+    <View style={{ gap: 12 }}>
+      <Hero a={a} compact />
+      <PaceChart pace={a.pace} plan={a.planTotal} month={a.month} main={a.main} prevWords={words.prevMonth} chart={false} />
+      <CategoryTable a={a} compact />
+      <View style={{ backgroundColor: theme.colors.surface, borderRadius: 18, paddingVertical: 4, overflow: 'hidden' }}>
+        <Collapsible first title="По месяцам" hint={cur ? mask(`${net >= 0 ? '+' : ''}${compact(net)}`) : ''}>
+          <MonthsChart flow={a.flow} main={a.main} today={a.today} ongoing={a.ongoing} />
+        </Collapsible>
+        <Collapsible title="Траты по дням" hint={`${formatMoneyWhole(avg)} в среднем`}>
+          <View style={{ paddingHorizontal: 12 }}>
+            <DaysCard a={a} embedded />
+          </View>
+        </Collapsible>
+        <Collapsible title="Капитал" hint={mask(formatMoneyWhole(a.net))}>
+          <View style={{ paddingHorizontal: 12 }}>
+            <CapitalArea points={a.capital} main={a.main} net={a.net} embedded />
+          </View>
+        </Collapsible>
+        <Collapsible title="План и факт" hint={a.plans.length ? `${a.plans.length} с лимитом` : 'задать лимиты'}>
+          <PlanFact rows={a.plans} share={monthShare(a.month, a.today)} categoryById={a.categoryById} main={a.main} month={a.month} />
+        </Collapsible>
+      </View>
+    </View>
+  );
+}
+
+/** Web «Обзор» (any width; the app keeps its own OverviewView). */
+export function OverviewDashboard() {
+  const a = useAnalytics();
+  const wide = useIsWide();
+  if (wide)
+    return (
+      <View>
+        <WebPeriodBar middle={<MonthYearSwitch />} />
+        {a ? <WideOverview a={a} /> : null}
+      </View>
+    );
+  return (
+    <View>
+      <PeriodSwitcher />
+      {a ? <NarrowOverview a={a} /> : null}
+    </View>
+  );
+}
+

@@ -11,6 +11,7 @@ import { formatMoneyWhole } from '@/domain/money';
 import { fmt, t } from '@/i18n';
 import { useTheme } from '@/theme';
 import { Panel, useWidth } from './Panel';
+import { monthNom } from './words';
 
 interface Tile {
   id: string;
@@ -226,15 +227,24 @@ export function CompareTable({
 }
 
 /** Budget categories: spent of the plan, with a mark where the spending should be by today. */
-export function PlanFact({ rows, share, categoryById, main }: { rows: PlanRow[]; share: number; categoryById: Map<string, Category>; main: CurrencyCode }) {
+export function PlanFact({ rows, share, categoryById, main, month }: { rows: PlanRow[]; share: number; categoryById: Map<string, Category>; main: CurrencyCode; month: string }) {
   const theme = useTheme();
   const status = { ok: t.overview.dash.ok, fast: t.overview.dash.fast, over: t.overview.dash.over };
   return (
-    <Panel title={t.overview.dash.planFact} note={t.overview.dash.planFactNote} style={{ flex: 1 }}>
+    <Panel title={t.overview.dash.planFact} note={rows.length ? 'черта: где надо быть сегодня' : undefined}>
       {rows.length === 0 ? (
-        <Pressable onPress={() => router.push('/budget')}>
-          <ThemedText variant="caption">{t.overview.dash.noPlans}</ThemedText>
-        </Pressable>
+        <View style={{ gap: 14, alignItems: 'flex-start' }}>
+          <ThemedText style={{ fontSize: 14, color: theme.colors.textMuted }}>
+            {`Лимитов на ${monthNom(month)} нет. Задайте их, и здесь будет видно, где тратите быстрее плана.`}
+          </ThemedText>
+          <Pressable
+            onPress={() => router.navigate('/budget')}
+            accessibilityRole="button"
+            style={({ hovered }) => ({ height: 38, paddingHorizontal: 16, borderRadius: 10, justifyContent: 'center', backgroundColor: hovered ? theme.colors.surface2 : theme.colors.primarySoft })}
+          >
+            <ThemedText style={{ fontSize: 14, fontWeight: '600', color: theme.colors.primaryInk }}>Задать лимиты</ThemedText>
+          </Pressable>
+        </View>
       ) : (
         rows.slice(0, 8).map((r) => {
           const c = categoryById.get(r.categoryId);
@@ -242,7 +252,7 @@ export function PlanFact({ rows, share, categoryById, main }: { rows: PlanRow[];
           const color = r.status === 'over' ? theme.colors.expense : theme.cat(c?.color ?? theme.colors.transfer);
           return (
             <View key={r.categoryId} style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <View style={{ width: 160 }}>
+              <View style={{ width: 118 }}>
                 <ThemedText numberOfLines={1} style={{ fontSize: 14 }}>{c?.name ?? t.overview.noCategory}</ThemedText>
                 <ThemedText variant="caption" numberOfLines={1} style={{ fontSize: 12 }}>
                   {fmt(t.overview.dash.ofPlan, { spent: formatMoneyWhole(r.spent, main), plan: formatMoneyWhole(r.plan, main) })}
@@ -257,7 +267,7 @@ export function PlanFact({ rows, share, categoryById, main }: { rows: PlanRow[];
                 </View>
               </View>
               <ThemedText
-                style={{ width: 104, textAlign: 'right', fontSize: 12, color: r.status === 'ok' ? theme.colors.textMuted : theme.colors.expense, fontWeight: r.status === 'ok' ? '400' : '600' }}
+                style={{ width: 92, textAlign: 'right', fontSize: 12, color: r.status === 'ok' ? theme.colors.textMuted : theme.colors.expense, fontWeight: r.status === 'ok' ? '400' : '600' }}
               >
                 {status[r.status]}
               </ThemedText>

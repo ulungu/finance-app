@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-import type { Category } from '@/db/schema';
+import type { Account, Category, Transaction } from '@/db/schema';
 import { computeFinances } from '@/domain/finances';
 import {
   capitalHistory,
@@ -8,6 +8,7 @@ import {
   categoryTree,
   compareCategories,
   comparisonWindows,
+  daysBetween,
   dailyExpenses,
   monthPace,
   monthShare,
@@ -65,7 +66,10 @@ export function useAnalytics() {
 
     const endMonth = monthOf(period.to && period.to < today ? period.to : today);
     const months12 = monthsEnding(endMonth, 12);
+    // Months before the first operation would only show empty bars.
     const flow = monthlyFlow(txs, months12, m);
+    const firstData = flow.findIndex((f) => f.income > 0 || f.expense > 0);
+    const flowShown = firstData < 0 ? flow.slice(-1) : flow.slice(firstData);
     // The budget is shared by all accounts, so its pace and plan ignore the account filter.
     const pace = monthPace(allTx, month, today, m);
 
@@ -94,6 +98,12 @@ export function useAnalytics() {
     const calendar = dailyExpenses(txs, m, { from: addDays(calEnd, -CALENDAR_WEEKS * 7), to: calEnd });
 
     const categoryById = new Map<string, Category>(categories.map((c) => [c.id, c]));
+    const accountById = new Map<string, Account>(accounts.map((a) => [a.id, a]));
+    // Newest first, as the repository returns them.
+    const recent = (inPeriod as Transaction[]).slice(0, 5);
+    // Days of the period that have passed (for «в среднем N в день» and «за те же N дней»).
+    const passedTo = range ? (range.to < today ? range.to : today) : today;
+    const passedDays = range && passedTo >= range.from ? daysBetween(range.from, passedTo) : 0;
 
     return {
       main,
@@ -103,7 +113,12 @@ export function useAnalytics() {
       expense,
       prev,
       curInWindow,
-      flow,
+      flow: flowShown,
+      windows,
+      recent,
+      accountById,
+      passedDays,
+      ongoing: !!range && today >= range.from && today < range.to,
       pace,
       planTotal,
       tree,

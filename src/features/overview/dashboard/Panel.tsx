@@ -33,10 +33,10 @@ export function Panel({
 }) {
   const theme = useTheme();
   return (
-    <View style={[{ backgroundColor: theme.colors.surface, borderRadius: theme.radius.card, paddingVertical: 18, paddingHorizontal: 20, gap: 12 }, style]}>
+    <View style={[{ backgroundColor: theme.colors.surface, borderRadius: 18, paddingVertical: 20, paddingHorizontal: 22, gap: 12 }, style]}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 12, rowGap: 2 }}>
-        <ThemedText style={{ fontSize: 16, fontWeight: '600' }}>{title}</ThemedText>
-        {typeof note === 'string' ? <ThemedText variant="caption">{note}</ThemedText> : note}
+        <ThemedText role="heading" style={{ fontSize: 17, fontWeight: '600', letterSpacing: -0.2 }}>{title}</ThemedText>
+        {typeof note === 'string' ? <ThemedText style={{ fontSize: 12, color: theme.colors.textMuted }}>{note}</ThemedText> : note}
       </View>
       {children}
     </View>
@@ -79,7 +79,7 @@ export function AxisText({
   anchor = 'start',
   color,
   weight = '400',
-  size = 11,
+  size = 12,
 }: {
   x: number;
   y: number;
