@@ -214,12 +214,13 @@ export function CategoriesView({ editing, onToggleEdit }: { editing: boolean; on
                 />
               );
             }),
-            <AddTile key="__add" />,
+            // «+ Новая» only while editing (or when there is nothing yet), so a tap outside edit mode never creates a category by surprise.
+            ...(editing || list.length === 0 ? [<AddTile key="__add" />] : []),
           ]}
         </TileGrid>
       )}
 
-      {income && (
+      {income && (editing || incomeList.length > 0) && (
         <View style={{ backgroundColor: theme.colors.surface, borderRadius: 20, paddingVertical: 4 }}>
           {incomeList.map((c) => {
             const got = incomeTotals.byCategory.get(c.id) ?? 0;
@@ -246,6 +247,7 @@ export function CategoriesView({ editing, onToggleEdit }: { editing: boolean; on
               </Pressable>
             );
           })}
+          {editing && (
           <Pressable
             onPress={() => router.push({ pathname: '/category/[id]', params: { id: 'new', kind: 'income' } })}
             accessibilityRole="button"
@@ -254,6 +256,7 @@ export function CategoriesView({ editing, onToggleEdit }: { editing: boolean; on
             <LineIcon name="plus" size={20} strokeWidth={2} color={theme.colors.primary} />
             <ThemedText style={{ fontSize: 14, fontWeight: '600', color: theme.colors.primary }}>{t.categories.addIncome}</ThemedText>
           </Pressable>
+          )}
         </View>
       )}
 
