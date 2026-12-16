@@ -450,7 +450,7 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
               </ThemedText>
             </View>
           </View>
-          <ThemedText style={{ fontSize: 12, color: theme.colors.textMuted }}>Печатайте с клавиатуры, можно считать: + − × ÷. Запятая для копеек.</ThemedText>
+          <ThemedText style={{ fontSize: 12, color: theme.colors.textMuted }}>Печатайте с клавиатуры, можно считать: + − × ÷ %. Запятая для копеек.</ThemedText>
         </View>
 
         {type === 'transfer' ? (

@@ -21,6 +21,8 @@ export function calcKeyFor(key: string): CalcKey | null {
     case '/':
     case '÷':
       return '÷';
+    case '%':
+      return '%';
     case 'Backspace':
       return '⌫';
     default:
@@ -38,7 +40,7 @@ function typingInField(target: EventTarget | null): boolean {
 
 /**
  * Web: lets the physical keyboard drive an on-screen calculator keypad while it is shown.
- * Digits, , . + - * / Backspace go to `onKey`; Enter calls `onEnter`, Esc calls `onEscape`.
+ * Digits, , . + - * / % Backspace go to `onKey`; Enter calls `onEnter`, Esc calls `onEscape`.
  * Keys typed into a text input (e.g. the note field) are left alone. No-op on the phone.
  */
 export function useCalculatorKeyboard(handlers: {

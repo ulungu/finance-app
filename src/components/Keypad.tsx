@@ -6,14 +6,15 @@ import { useCalculatorKeyboard } from '@/hooks/useCalculatorKeyboard';
 import { useTheme } from '@/theme';
 import { ThemedText } from './ThemedText';
 
-const ROWS: CalcKey[][] = [
-  ['7', '8', '9', '÷'],
+/** A cell is one key, or two half-width keys (÷ and % share the top-right cell). */
+const ROWS: (CalcKey | [CalcKey, CalcKey])[][] = [
+  ['7', '8', '9', ['÷', '%']],
   ['4', '5', '6', '×'],
   ['1', '2', '3', '−'],
   [',', '0', '⌫', '+'],
 ];
 
-const LABELS: Partial<Record<CalcKey, string>> = { '÷': 'Разделить', '×': 'Умножить', '−': 'Минус', '+': 'Плюс', '⌫': 'Стереть', ',': 'Запятая' };
+const LABELS: Partial<Record<CalcKey, string>> = { '÷': 'Разделить', '×': 'Умножить', '−': 'Минус', '+': 'Плюс', '⌫': 'Стереть', ',': 'Запятая', '%': 'Процент' };
 
 /**
  * Calculator keypad (style Б): sage keys, operators in soft green.
@@ -55,33 +56,48 @@ export function Keypad({
       <View style={{ flex: 4, gap }}>
         {ROWS.map((row, i) => (
           <View key={i} style={{ flexDirection: 'row', gap }}>
-            {row.map((k) => {
-              const isOp = '+−×÷'.includes(k);
-              return (
-                <Pressable
-                  key={k}
-                  onPress={() => onKey(k)}
-                  accessibilityRole="button"
-                  accessibilityLabel={LABELS[k] ?? k}
-                  android_ripple={{ color: theme.colors.border }}
-                  style={{
-                    flex: 1,
-                    height: keyHeight,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    borderRadius: 14,
-                    backgroundColor: isOp ? theme.colors.primarySoft : theme.colors.muted,
-                  }}
-                >
-                  {k === '⌫' ? (
-                    <MaterialCommunityIcons name="backspace-outline" size={22} color={theme.colors.text} />
-                  ) : (
-                    <ThemedText style={{ fontSize: 21, fontWeight: '500', color: isOp ? theme.colors.primaryInk : theme.colors.text }}>
-                      {k}
-                    </ThemedText>
-                  )}
-                </Pressable>
-              );
+            {row.map((cell) => {
+              const renderKey = (k: CalcKey, half = false) => {
+                const isOp = '+−×÷%'.includes(k);
+                return (
+                  <Pressable
+                    key={k}
+                    onPress={() => onKey(k)}
+                    accessibilityRole="button"
+                    accessibilityLabel={LABELS[k] ?? k}
+                    android_ripple={{ color: theme.colors.border }}
+                    style={{
+                      flex: 1,
+                      height: keyHeight,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      borderRadius: half ? 12 : 14,
+                      backgroundColor: isOp ? theme.colors.primarySoft : theme.colors.muted,
+                    }}
+                  >
+                    {k === '⌫' ? (
+                      <MaterialCommunityIcons name="backspace-outline" size={22} color={theme.colors.text} />
+                    ) : (
+                      <ThemedText
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        style={{ fontSize: 21, fontWeight: '500', color: isOp ? theme.colors.primaryInk : theme.colors.text }}
+                      >
+                        {k}
+                      </ThemedText>
+                    )}
+                  </Pressable>
+                );
+              };
+              if (Array.isArray(cell)) {
+                return (
+                  <View key={cell.join('')} style={{ flex: 1, flexDirection: 'row', gap }}>
+                    {renderKey(cell[0], true)}
+                    {renderKey(cell[1], true)}
+                  </View>
+                );
+              }
+              return renderKey(cell);
             })}
           </View>
         ))}
