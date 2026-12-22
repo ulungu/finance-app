@@ -69,10 +69,14 @@ function RootStack() {
           options={{
             // Bottom sheet over the current screen, as in the prototype; a compact window on a wide web screen.
             presentation: wide ? 'transparentModal' : 'formSheet',
-            sheetAllowedDetents: 'fitToContents',
+            // Android lifts a content-sized sheet above the keyboard, so the form jumped when the note was
+            // focused. A full-height sheet has no room to move: it is transparent, and the screen draws the
+            // visible form at its bottom (AndroidSheetFrame); the keyboard opens over it.
+            sheetAllowedDetents: Platform.OS === 'android' ? [1] : 'fitToContents',
+            sheetElevation: Platform.OS === 'android' ? 0 : undefined,
             sheetGrabberVisible: false,
             sheetCornerRadius: 28,
-            contentStyle: { backgroundColor: wide ? 'transparent' : theme.colors.surface },
+            contentStyle: { backgroundColor: wide || Platform.OS === 'android' ? 'transparent' : theme.colors.surface },
             headerShown: false,
             title: t.transaction.new,
           }}

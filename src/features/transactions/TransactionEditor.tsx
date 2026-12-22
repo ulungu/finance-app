@@ -14,6 +14,7 @@ import { buildTransaction, creditedAmount, isCrossCurrency, type DraftError } fr
 import { isAdjustmentType, isDebtType, type EntryType } from '@/domain/types';
 import { useDbQuery, useRates } from '@/hooks';
 import { useCalculatorKeyboard } from '@/hooks/useCalculatorKeyboard';
+import { useKeyboardHeight } from '@/hooks/useKeyboardHeight';
 import { fmt, t } from '@/i18n';
 import { accountsRepository } from '@/repositories/accounts';
 import { categoriesRepository } from '@/repositories/categories';
@@ -98,6 +99,16 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
   /** Web: the clicked field, so pickers drop down under it instead of a bottom sheet. */
   const [anchor, setAnchor] = useState<Anchor | null>(null);
   const web = Platform.OS === 'web';
+  // Phone: the keyboard opens over the form, which stays in place. If the keyboard is tall enough to reach
+  // the note, only the note row rises above it.
+  const keyboardHeight = useKeyboardHeight();
+  const [noteFocused, setNoteFocused] = useState(false);
+  const [formHeight, setFormHeight] = useState(0);
+  const [noteBottom, setNoteBottom] = useState(0);
+  const noteLift =
+    noteFocused && keyboardHeight > 0 && formHeight > 0
+      ? Math.max(0, keyboardHeight + insets.bottom + 8 - (formHeight - noteBottom))
+      : 0;
   const openPicker = (p: Exclude<Picker, null>) => (e?: GestureResponderEvent) => {
     setAnchor(anchorOf(e));
     setPicker(p);
@@ -597,7 +608,10 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
     // As a sheet it is sized to its content (fitToContents), so nothing here may stretch with flex.
     <View style={{ backgroundColor: inline ? 'transparent' : theme.colors.surface }}>
       {!inline && <SheetGrabber />}
-      <View style={{ paddingHorizontal: inline ? 0 : 14, paddingTop: inline ? 0 : 4, gap: 8 }}>
+      <View
+        onLayout={(e) => setFormHeight(e.nativeEvent.layout.height)}
+        style={{ paddingHorizontal: inline ? 0 : 14, paddingTop: inline ? 0 : 4, gap: 8 }}
+      >
         {/* Web has no separate «Перевод» entry, so the type is picked here; picking a category still flips expense/income. */}
         {web && (
           <View style={{ marginBottom: -12 }}>
@@ -732,10 +746,18 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
           </View>
         )}
 
-        <View style={{ flexDirection: 'row', gap: 6 }}>
+        <View
+          onLayout={(e) => setNoteBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}
+          style={[
+            { flexDirection: 'row', gap: 6 },
+            noteLift > 0 && { transform: [{ translateY: -noteLift }], zIndex: 1, backgroundColor: theme.colors.surface },
+          ]}
+        >
           <TextInput
             value={note}
             onChangeText={setNote}
+            onFocus={() => setNoteFocused(true)}
+            onBlur={() => setNoteFocused(false)}
             placeholder={tt.note}
             accessibilityLabel={tt.note}
             placeholderTextColor={theme.colors.textMuted}
