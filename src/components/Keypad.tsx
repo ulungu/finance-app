@@ -18,7 +18,7 @@ const LABELS: Partial<Record<CalcKey, string>> = { '÷': 'Разделить', '
 
 /**
  * Calculator keypad (style Б): sage keys, operators in soft green.
- * With `onSubmit` a tall confirm key is added on the right (used by the budget sheet).
+ * With `onSubmit` a wide confirm key is added under the digits (used by AmountSheet).
  */
 export function Keypad({
   onKey,
@@ -52,8 +52,8 @@ export function Keypad({
     disabled: keyboardDisabled,
   });
   return (
-    <View style={{ flexDirection: 'row', gap }}>
-      <View style={{ flex: 4, gap }}>
+    <View style={{ gap }}>
+      <View style={{ gap }}>
         {ROWS.map((row, i) => (
           <View key={i} style={{ flexDirection: 'row', gap }}>
             {row.map((cell) => {
@@ -109,7 +109,7 @@ export function Keypad({
           accessibilityRole="button"
           accessibilityLabel="Готово"
           style={{
-            flex: 1,
+            height: keyHeight,
             borderRadius: 14,
             backgroundColor: accent ?? theme.colors.primary,
             opacity: submitDisabled ? 0.6 : 1,
