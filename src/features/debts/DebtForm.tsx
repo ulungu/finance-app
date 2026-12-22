@@ -2,9 +2,9 @@ import { Stack, router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, ChipGroup, DateField, FormField, Screen, ThemedText, ToggleRow } from '@/components';
-import { CURRENCIES, CURRENCY_INFO, type CurrencyCode } from '@/domain/currency';
-import { parseAmount } from '@/domain/money';
+import { AmountField, Button, ChipGroup, DateField, FormField, Screen, ThemedText, ToggleRow } from '@/components';
+import { parseAmountText } from '@/domain/calculator';
+import { CURRENCIES, type CurrencyCode } from '@/domain/currency';
 import { toIsoDate } from '@/domain/period';
 import type { DebtDirection } from '@/domain/types';
 import { useDbQuery, useMainCurrency } from '@/hooks';
@@ -43,8 +43,8 @@ export function DebtForm() {
   async function save() {
     const errs: typeof errors = {};
     if (!person.trim()) errs.person = f.personRequired;
-    const value = parseAmount(amount);
-    if (value == null || value <= 0) errs.amount = f.amountRequired;
+    const value = parseAmountText(amount);
+    if (value == null) errs.amount = f.amountRequired;
     const dueDate = due;
     setErrors(errs);
     if (Object.keys(errs).length > 0 || value == null) return;
@@ -93,14 +93,13 @@ export function DebtForm() {
         error={errors.person}
         autoFocus
       />
-      <FormField
+      <AmountField
         label={f.amount}
         value={amount}
-        onChangeText={setAmount}
-        keyboardType="decimal-pad"
-        placeholder="0"
-        suffix={CURRENCY_INFO[currency].symbol}
+        onChange={setAmount}
+        currency={currency}
         error={errors.amount}
+        sheetTitle={f.amountSheetTitle}
       />
 
       <ThemedText variant="caption" style={section}>{lent ? f.accountFromLent : f.accountToBorrowed}</ThemedText>

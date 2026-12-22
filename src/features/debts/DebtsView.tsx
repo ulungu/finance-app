@@ -8,10 +8,12 @@ import { formatRuDate, isOverdue, remaining } from '@/domain/debts';
 import { formatMoney } from '@/domain/money';
 import { toIsoDate } from '@/domain/period';
 import { useDbQuery, useMainCurrency, useRates } from '@/hooks';
+import { useIsWide } from '@/hooks/useIsWide';
 import { fmt, t } from '@/i18n';
 import { debtsRepository } from '@/repositories/debts';
 import { useMoneyMask } from '@/state/LockProvider';
 import { useTheme } from '@/theme';
+import { DebtActionsSheet } from './DebtActionsSheet';
 
 type Tab = 'active' | 'closed';
 
@@ -20,7 +22,9 @@ export function DebtsView() {
   const { mask } = useMoneyMask();
   const main = useMainCurrency();
   const rates = useRates();
+  const wide = useIsWide();
   const [tab, setTab] = useState<Tab>('active');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const { data: all } = useDbQuery(() => debtsRepository.list());
   const today = toIsoDate(new Date());
 
@@ -40,6 +44,7 @@ export function DebtsView() {
   }, [all, tab, main, rates]);
 
   if (!all) return null;
+  const selected = all.find((d) => d.id === selectedId && !d.closed);
 
   return (
     <View>
@@ -94,7 +99,8 @@ export function DebtsView() {
                 left={<IconBadge icon="handshake-outline" color={lent ? theme.colors.income : theme.colors.debt} />}
                 title={d.person}
                 subtitle={parts.join(' · ')}
-                onPress={() => router.push({ pathname: '/debt/[id]', params: { id: d.id } })}
+                // A closed debt has nothing to act on, and the wide web opens the full window at once.
+                onPress={() => (d.closed || wide ? router.push({ pathname: '/debt/[id]', params: { id: d.id } }) : setSelectedId(d.id))}
                 right={
                   <View style={{ alignItems: 'flex-end' }}>
                     <ThemedText
@@ -112,6 +118,8 @@ export function DebtsView() {
           })}
         </Card>
       )}
+
+      {selected ? <DebtActionsSheet key={selected.id} debt={selected} onClose={() => setSelectedId(null)} /> : null}
     </View>
   );
 }

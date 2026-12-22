@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { evaluate, parseAmountExpr, pressKey, type CalcKey } from '../calculator';
+import { evaluate, parseAmountExpr, parseAmountText, pressKey, type CalcKey } from '../calculator';
 import { formatTyped } from '../money';
 
 const typeKeys = (keys: string): string => [...keys].reduce((e, k) => pressKey(e, k as CalcKey), '');
@@ -63,4 +63,12 @@ test('typed percent on the web keyboard', () => {
   assert.equal(parseAmountExpr('15%'), null);
   assert.equal(parseAmountExpr('384-3%5'), null);
   assert.equal(parseAmountExpr('384-3%%'), null);
+});
+
+test('amount field text: subtraction on the go, plain amounts, wrong input', () => {
+  assert.equal(parseAmountText('500-120'), 38000);
+  assert.equal(parseAmountText('1 234,5'), 123450);
+  assert.equal(parseAmountText('1234.50'), 123450);
+  assert.equal(parseAmountText('500−'), 50000);
+  for (const bad of ['', '0', 'abc', '100-100', '100-200', '1,234']) assert.equal(parseAmountText(bad), null, bad);
 });

@@ -1,3 +1,5 @@
+import { toMinor, type Minor } from './money';
+
 /**
  * Tiny calculator for the amount keypad. The expression is kept as the string the user sees,
  * e.g. "120,5+30×2" or "384−3%". Operators: + − × ÷, a percent sign after a number; decimal separator: ",".
@@ -109,4 +111,12 @@ export function parseAmountExpr(token: string): number | null {
   if (expr.split(/[+−×÷]/).some((n) => (n.match(/,/g) ?? []).length > 1 || /%./.test(n) || (n.match(/%/g) ?? []).length > 1)) return null;
   const v = evaluate(expr);
   return v != null && v > 0 ? Math.round(v * 100) / 100 : null;
+}
+
+/** Amount field text ("1 234,5", "500-120") → minor units; null when it is empty, wrong or not above zero. */
+export function parseAmountText(text: string): Minor | null {
+  const compact = text.replace(/\s/g, '');
+  if (/[.,]\d{3}/.test(compact)) return null; // more than two decimals is a typo, not something to round
+  const major = parseAmountExpr(compact);
+  return major == null ? null : toMinor(major);
 }

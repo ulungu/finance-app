@@ -2,61 +2,21 @@ import { Stack, router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
 
-import { Button, Card, ChipGroup, DateField, FormField, ListRow, Screen, ThemedText, ToggleRow } from '@/components';
+import { AmountField, Button, Card, DateField, FormField, ListRow, Screen, ThemedText, ToggleRow } from '@/components';
 import type { Debt } from '@/db/schema';
 import { remaining } from '@/domain/debts';
-import { exprFromAmount } from '@/domain/calculator';
-import { formatMoney, parseAmount, toMajor } from '@/domain/money';
-import { humanDate, toIsoDate } from '@/domain/period';
-import { CURRENCY_INFO } from '@/domain/currency';
+import { exprFromAmount, parseAmountText } from '@/domain/calculator';
+import { formatMoney, toMajor } from '@/domain/money';
+import { humanDate } from '@/domain/period';
 import { useDbQuery } from '@/hooks';
 import { fmt, t } from '@/i18n';
 import { accountsRepository } from '@/repositories/accounts';
 import { debtsRepository } from '@/repositories/debts';
 import { useMoneyMask } from '@/state/LockProvider';
 import { useTheme } from '@/theme';
+import { RepayBlock } from './RepayBlock';
 
 const f = t.debts.form;
-const NO_ACCOUNT = '__none__';
-
-function RepayBlock({ debt }: { debt: Debt }) {
-  const theme = useTheme();
-  const lent = debt.direction === 'owed_to_me';
-  const { data: accounts } = useDbQuery(() => accountsRepository.list());
-  const sameCurrency = (accounts ?? []).filter((a) => a.currency === debt.currency);
-  const [chosenAccount, setChosenAccount] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const accountId = chosenAccount === NO_ACCOUNT ? null : (chosenAccount ?? sameCurrency[0]?.id ?? null);
-
-  async function repay() {
-    setSaving(true);
-    try {
-      await debtsRepository.markRepaid(debt.id, accountId, toIsoDate(new Date()));
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <Card style={{ padding: theme.spacing.lg }}>
-      <ThemedText style={{ fontWeight: theme.fontWeight.bold, marginBottom: theme.spacing.md }}>
-        {fmt(lent ? f.repayTitleLent : f.repayTitleBorrowed, { name: debt.person })}
-      </ThemedText>
-      <ThemedText variant="caption" style={{ marginBottom: theme.spacing.sm }}>
-        {lent ? f.repayAccountLent : f.repayAccountBorrowed}
-      </ThemedText>
-      <ChipGroup<string>
-        value={accountId ?? NO_ACCOUNT}
-        onChange={setChosenAccount}
-        options={[...sameCurrency.map((a) => ({ value: a.id, label: a.name })), { value: NO_ACCOUNT, label: f.noAccount }]}
-      />
-      <View style={{ marginTop: theme.spacing.lg, gap: theme.spacing.sm }}>
-        <Button title={`${f.repay}: ${formatMoney(remaining(debt), debt.currency)}`} onPress={repay} disabled={saving} />
-        <ThemedText variant="caption">{f.repayHint}</ThemedText>
-      </View>
-    </Card>
-  );
-}
 
 function EditBlock({ debt }: { debt: Debt }) {
   const theme = useTheme();
@@ -69,10 +29,10 @@ function EditBlock({ debt }: { debt: Debt }) {
 
   async function save() {
     const dueDate = due;
-    const value = parseAmount(amount);
+    const value = parseAmountText(amount);
     const errs: typeof errors = {};
     if (!person.trim()) errs.person = f.personRequired;
-    if (!debt.closed && (value == null || value <= 0)) errs.amount = f.amountRequired;
+    if (!debt.closed && value == null) errs.amount = f.amountRequired;
     setErrors(errs);
     if (Object.keys(errs).length > 0) return;
     await debtsRepository.update(debt.id, {
@@ -90,13 +50,14 @@ function EditBlock({ debt }: { debt: Debt }) {
       <FormField label={f.person} value={person} onChangeText={setPerson} error={errors.person} />
       {!debt.closed && (
         <>
-          <FormField
+          <AmountField
             label={f.amount}
             value={amount}
-            onChangeText={setAmount}
-            keyboardType="decimal-pad"
-            suffix={CURRENCY_INFO[debt.currency].symbol}
+            onChange={setAmount}
+            currency={debt.currency}
             error={errors.amount}
+            sheetTitle={f.amountSheetTitle}
+            sheetHint={f.amountSheetHint}
           />
           <ThemedText variant="caption" style={{ marginTop: -theme.spacing.sm, marginBottom: theme.spacing.md }}>
             {f.amountHint}
