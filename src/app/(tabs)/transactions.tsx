@@ -9,6 +9,7 @@ import type { Selection } from '@/features/transactions/TransactionRow';
 import { InterestDrafts } from '@/features/accounts/InterestDrafts';
 import { RegularDrafts } from '@/features/calendar/RegularDrafts';
 import { useIsWide } from '@/hooks/useIsWide';
+import { useFeedFilter } from '@/state/feedFilter';
 import { useTheme } from '@/theme';
 
 /**
@@ -18,6 +19,8 @@ import { useTheme } from '@/theme';
 export default function TransactionsScreen() {
   const theme = useTheme();
   const wide = useIsWide();
+  // Shared, so «Операции» in the category sheet opens the feed already filtered.
+  const [filter, setFilter] = useFeedFilter();
   const [filterOpen, setFilterOpen] = useState(false);
   const [ids, setIds] = useState<Set<string>>(() => new Set());
 
@@ -50,7 +53,7 @@ export default function TransactionsScreen() {
 
   return (
     <View style={{ flex: 1 }}>
-      <TransactionsFeed filterOpen={filterOpen} setFilterOpen={setFilterOpen} selection={selection} header={<InterestDrafts />} />
+      <TransactionsFeed filterOpen={filterOpen} setFilterOpen={setFilterOpen} selection={selection} filter={filter} onFilterChange={setFilter} header={<InterestDrafts />} />
       {selection.active ? <SelectionBar ids={ids} onDone={() => setIds(new Set())} /> : <AddButton href="/transaction/new" bottom={16} />}
     </View>
   );

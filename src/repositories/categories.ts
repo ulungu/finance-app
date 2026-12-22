@@ -2,6 +2,7 @@ import { and, asc, eq, gte, inArray, isNull, lte, or, sql, type SQL } from 'driz
 
 import { db } from '@/db/client';
 import { categories, transactions, type Category, type NewCategory } from '@/db/schema';
+import type { BreakdownRow } from '@/domain/categoryBreakdown';
 import type { CurrencyCode } from '@/domain/currency';
 import { newId, nowIso } from '@/domain/id';
 import type { Minor } from '@/domain/money';
@@ -72,6 +73,29 @@ export const categoriesRepository = {
     return rows
       .filter((r): r is typeof r & { categoryId: string } => r.categoryId != null)
       .map((r) => ({ categoryId: r.categoryId, currency: r.currency, total: Number(r.total) || 0 }));
+  },
+
+  /** Operations of one category for a period, grouped by subcategory and currency. */
+  async breakdown(category: Pick<Category, 'id' | 'kind'>, period: Period, accountId: string | null): Promise<BreakdownRow[]> {
+    const parts: SQL[] = [
+      eq(transactions.deleted, false),
+      eq(transactions.type, category.kind),
+      eq(transactions.categoryId, category.id),
+    ];
+    if (period.from) parts.push(gte(transactions.date, period.from));
+    if (period.to) parts.push(lte(transactions.date, period.to));
+    if (accountId) parts.push(eq(transactions.accountId, accountId));
+    const rows = await db
+      .select({
+        subcategoryId: transactions.subcategoryId,
+        currency: transactions.currency,
+        total: sql<number>`sum(${transactions.amount})`,
+        count: sql<number>`count(*)`,
+      })
+      .from(transactions)
+      .where(and(...parts))
+      .groupBy(transactions.subcategoryId, transactions.currency);
+    return rows.map((r) => ({ ...r, total: Number(r.total) || 0, count: Number(r.count) || 0 }));
   },
 
   async hasTransactions(id: string): Promise<boolean> {

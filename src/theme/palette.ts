@@ -99,3 +99,21 @@ export function catColor(color: string | null | undefined, dark: boolean): strin
   const [h, s] = hexToHsl(up);
   return hslToHex(h, Math.min(s, 0.32), dark ? 0.72 : 0.45);
 }
+
+function luminance(hex: string): number {
+  const n = parseInt(hex.slice(1), 16);
+  const lin = (v: number) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * lin(((n >> 16) & 255) / 255) + 0.7152 * lin(((n >> 8) & 255) / 255) + 0.0722 * lin((n & 255) / 255);
+}
+
+/** Category colour as a solid fill under white text (4.5:1 or better), the same in both themes. */
+export function catSolid(color: string | null | undefined): string {
+  let shown = catColor(color, false);
+  if (!/^#[0-9a-f]{6}$/i.test(shown)) shown = '#56655E';
+  const [h, s] = hexToHsl(shown);
+  for (let l = hexToHsl(shown)[2]; 1.05 / (luminance(shown) + 0.05) < 4.5 && l > 0; ) {
+    l -= 0.01;
+    shown = hslToHex(h, s, l);
+  }
+  return shown;
+}

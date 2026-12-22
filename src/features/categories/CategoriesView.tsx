@@ -6,11 +6,13 @@ import { Pressable, View } from 'react-native';
 
 import { Card, IconBadge, LineIcon, ListRow, PeriodSwitcher, SquareIconButton, ThemedText, lineIcon } from '@/components';
 import type { Category } from '@/db/schema';
+import { sharePercent } from '@/domain/categoryBreakdown';
 import { formatMoneyWhole, type Minor } from '@/domain/money';
 import { useDbQuery } from '@/hooks';
 import { fmt, t } from '@/i18n';
 import { categoriesRepository } from '@/repositories/categories';
 import { useTheme, withAlpha } from '@/theme';
+import { CategoryActionsSheet } from './CategoryActionsSheet';
 import { useCategoryTotals } from './useCategoryTotals';
 import { RATES_AUTOLOAD } from '@/services/rates/ratesService';
 
@@ -27,12 +29,15 @@ function CategoryTile({
   share,
   fill,
   editing,
+  onDetails,
 }: {
   category: Category;
   spent: Minor;
   share: number;
   fill: number;
   editing: boolean;
+  /** Long press outside edit mode. */
+  onDetails: () => void;
 }) {
   const theme = useTheme();
   const color = theme.cat(category.color);
@@ -42,7 +47,7 @@ function CategoryTile({
   return (
     <Pressable
       onPress={editing ? openEdit : openNewOp}
-      onLongPress={openEdit}
+      onLongPress={editing ? undefined : onDetails}
       accessibilityRole="button"
       accessibilityLabel={`${category.name}, ${formatMoneyWhole(spent)}`}
       style={{
@@ -164,6 +169,7 @@ export function CategoriesView({ editing, onToggleEdit }: { editing: boolean; on
   const theme = useTheme();
   const { mask } = useMoneyMask();
   const [showArchive, setShowArchive] = useState(false);
+  const [details, setDetails] = useState<Category | null>(null);
 
   const { data: expense } = useDbQuery(() => categoriesRepository.listTopLevel('expense', { includeArchived: true }));
   const { data: income } = useDbQuery(() => categoriesRepository.listTopLevel('income', { includeArchived: true }));
@@ -208,9 +214,10 @@ export function CategoriesView({ editing, onToggleEdit }: { editing: boolean; on
                   key={c.id}
                   category={c}
                   spent={spent}
-                  share={totals.total > 0 && spent > 0 ? Math.max(1, Math.round((spent / totals.total) * 100)) : 0}
+                  share={sharePercent(spent, totals.total)}
                   fill={max > 0 ? Math.round((spent / max) * 100) : 0}
                   editing={editing}
+                  onDetails={() => setDetails(c)}
                 />
               );
             }),
@@ -232,7 +239,7 @@ export function CategoriesView({ editing, onToggleEdit }: { editing: boolean; on
                     ? router.push({ pathname: '/category/[id]', params: { id: c.id } })
                     : router.push({ pathname: '/transaction/new', params: { type: 'income', categoryId: c.id } })
                 }
-                onLongPress={() => router.push({ pathname: '/category/[id]', params: { id: c.id } })}
+                onLongPress={editing ? undefined : () => setDetails(c)}
                 accessibilityRole="button"
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, minHeight: 60 }}
               >
@@ -284,6 +291,14 @@ export function CategoriesView({ editing, onToggleEdit }: { editing: boolean; on
             </Card>
           )}
         </View>
+      )}
+
+      {details && (
+        <CategoryActionsSheet
+          category={details}
+          periodTotal={(details.kind === 'income' ? incomeTotals : totals).total}
+          onClose={() => setDetails(null)}
+        />
       )}
     </View>
   );
