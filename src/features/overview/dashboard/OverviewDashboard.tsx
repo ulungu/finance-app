@@ -61,7 +61,7 @@ function MonthYearSwitch() {
 }
 
 /** Month view: calendar of the month; other periods: the year heatmap. */
-function DaysCard({ a, embedded = false }: { a: Analytics; embedded?: boolean }) {
+export function DaysCard({ a, embedded = false }: { a: Analytics; embedded?: boolean }) {
   const { period } = useFilters();
   const avg = a.passedDays > 0 ? Math.round(a.expense / a.passedDays) : 0;
   if (period.kind === 'month' && period.from && period.to)

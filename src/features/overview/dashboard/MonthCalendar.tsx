@@ -6,7 +6,7 @@ import { compact } from '@/domain/analytics';
 import { formatMoneyWhole, type Minor } from '@/domain/money';
 import { addDays } from '@/domain/period';
 import { useTheme, withAlpha } from '@/theme';
-import { Panel } from './Panel';
+import { Panel, markHandlers } from './Panel';
 import { dayMonth } from './words';
 
 const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
@@ -63,9 +63,7 @@ export function MonthCalendar({
               <Pressable
                 key={d}
                 disabled={!inMonth}
-                onHoverIn={() => setHover(d)}
-                onHoverOut={() => setHover((h) => (h === d ? null : h))}
-                onPressIn={() => setHover(d)}
+                {...markHandlers(d, setHover)}
                 accessibilityLabel={inMonth ? `${dayMonth(d)}: ${formatMoneyWhole(v)}` : undefined}
                 style={{
                   flex: 1,

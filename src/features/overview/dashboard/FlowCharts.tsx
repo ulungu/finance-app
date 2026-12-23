@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type Dispatch, type SetStateAction } from 'react';
 import { Pressable, View } from 'react-native';
 import Svg, { Circle, G, Line, Polygon, Polyline, Rect } from 'react-native-svg';
 
@@ -10,7 +10,7 @@ import { fmt, t } from '@/i18n';
 import { useMoneyMask } from '@/state/LockProvider';
 import { useTheme, withAlpha } from '@/theme';
 import { ThemedText } from '@/components';
-import { AxisText, HoverNote, Legend, Panel, monthLong, monthShort, useWidth } from './Panel';
+import { AxisText, HoverNote, Legend, Panel, markHandlers, monthLong, monthShort, useWidth } from './Panel';
 
 const AXIS = 40;
 
@@ -32,16 +32,14 @@ function Grid({ ticks, y, width, hideLabels = false }: { ticks: number[]; y: (v:
 }
 
 /** Invisible hover/tap columns over a chart, one per item. */
-function HoverColumns({ count, left, width, height, onHover }: { count: number; left: number; width: number; height: number; onHover: (i: number | null) => void }) {
+function HoverColumns({ count, left, width, height, onHover }: { count: number; left: number; width: number; height: number; onHover: Dispatch<SetStateAction<number | null>> }) {
   const step = (width - left) / count;
   return (
     <>
       {Array.from({ length: count }, (_, i) => (
         <Pressable
           key={i}
-          onHoverIn={() => onHover(i)}
-          onHoverOut={() => onHover(null)}
-          onPressIn={() => onHover(i)}
+          {...markHandlers(i, onHover)}
           style={{ position: 'absolute', left: left + i * step, top: 0, width: step, height }}
         />
       ))}

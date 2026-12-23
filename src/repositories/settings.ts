@@ -25,6 +25,8 @@ export interface SettingsMap {
   pinFailures: PinFailures;
   /** The lock next to the avatar is closed: amounts on «Счета» and incomes elsewhere show as dots (device-bound). */
   amountsHidden: boolean;
+  /** Charts folded in the app's «Обзор», by chart id (device-bound). */
+  overviewFolded: string[];
   /** Spreadsheet the backups go to (device-bound, not exported). */
   backupSpreadsheetId: string | null;
   /** Day of month (1–28) the "month" period and budget start on. */

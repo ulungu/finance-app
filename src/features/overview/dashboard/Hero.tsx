@@ -64,6 +64,8 @@ export function IncomeBar({ segments, income, expense, height }: { segments: Her
             </Pattern>
           </Defs>
           <G clipPath="url(#heroClip)">
+            {/* Under the hatch, so the rest stays visible even where patterns are not drawn. */}
+            <Rect x={0} y={0} width={w} height={height} fill={theme.colors.incomeSoft} />
             <Rect x={0} y={0} width={w} height={height} fill={leftShare > 0 ? 'url(#heroHatch)' : theme.colors.surface2} />
             {rects.map((s) => (
               <Rect key={s.id} x={s.x} y={0} width={s.width} height={height} fill={s.color} />

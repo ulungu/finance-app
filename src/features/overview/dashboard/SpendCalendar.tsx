@@ -7,7 +7,7 @@ import { formatMoneyWhole, type Minor } from '@/domain/money';
 import { addDays } from '@/domain/period';
 import { fmt, t } from '@/i18n';
 import { useTheme } from '@/theme';
-import { HoverNote, MONTHS_SHORT, Panel, useWidth } from './Panel';
+import { HoverNote, MONTHS_SHORT, Panel, markHandlers, useWidth } from './Panel';
 
 const GAP = 4;
 const LABELS = 30;
@@ -75,9 +75,7 @@ export function SpendCalendar({ daily, end, weeks, main }: { daily: Map<string, 
                     return (
                       <Pressable
                         key={d}
-                        onHoverIn={() => setHover(d)}
-                        onHoverOut={() => setHover((h) => (h === d ? null : h))}
-                        onPressIn={() => setHover(d)}
+                        {...markHandlers(d, setHover)}
                         accessibilityLabel={`${dayLabel(d)}: ${formatMoneyWhole(daily.get(d) ?? 0, main)}`}
                         style={{ width: size, height: size, borderRadius: Math.min(5, size / 4), backgroundColor: lv ? theme.colors.primary : theme.colors.surface2, opacity: lv ? OPACITY[lv] : 1 }}
                       />

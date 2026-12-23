@@ -422,6 +422,25 @@ export const ru = {
     emptyTitle: 'Нет данных за период',
     empty: 'Здесь появятся траты и доходы по категориям, когда вы запишете операции.',
     noCategory: 'Без категории',
+    /** Foldable charts of the app's «Обзор». */
+    charts: {
+      title: 'Графики',
+      foldAll: 'Свернуть все',
+      unfoldAll: 'Развернуть все',
+      income: 'Куда ушёл доход',
+      pace: 'Темп трат',
+      compare: 'Сравнение категорий',
+      months: 'По месяцам',
+      days: 'Траты по дням',
+      capital: 'Капитал',
+      plan: 'План и факт',
+      left: 'Осталось',
+      perDay: '{amount} в день',
+      forecast: 'прогноз {amount}',
+      withLimit: 'с лимитом: {n}',
+      noLimits: 'лимитов нет',
+      noData: 'За этот период нет ни доходов, ни расходов.',
+    },
     /** Web dashboard («Обзор» on a wide screen). */
     dash: {
       months: 'Доходы и расходы по месяцам',

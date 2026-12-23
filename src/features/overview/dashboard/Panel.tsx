@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react';
-import { View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
+import { createContext, useContext, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
+import { Platform, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { Text as SvgText } from 'react-native-svg';
 
 import { ThemedText } from '@/components';
@@ -19,6 +19,22 @@ export function monthLong(month: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
+/** Set around a chart that already sits in a titled card: its Panel then draws only the note and the content. */
+export const PanelEmbedded = createContext(false);
+
+/**
+ * Press handlers of a chart mark that shows its value in the header. Web: on hover (or touch).
+ * App: on tap, a second tap clears it; press-in would also fire while scrolling past the chart.
+ */
+export function markHandlers<T>(id: T, setMark: Dispatch<SetStateAction<T | null>>) {
+  if (Platform.OS !== 'web') return { onPress: () => setMark((m) => (m === id ? null : id)) };
+  return {
+    onHoverIn: () => setMark(id),
+    onHoverOut: () => setMark((m) => (m === id ? null : m)),
+    onPressIn: () => setMark(id),
+  };
+}
+
 /** A dashboard card: title on the left, a note (or the hovered value) on the right. */
 export function Panel({
   title,
@@ -32,11 +48,20 @@ export function Panel({
   style?: StyleProp<ViewStyle>;
 }) {
   const theme = useTheme();
+  const embedded = useContext(PanelEmbedded);
+  const noteNode = typeof note === 'string' ? <ThemedText style={{ fontSize: 12, color: theme.colors.textMuted }}>{note}</ThemedText> : note;
+  if (embedded)
+    return (
+      <View style={{ gap: 12 }}>
+        {noteNode}
+        {children}
+      </View>
+    );
   return (
     <View style={[{ backgroundColor: theme.colors.surface, borderRadius: 18, paddingVertical: 20, paddingHorizontal: 22, gap: 12 }, style]}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: 12, rowGap: 2 }}>
         <ThemedText role="heading" style={{ fontSize: 17, fontWeight: '600', letterSpacing: -0.2 }}>{title}</ThemedText>
-        {typeof note === 'string' ? <ThemedText style={{ fontSize: 12, color: theme.colors.textMuted }}>{note}</ThemedText> : note}
+        {noteNode}
       </View>
       {children}
     </View>
@@ -60,7 +85,11 @@ export function Legend({ items }: { items: { color: string; label: string; kind?
           {it.kind === 'line' ? (
             <View style={{ width: 14, height: 2, borderRadius: 1, backgroundColor: it.color }} />
           ) : it.kind === 'dash' ? (
-            <View style={{ width: 14, borderTopWidth: 2, borderStyle: 'dashed', borderColor: it.color }} />
+            // Two pieces, not a dashed border: Android does not draw a dashed border on one side only.
+            <View style={{ flexDirection: 'row', gap: 4 }}>
+              <View style={{ width: 5, height: 2, backgroundColor: it.color }} />
+              <View style={{ width: 5, height: 2, backgroundColor: it.color }} />
+            </View>
           ) : (
             <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: it.color }} />
           )}

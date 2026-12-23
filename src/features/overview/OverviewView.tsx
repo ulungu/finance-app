@@ -14,6 +14,7 @@ import { useMoneyMask } from '@/state/LockProvider';
 import { useTheme } from '@/theme';
 import { useFeedData } from '../transactions/useFeedData';
 import { BudgetSummary } from '../budget/BudgetSummary';
+import { AppCharts } from './AppCharts';
 import { BarChart } from './BarChart';
 
 const TOP_COLLAPSED = 3;
@@ -148,6 +149,8 @@ export function OverviewView() {
       )}
 
       <BudgetSummary month={month} title={fmt(t.budget.summaryTitle, { month: monthName(month) })} />
+
+      <AppCharts />
     </View>
   );
 }
