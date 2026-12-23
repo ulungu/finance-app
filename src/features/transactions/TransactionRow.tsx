@@ -7,7 +7,7 @@ import { Pressable, View } from 'react-native';
 import { lineIcon, ThemedText } from '@/components';
 import type { Account, Category, Debt, Transaction } from '@/db/schema';
 import { isSelectable } from '@/domain/bulk';
-import { formatMoney, formatNumber, toMajor } from '@/domain/money';
+import { formatMoney } from '@/domain/money';
 import { fmt, t } from '@/i18n';
 import { openEntry } from '@/state/entryModal';
 import { useTheme, withAlpha } from '@/theme';
@@ -95,7 +95,7 @@ export function TransactionRow({
   const toAccount = tx.toAccountId ? accountById.get(tx.toAccountId) : undefined;
   const crossCurrency = tx.type === 'transfer' && toAccount && toAccount.currency !== tx.currency && tx.toAmount != null;
   // The closed lock hides incomes (expenses, transfers and debts stay visible).
-  const amountText = mask(sign + (tx.currency === 'PRB' ? formatNumber(toMajor(tx.amount)) : formatMoney(tx.amount, tx.currency)), tx.type === 'income');
+  const amountText = mask(sign + formatMoney(tx.amount, tx.currency), tx.type === 'income');
 
   const selectable = isSelectable(tx);
   const selecting = Boolean(selection?.active);
