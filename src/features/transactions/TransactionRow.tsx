@@ -29,6 +29,7 @@ export function TransactionRow({
   categoryById,
   debtById,
   selection,
+  onOpen,
   wide = false,
 }: {
   tx: Transaction;
@@ -37,6 +38,8 @@ export function TransactionRow({
   debtById: Map<string, Debt>;
   /** Multi-select: long press starts it, then taps toggle rows. */
   selection?: Selection;
+  /** Phone: opens the sheet of an expense, income or transfer. */
+  onOpen: (tx: Transaction) => void;
   wide?: boolean;
 }) {
   const theme = useTheme();
@@ -107,7 +110,7 @@ export function TransactionRow({
     if (tx.type === 'adjust_in' || tx.type === 'adjust_out') return setAdjusting(true);
     // Wide web window: the same compact window as «+ Операция», not a page of its own.
     if (wide) return openEntry({ id: tx.id });
-    router.push({ pathname: '/transaction/new', params: { id: tx.id } });
+    onOpen(tx);
   }
 
   const badgeSize = wide ? 36 : 40;

@@ -25,7 +25,7 @@ import { useTheme, withAlpha } from '@/theme';
 
 const tt = t.transaction;
 
-const ERROR_TEXT: Record<DraftError, string> = {
+export const ERROR_TEXT: Record<DraftError, string> = {
   amount: tt.amountRequired,
   account: tt.accountRequired,
   category: tt.categoryRequired,

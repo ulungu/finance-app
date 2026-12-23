@@ -173,6 +173,8 @@ export const ru = {
     note: 'Заметка…',
     rate: 'Курс: 1 {from} = … {to}',
     credited: 'Зачислится, {symbol}',
+    creditedShort: 'Зачислено {amount}',
+    duplicate: 'Дублировать',
     amountRequired: 'Введите сумму',
     accountRequired: 'Сначала создайте счёт на вкладке «Счета»',
     categoryRequired: 'Выберите категорию',

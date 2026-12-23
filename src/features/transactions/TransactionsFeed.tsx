@@ -3,6 +3,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { anchorOf, EmptyState, PeriodSwitcher, SquareIconButton, ThemedText, type Anchor } from '@/components';
+import type { Transaction } from '@/db/schema';
 import { EMPTY_FILTER, groupByDay, isFilterActive, matchesFilter, totals, type FeedFilter } from '@/domain/feed';
 import { formatNumber, toMajor } from '@/domain/money';
 import { addDays, toIsoDate } from '@/domain/period';
@@ -15,6 +16,7 @@ import { useMoneyMask } from '@/state/LockProvider';
 import { useTheme } from '@/theme';
 import { FilterSheet } from './FilterSheet';
 import { TransactionRow, type Selection } from './TransactionRow';
+import { TransactionSheet } from './TransactionSheet';
 import { useFeedData } from './useFeedData';
 
 const WEEKDAYS = ['воскресенье', 'понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота'];
@@ -92,6 +94,8 @@ export function TransactionsFeed({
   const { period, accountId } = useFilters();
   const [innerFilter, setInnerFilter] = useState<FeedFilter>(EMPTY_FILTER);
   const [filterAnchor, setFilterAnchor] = useState<Anchor | null>(null);
+  // Kept here, not in the row: a new date moves the row to another day and would close the sheet.
+  const [opened, setOpened] = useState<Transaction | null>(null);
   const filter = outerFilter ?? innerFilter;
   const setFilter = onFilterChange ?? setInnerFilter;
   const active = isFilterActive(filter);
@@ -134,6 +138,7 @@ export function TransactionsFeed({
               categoryById={categoryById}
               debtById={debtById}
               selection={selection}
+              onOpen={setOpened}
               wide={wide}
             />
           ))}
@@ -255,6 +260,7 @@ export function TransactionsFeed({
         {content}
       </View>
       {sheet}
+      {opened && <TransactionSheet key={opened.id} initial={opened} accountById={accountById} categories={categories} onClose={() => setOpened(null)} />}
     </ScrollView>
   );
 }

@@ -27,18 +27,20 @@ function AndroidSheetFrame({ onClose, children }: { onClose: () => void; childre
 
 /**
  * Ввод операции. Params: `type` (expense|income|transfer), `categoryId`, `accountId`,
- * or `id` to edit an existing operation. Wide web: the compact window, as «+ Операция».
+ * `id` to edit an existing operation, or `copyId` for a new one filled from it.
+ * Wide web: the compact window, as «+ Операция».
  */
 export default function NewTransactionScreen() {
-  const p = useLocalSearchParams<{ type?: string; categoryId?: string; accountId?: string; id?: string }>();
+  const p = useLocalSearchParams<{ type?: string; categoryId?: string; accountId?: string; id?: string; copyId?: string }>();
   const wide = useIsWide();
   // Opened by a direct link there is no history to go back to: fall back to the operations list.
   const close = () => (router.canGoBack() ? router.back() : router.replace('/transactions'));
   const type: EntryType = p.type === 'income' || p.type === 'transfer' ? p.type : 'expense';
   const editor = (
     <TransactionEditor
-      key={p.id ?? 'new'}
+      key={p.id ?? p.copyId ?? 'new'}
       id={p.id}
+      copyFromId={p.copyId}
       initialType={type}
       initialCategoryId={p.categoryId}
       initialAccountId={p.accountId}
