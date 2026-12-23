@@ -61,17 +61,32 @@ function Action({ icon, label, color, onPress }: { icon: IconName; label: string
 }
 
 /**
- * Summary of a category for the selected period and account: opened by a long press on it in «Категории».
+ * Summary of a category: opened by a long press on it in «Категории», «Бюджет» and «Обзор».
  * `periodTotal` is what all categories of the same kind add up to.
  */
-export function CategoryActionsSheet({ category, periodTotal, onClose }: { category: Category; periodTotal: Minor; onClose: () => void }) {
+export function CategoryActionsSheet({
+  category,
+  periodTotal,
+  scope,
+  actions = 'manage',
+  onClose,
+}: {
+  category: Category;
+  periodTotal: Minor;
+  /** What the figures cover when it is not the period and account chosen in the header (the budget: a month, all accounts). */
+  scope?: { period: Period; accountId: string | null };
+  /** «Изменить / Бюджет / Операции», or «Расход / Операции» where the category is only looked at. */
+  actions?: 'manage' | 'quick';
+  onClose: () => void;
+}) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const { mask } = useMoneyMask();
   const main = useMainCurrency();
   const rates = useRates();
-  const { period, accountId } = useFilters();
+  const filters = useFilters();
+  const { period, accountId } = scope ?? filters;
   const [budgetOpen, setBudgetOpen] = useState(false);
   const month = budgetMonth(period);
 
@@ -180,22 +195,41 @@ export function CategoryActionsSheet({ category, periodTotal, onClose }: { categ
             paddingBottom: insets.bottom + theme.spacing.md,
           }}
         >
-          <Action
-            icon="pencil-outline"
-            label={a.edit}
-            color={theme.colors.debt}
-            onPress={() => {
-              onClose();
-              router.push({ pathname: '/category/[id]', params: { id: category.id } });
-            }}
-          />
-          <Action icon="gauge" label={a.budget} color={theme.colors.textMuted} onPress={() => setBudgetOpen(true)} />
+          {actions === 'quick' ? (
+            <Action
+              icon={income ? 'arrow-up' : 'arrow-down'}
+              label={t.transaction.types[category.kind]}
+              color={income ? theme.colors.income : theme.colors.expense}
+              onPress={() => {
+                onClose();
+                router.push({ pathname: '/transaction/new', params: { type: category.kind, categoryId: category.id } });
+              }}
+            />
+          ) : (
+            <>
+              <Action
+                icon="pencil-outline"
+                label={a.edit}
+                color={theme.colors.debt}
+                onPress={() => {
+                  onClose();
+                  router.push({ pathname: '/category/[id]', params: { id: category.id } });
+                }}
+              />
+              <Action icon="gauge" label={a.budget} color={theme.colors.textMuted} onPress={() => setBudgetOpen(true)} />
+            </>
+          )}
           <Action
             icon="format-list-bulleted"
             label={a.operations}
             color={theme.colors.primary}
             onPress={() => {
               onClose();
+              // The feed follows the header: show there exactly the operations counted here.
+              if (scope) {
+                filters.setPeriod(scope.period);
+                filters.setAccountId(scope.accountId);
+              }
               setFeedFilter({ ...EMPTY_FILTER, categoryIds: [category.id] });
               router.navigate('/transactions');
             }}

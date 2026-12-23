@@ -12,6 +12,8 @@ import { monthOf, monthRange, toIsoDate } from '@/domain/period';
 import { useDbQuery, useMainCurrency, useRates } from '@/hooks';
 import { fmt, t } from '@/i18n';
 import { accountsRepository } from '@/repositories/accounts';
+import type { Category } from '@/db/schema';
+import { CategoryActionsSheet } from '@/features/categories/CategoryActionsSheet';
 import { budgetsRepository } from '@/repositories/budgets';
 import { categoriesRepository } from '@/repositories/categories';
 import { useFilters } from '@/state/FiltersProvider';
@@ -33,6 +35,7 @@ function BudgetRow({
   overspendIsBad,
   setLabel,
   onPress,
+  onLongPress,
   m,
 }: {
   icon: string;
@@ -43,6 +46,7 @@ function BudgetRow({
   overspendIsBad: boolean;
   setLabel: string;
   onPress: () => void;
+  onLongPress?: () => void;
   /** Dots while the lock is closed (incomes only). */
   m: (text: string) => string;
 }) {
@@ -62,6 +66,7 @@ function BudgetRow({
   return (
     <Pressable
       onPress={onPress}
+      onLongPress={onLongPress}
       accessibilityRole="button"
       style={{
         flexDirection: 'row',
@@ -147,10 +152,13 @@ export function BudgetView() {
   // The budget is monthly: take the month the selected period starts in (the current one for «всё время»).
   const month = monthOf(period.from ?? toIsoDate(new Date()));
   const [editing, setEditing] = useState<Editing | null>(null);
+  const [details, setDetails] = useState<Category | null>(null);
   const [section, setSection] = useState<Section>('expense');
   // The closed lock hides the income plan and what came in; spending and savings stay visible.
   const m = (text: string) => mask(text, section === 'income');
   const wide = useIsWide();
+
+  const scope = useMemo(() => ({ period: { kind: 'month' as const, ...monthRange(month) }, accountId: null }), [month]);
 
   const { data: expenseCats } = useDbQuery(() => categoriesRepository.listTopLevel('expense'));
   const { data: incomeCats } = useDbQuery(() => categoriesRepository.listTopLevel('income'));
@@ -180,6 +188,8 @@ export function BudgetView() {
       : section === 'savings'
         ? savings.map((a) => ({ key: a.id, icon: a.icon, color: a.color, name: a.name, done: saved.get(a.id) ?? 0, plan: limit(`a:${a.id}`), onPress: () => edit({ accountId: a.id }, a.name, t.budget.sheetPlan, `a:${a.id}`), setPlan: (v: Minor) => void budgetsRepository.setLimit(month, { accountId: a.id }, v) }))
         : incomeCats.map((c) => ({ key: c.id, icon: c.icon, color: c.color, name: c.name, done: received.get(c.id) ?? 0, plan: limit(c.id), onPress: () => edit({ categoryId: c.id }, c.name, t.budget.sheetExpect, c.id), setPlan: (v: Minor) => void budgetsRepository.setLimit(month, { categoryId: c.id }, v) }));
+  // Savings rows are accounts, they have no category summary.
+  const categoryOf = new Map((section === 'expense' ? expenseCats : section === 'income' ? incomeCats : []).map((c) => [c.id, c]));
   const { plan: planTotal, done: doneTotal, rest } = budgetTotals(rows);
 
   // «До конца месяца N дней»: only while the month being shown is the current one.
@@ -282,6 +292,7 @@ export function BudgetView() {
                 overspendIsBad={section === 'expense'}
                 setLabel={section === 'expense' ? t.budget.rowSet : t.budget.rowSetPlan}
                 onPress={r.onPress}
+                onLongPress={categoryOf.has(r.key) ? () => setDetails(categoryOf.get(r.key)!) : undefined}
                 m={m}
               />
             ))}
@@ -289,10 +300,19 @@ export function BudgetView() {
         )}
 
         <ThemedText style={{ fontSize: 12, color: theme.colors.textMuted, textAlign: 'center', paddingHorizontal: theme.spacing.lg, paddingBottom: theme.spacing.md }}>
-          {t.budget.hint}
+          {section === 'savings' ? t.budget.hint : `${t.budget.hint} ${t.budget.hintDetails}`}
         </ThemedText>
       </View>
 
+      {details && (
+        <CategoryActionsSheet
+          category={details}
+          periodTotal={[...(details.kind === 'income' ? received : spent).values()].reduce((s, v) => s + v, 0)}
+          scope={scope}
+          actions="quick"
+          onClose={() => setDetails(null)}
+        />
+      )}
       {editing && (
         <BudgetSheet
           title={editing.title}

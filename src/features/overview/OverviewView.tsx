@@ -5,6 +5,8 @@ import { Pressable, View } from 'react-native';
 import { Card, Donut, EmptyState, LockedRingCenter, PeriodSwitcher, ThemedText, lineIcon } from '@/components';
 import { formatMoney, formatNumber, toMajor } from '@/domain/money';
 import { computeOverview, type OverviewKind } from '@/domain/overview';
+import type { Category } from '@/db/schema';
+import { CategoryActionsSheet } from '@/features/categories/CategoryActionsSheet';
 import { useMainCurrency, useRates } from '@/hooks';
 import { fmt, t } from '@/i18n';
 import { monthOf, toIsoDate } from '@/domain/period';
@@ -27,6 +29,7 @@ export function OverviewView() {
   const { txs, categoryById } = useFeedData();
   const [kind, setKind] = useState<OverviewKind>('expense');
   const [more, setMore] = useState(false);
+  const [details, setDetails] = useState<Category | null>(null);
   const { mask, hidden } = useMoneyMask();
   // The closed lock hides incomes: the income tab's figures and «осталось» (income minus spending).
   const mi = (text: string) => mask(text, kind === 'income');
@@ -118,8 +121,9 @@ export function OverviewView() {
             const c = categoryById.get(row.categoryId);
             const color = theme.cat(c?.color ?? theme.colors.transfer);
             return (
-              <View
+              <Pressable
                 key={row.categoryId}
+                onLongPress={c ? () => setDetails(c) : undefined}
                 style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.md, paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.sm }}
               >
                 <MaterialCommunityIcons name={lineIcon(c?.icon ?? 'help-circle-outline')} size={20} color={color} />
@@ -137,7 +141,7 @@ export function OverviewView() {
                     </ThemedText>
                   </View>
                 </View>
-              </View>
+              </Pressable>
             );
           })}
           {o.top.length > TOP_COLLAPSED && (
@@ -151,6 +155,15 @@ export function OverviewView() {
       <BudgetSummary month={month} title={fmt(t.budget.summaryTitle, { month: monthName(month) })} />
 
       <AppCharts />
+
+      {details && (
+        <CategoryActionsSheet
+          category={details}
+          periodTotal={details.kind === 'income' ? o.income : o.expense}
+          actions="quick"
+          onClose={() => setDetails(null)}
+        />
+      )}
     </View>
   );
 }
