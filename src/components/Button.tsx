@@ -5,17 +5,19 @@ import { ThemedText } from './ThemedText';
 
 type Kind = 'primary' | 'danger' | 'plain' | 'soft';
 
-/** Pill button, 50 high (style Б «Сохранить расход»). */
+/** Pill button, 50 high (style Б «Сохранить расход»); `small` = 38 high, for secondary places. */
 export function Button({
   title,
   onPress,
   kind = 'primary',
   disabled,
+  small = false,
 }: {
   title: string;
   onPress: () => void;
   kind?: Kind;
   disabled?: boolean;
+  small?: boolean;
 }) {
   const theme = useTheme();
   const bg = {
@@ -34,18 +36,19 @@ export function Button({
     <Pressable
       onPress={onPress}
       disabled={disabled}
+      hitSlop={small ? { top: 4, bottom: 4 } : undefined}
       accessibilityRole="button"
       style={{
         backgroundColor: bg,
         opacity: disabled ? 0.5 : 1,
         borderRadius: 25,
-        minHeight: 50,
-        paddingHorizontal: theme.spacing.lg,
+        minHeight: small ? 38 : 50,
+        paddingHorizontal: small ? 14 : theme.spacing.lg,
         alignItems: 'center',
         justifyContent: 'center',
       }}
     >
-      <ThemedText style={{ color: fg, fontWeight: '600', fontSize: 16 }}>{title}</ThemedText>
+      <ThemedText style={{ color: fg, fontWeight: '600', fontSize: small ? 14 : 16 }}>{title}</ThemedText>
     </Pressable>
   );
 }

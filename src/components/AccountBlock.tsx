@@ -28,7 +28,7 @@ export function AccountBlock({
 }) {
   const theme = useTheme();
   return (
-    <View style={{ padding: theme.spacing.lg, gap: 14 }}>
+    <View style={{ paddingHorizontal: theme.spacing.lg, paddingVertical: 10, gap: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <ThemedText style={{ fontWeight: '600' }}>{title}</ThemedText>
@@ -38,10 +38,10 @@ export function AccountBlock({
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         <View style={{ flexGrow: 4 }}>
-          <Button {...primary} />
+          <Button small {...primary} />
         </View>
         <View style={{ flexGrow: 1 }}>
-          <Button kind="soft" {...secondary} />
+          <Button small kind="soft" {...secondary} />
         </View>
       </View>
       <ThemedText variant="caption">{hint}</ThemedText>

@@ -1,8 +1,7 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Alert, Linking, View } from 'react-native';
+import { Alert, Linking, Pressable, View } from 'react-native';
 
-import { AccountBlock, Button, Card, CardHeader, IconBadge, ListRow, Screen, ThemedText, type IconName } from '@/components';
+import { AccountBlock, Button, Card, CardHeader, IconBadge, LineIcon, ListRow, Screen, ThemedText } from '@/components';
 import { RestoreSheet } from '@/features/backup/RestoreSheet';
 import { useBackupNow } from '@/features/backup/useBackupActions';
 import { formatWhen } from '@/features/backup/when';
@@ -120,28 +119,49 @@ function GoogleSection() {
   );
 }
 
+/** The e-mail the data is tied to (two lines); «Где хранятся данные» below opens its explanation by the arrow. */
+function StorageCard() {
+  const theme = useTheme();
+  const d = t.data;
+  const [open, setOpen] = useState(false);
+  const cloudEmail = useSync().user?.email;
+  const googleEmail = useGoogle().user?.email;
+  const email = cloudEmail ?? googleEmail;
+  const accounts = [
+    ...(email ? [{ label: d.account, address: email }] : []),
+    ...(googleEmail && googleEmail !== email ? [{ label: d.accountGoogle, address: googleEmail }] : []),
+  ];
+  return (
+    <Card style={{ paddingHorizontal: theme.spacing.lg }}>
+      {accounts.map(({ label, address }) => (
+        <View key={label} style={{ paddingTop: 8, paddingBottom: 2 }}>
+          <ThemedText variant="caption">{label}</ThemedText>
+          <ThemedText selectable style={{ fontWeight: '600' }}>{address}</ThemedText>
+        </View>
+      ))}
+      <Pressable
+        onPress={() => setOpen((v) => !v)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 40 }}
+      >
+        <ThemedText variant="caption" style={{ color: theme.colors.primary }}>{d.stored}</ThemedText>
+        <LineIcon name={open ? 'chevronUp' : 'chevronDown'} size={14} strokeWidth={2.2} color={theme.colors.primary} />
+      </Pressable>
+      {open ? <ThemedText variant="caption" style={{ paddingBottom: 10 }}>{d.storedText}</ThemedText> : null}
+    </Card>
+  );
+}
+
 /** «Данные»: where the data lives, the cloud account, Google Sheets copy and restore, what is stored. */
 function DataScreenBody() {
   const theme = useTheme();
   const { data: stats } = useDbQuery(() => dataStats());
   const d = t.data;
-  const cloudEmail = useSync().user?.email;
-  const googleEmail = useGoogle().user?.email;
-  const email = cloudEmail ?? googleEmail;
 
   return (
     <Screen>
-      <Card style={{ padding: theme.spacing.lg, paddingVertical: theme.spacing.lg, flexDirection: 'row', gap: 14, alignItems: 'center' }}>
-        <MaterialCommunityIcons name={'cellphone-lock' as IconName} size={28} color={theme.colors.primary} />
-        <View style={{ flex: 1 }}>
-          <ThemedText style={{ fontWeight: '600' }}>{d.stored}</ThemedText>
-          <ThemedText variant="caption">{d.storedText}</ThemedText>
-          {email ? <ThemedText variant="caption" selectable style={{ marginTop: 6, color: theme.colors.text }}>{fmt(d.account, { email })}</ThemedText> : null}
-          {googleEmail && googleEmail !== email ? (
-            <ThemedText variant="caption" selectable style={{ color: theme.colors.text }}>{fmt(d.accountGoogle, { email: googleEmail })}</ThemedText>
-          ) : null}
-        </View>
-      </Card>
+      <StorageCard />
 
       <CloudSection />
 
