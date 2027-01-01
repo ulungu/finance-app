@@ -32,9 +32,11 @@ export function CategoryShares({ a }: { a: Analytics }) {
       pct: a.expense > 0 ? (n.value / a.expense) * 100 : 0,
     };
   });
-  const marked = rows.find((r) => r.id === mark);
-  // Small categories share one grey slice of the ring.
-  const markedSlice = marked ? (segments.some((s) => s.id === marked.id) ? marked.id : 'other') : null;
+  // Small categories share one grey slice of the ring: it marks them all, each of them marks it.
+  const sliceOf = (id: string) => (segments.some((s) => s.id === id) ? id : 'other');
+  const marked = rows.find((r) => r.id === mark) ?? segments.find((s) => s.id === mark);
+  const markedSlice = marked ? sliceOf(marked.id) : null;
+  const isMarked = (id: string) => !!marked && (marked.id === id || (marked.id === 'other' && sliceOf(id) === 'other'));
   const pctText = (pct: number) => (pct > 0 && pct < 1 ? '<1 %' : `${Math.round(pct)} %`);
 
   return (
@@ -47,18 +49,20 @@ export function CategoryShares({ a }: { a: Analytics }) {
             <Donut
               size={168}
               stroke={20}
-              segments={segments.map((s) => ({ value: s.value, color: markedSlice && markedSlice !== s.id ? withAlpha(s.color, 0.3) : s.color }))}
+              setMark={setMark}
+              segments={segments.map((s) => ({ id: s.id, value: s.value, color: markedSlice && markedSlice !== s.id ? withAlpha(s.color, 0.3) : s.color }))}
             >
               <View style={{ width: 116, alignItems: 'center' }}>
                 <ThemedText numberOfLines={1} variant="caption">{marked ? marked.name : t.categories.expense}</ThemedText>
                 <ThemedText numberOfLines={1} style={{ fontSize: 15, fontWeight: '600', color: marked ? theme.colors.text : theme.colors.expense }}>
                   {formatMoneyWhole(marked ? marked.value : a.expense, a.main)}
                 </ThemedText>
+                {marked && a.expense > 0 && <ThemedText variant="caption">{pctText((marked.value / a.expense) * 100)}</ThemedText>}
               </View>
             </Donut>
             <View style={side ? { flex: 1, minWidth: 0 } : { alignSelf: 'stretch' }}>
               {(all ? rows : rows.slice(0, COLLAPSED)).map((r) => (
-                <Pressable key={r.id} {...markHandlers(r.id, setMark)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
+                <Pressable key={r.id} {...markHandlers(r.id, setMark)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6, paddingHorizontal: 8, marginHorizontal: -8, borderRadius: 10, backgroundColor: isMarked(r.id) ? theme.colors.surface2 : undefined }}>
                   <MaterialCommunityIcons name={r.icon} size={18} color={r.color} />
                   <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
@@ -66,7 +70,7 @@ export function CategoryShares({ a }: { a: Analytics }) {
                       <ThemedText style={{ fontSize: 14, fontWeight: '600', fontVariant: ['tabular-nums'] }}>{formatMoneyWhole(r.value, a.main)}</ThemedText>
                     </View>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: theme.colors.surface2, overflow: 'hidden' }}>
+                      <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: isMarked(r.id) ? theme.colors.border : theme.colors.surface2, overflow: 'hidden' }}>
                         <View style={{ width: `${r.pct}%`, height: 6, backgroundColor: r.color }} />
                       </View>
                       <ThemedText style={{ width: 40, textAlign: 'right', fontSize: 13, color: theme.colors.textMuted, fontVariant: ['tabular-nums'] }}>{pctText(r.pct)}</ThemedText>
