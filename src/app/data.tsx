@@ -6,6 +6,7 @@ import { Button, Card, CardHeader, IconBadge, ListRow, Screen, ThemedText, type 
 import { RestoreSheet } from '@/features/backup/RestoreSheet';
 import { useBackupNow } from '@/features/backup/useBackupActions';
 import { formatWhen } from '@/features/backup/when';
+import { CloudSection } from '@/features/sync/CloudSection';
 import { useDbQuery } from '@/hooks';
 import { fmt, t } from '@/i18n';
 import { dataStats } from '@/repositories/stats';
@@ -86,7 +87,8 @@ function GoogleSection() {
         <CardHeader title={d.google} />
         <ListRow
           left={<IconBadge icon="google" color={theme.colors.primary} />}
-          title={google.user.name ?? google.user.email}
+          title={google.user.email}
+          titleLines={0}
           subtitle={fmt(d.lastBackup, { when: google.lastBackupAt ? formatWhen(google.lastBackupAt) : d.never })}
           right={google.busy ? <ActivityIndicator color={theme.colors.primary} /> : undefined}
         />
@@ -124,7 +126,7 @@ function GoogleSection() {
   );
 }
 
-/** «Данные»: where the data lives, what is stored, Google Sheets copy and restore. */
+/** «Данные»: where the data lives, the cloud account, Google Sheets copy and restore, what is stored. */
 function DataScreenBody() {
   const theme = useTheme();
   const { data: stats } = useDbQuery(() => dataStats());
@@ -139,6 +141,8 @@ function DataScreenBody() {
           <ThemedText variant="caption">{d.storedText}</ThemedText>
         </View>
       </Card>
+
+      <CloudSection />
 
       <GoogleSection />
 

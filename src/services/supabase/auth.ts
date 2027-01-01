@@ -106,9 +106,15 @@ export const cloudAuth = {
     return toUser(data.session);
   },
 
+  /**
+   * Signs out on this device only; other devices stay signed in. The session is removed here before the request,
+   * so a failed request (no network, server error) is not an error as long as the session is gone.
+   */
   async signOut(): Promise<void> {
     if (!supabase) return;
-    const { error } = await supabase.auth.signOut();
-    if (error) throw error;
+    const { error } = await supabase.auth.signOut({ scope: 'local' });
+    if (!error) return;
+    const { data } = await supabase.auth.getSession();
+    if (data.session) throw error;
   },
 };

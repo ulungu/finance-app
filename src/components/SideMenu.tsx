@@ -2,11 +2,11 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { router, type Href } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Animated, BackHandler, Easing, Image, Linking, Modal, PanResponder, Platform, Pressable, TextInput, useWindowDimensions, View } from 'react-native';
+import { Animated, BackHandler, Easing, Image, Linking, Modal, PanResponder, Platform, Pressable, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { formatWhen } from '@/features/backup/when';
-import { useBackupNow } from '@/features/backup/useBackupActions';
+import { CloudSignInForm } from '@/features/sync/CloudSignInForm';
 import { fmt, t } from '@/i18n';
 import { exportOperations } from '@/services/export/exportOperations';
 import { getFeedFilter } from '@/state/feedFilter';
@@ -17,7 +17,6 @@ import { useSync } from '@/state/SyncProvider';
 import { useLock } from '@/state/LockProvider';
 import { useThemeToggle } from '@/state/useThemeToggle';
 import { useTheme } from '@/theme';
-import { Button } from './Button';
 import type { IconName } from './IconBadge';
 import { ThemedText } from './ThemedText';
 
@@ -83,20 +82,6 @@ function MenuToggle({ icon, title, hint, value, onToggle }: { icon: string; titl
   );
 }
 
-/** Rounded sage block inside the menu (style Б «Копия в Google Таблице»). */
-function MenuCard({ title, status, statusColor, children }: { title: string; status: string; statusColor?: string; children?: React.ReactNode }) {
-  const theme = useTheme();
-  return (
-    <View style={{ backgroundColor: theme.colors.background, borderRadius: 20, padding: 14, gap: 10, marginBottom: 10 }}>
-      <View>
-        <ThemedText style={{ fontSize: 15, fontWeight: '600' }}>{title}</ThemedText>
-        <ThemedText style={{ fontSize: 13, color: statusColor ?? theme.colors.textMuted }}>{status}</ThemedText>
-      </View>
-      {children}
-    </View>
-  );
-}
-
 type SyncView = { kind: 'ok' | 'busy' | 'waiting' | 'offline' | 'error'; icon: IconName; text: string };
 
 /** What the small sync status shows: all sent / sending / waiting for network / error. */
@@ -116,102 +101,29 @@ export function syncState(sync: ReturnType<typeof useSync>): SyncView {
   };
 }
 
-/** Supabase sign-in and sync status. Hidden when the cloud keys are not configured. */
-function CloudCard() {
+/** When the last sync went through, for the states whose own text does not say it (no network, error). */
+export function lastSyncText(sync: ReturnType<typeof useSync>, state: SyncView): string | null {
+  if (!sync.lastSyncAt || (state.kind !== 'offline' && state.kind !== 'error')) return null;
+  return fmt(t.menu.lastSync, { when: formatWhen(sync.lastSyncAt) });
+}
+
+/** Under the e-mail: «Синхронизировано: сегодня, 14:05». Nothing to press, except after an error: a tap tries again. */
+function SyncLine() {
   const theme = useTheme();
   const sync = useSync();
-  const [emailOpen, setEmailOpen] = useState(false);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
-  if (!sync.configured) return null;
-
-  async function run(action: () => Promise<unknown>) {
-    setBusy(true);
-    setNote(null);
-    try {
-      await action();
-    } catch (e) {
-      setNote(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const input = {
-    fontFamily: 'Onest_400Regular',
-    height: 44,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    backgroundColor: theme.colors.surface,
-    color: theme.colors.text,
-    fontSize: 15,
-  } as const;
-
-  if (!sync.user) {
-    return (
-      <MenuCard title={t.menu.cloud} status={note ?? t.menu.cloudHint} statusColor={note ? theme.colors.expense : undefined}>
-        <Button title={t.menu.cloudGoogle} disabled={busy} onPress={() => void run(sync.signInWithGoogle)} />
-        {emailOpen ? (
-          <View style={{ gap: 8 }}>
-            <TextInput value={email} onChangeText={setEmail} placeholder={t.menu.email} accessibilityLabel={t.menu.email} placeholderTextColor={theme.colors.textMuted} autoCapitalize="none" keyboardType="email-address" style={input} />
-            <TextInput value={password} onChangeText={setPassword} placeholder={t.menu.password} accessibilityLabel={t.menu.password} placeholderTextColor={theme.colors.textMuted} secureTextEntry style={input} />
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <View style={{ flex: 1 }}>
-                <Button kind="soft" title={t.menu.signInEmail} disabled={busy} onPress={() => void run(() => sync.signInWithEmail(email, password))} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Button
-                  kind="plain"
-                  title={t.menu.signUpEmail}
-                  disabled={busy}
-                  onPress={() =>
-                    void run(async () => {
-                      const u = await sync.signUpWithEmail(email, password);
-                      if (!u) setNote(t.menu.checkMail);
-                    })
-                  }
-                />
-              </View>
-            </View>
-          </View>
-        ) : (
-          <Button kind="soft" title={t.menu.cloudEmail} onPress={() => setEmailOpen(true)} />
-        )}
-      </MenuCard>
-    );
-  }
-
-  // Sync is automatic: only a small status line here, no button. A tap on an error tries again.
   const state = syncState(sync);
-  const failed = state.kind === 'error' || Boolean(note);
+  const last = lastSyncText(sync, state);
+  const failed = state.kind === 'error';
   return (
-    <View style={{ backgroundColor: theme.colors.background, borderRadius: 20, paddingVertical: 10, paddingLeft: 14, paddingRight: 6, marginBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-      <Pressable
-        onPress={state.kind === 'error' ? () => void run(sync.syncNow) : undefined}
-        disabled={state.kind !== 'error' || busy}
-        accessibilityRole={state.kind === 'error' ? 'button' : 'text'}
-        style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}
-      >
-        <MaterialCommunityIcons name={state.icon} size={20} color={failed ? theme.colors.expense : theme.colors.textMuted} />
-        <View style={{ flex: 1 }}>
-          <ThemedText numberOfLines={1} style={{ fontSize: 14, fontWeight: '500' }}>{sync.user.email ?? t.menu.cloud}</ThemedText>
-          <ThemedText numberOfLines={2} style={{ fontSize: 12.5, color: failed ? theme.colors.expense : theme.colors.textMuted }}>{note ?? state.text}</ThemedText>
-        </View>
-      </Pressable>
-      <Pressable
-        onPress={() => void run(sync.syncNow)}
-        disabled={busy || state.kind === 'busy'}
-        accessibilityRole="button"
-        accessibilityLabel={t.menu.syncNow}
-        hitSlop={6}
-        style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' }}
-      >
-        <MaterialCommunityIcons name="refresh" size={20} color={theme.colors.primary} />
-      </Pressable>
-      <Button kind="plain" title={t.menu.signOut} disabled={busy} onPress={() => void run(sync.signOut)} />
-    </View>
+    <Pressable
+      onPress={failed ? () => void sync.syncNow() : undefined}
+      disabled={!failed}
+      accessibilityRole={failed ? 'button' : 'text'}
+      style={{ marginTop: 2 }}
+    >
+      <ThemedText numberOfLines={4} style={{ fontSize: 13, color: failed ? theme.colors.expense : theme.colors.textMuted }}>{state.text}</ThemedText>
+      {last ? <ThemedText style={{ fontSize: 13, color: theme.colors.textMuted }}>{last}</ThemedText> : null}
+    </Pressable>
   );
 }
 
@@ -226,7 +138,7 @@ export function sideMenuWidth(screenWidth: number) {
 }
 
 /**
- * Drawer opened by the avatar or a swipe (style Б «Боковое меню»): profile, sync, Google copy, Данные, Настройки, О программе.
+ * Drawer opened by the avatar or a swipe (style Б «Боковое меню»): e-mail and last sync, Данные (sign-out and the Google copy live there), Настройки, О программе.
  * `drag` (0 = hidden, 1 = open) lets the swipe gesture move the drawer with the finger; without it the drawer slides in by itself.
  * With `drag` the drawer is drawn over the screen instead of in a Modal, so the finger that pulls it keeps its touch.
  */
@@ -239,7 +151,6 @@ export function SideMenu({ onClose, drag }: { onClose: () => void; drag?: Animat
   const slide = drag ?? own;
   const google = useGoogle();
   const sync = useSync();
-  const backupNow = useBackupNow();
   const { period, accountId } = useFilters();
   const web = Platform.OS === 'web';
   // Wide web window: the avatar is on the right, so the menu slides in from the right.
@@ -247,15 +158,9 @@ export function SideMenu({ onClose, drag }: { onClose: () => void; drag?: Animat
   const themeToggle = useThemeToggle();
   const lock = useLock();
   const name = google.user?.name ?? google.user?.email ?? sync.user?.email ?? null;
+  // The full address of the account the data is tied to: it wraps instead of being cut.
+  const account = sync.user?.email ?? google.user?.email ?? null;
   const letter = name?.trim().charAt(0).toUpperCase() ?? '';
-  const sheetStatus = !google.user
-    ? google.available
-      ? t.menu.signInHint
-      : t.menu.signInUnavailable
-    : google.lastBackupAt
-      ? fmt(t.menu.syncedAt, { when: formatWhen(google.lastBackupAt) })
-      : t.menu.noBackupYet;
-
   useEffect(() => {
     if (!drag) Animated.timing(own, { toValue: 1, duration: 220, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
   }, [drag, own]);
@@ -342,14 +247,16 @@ export function SideMenu({ onClose, drag }: { onClose: () => void; drag?: Animat
               )}
             </View>
             <View style={{ flex: 1 }}>
-              <ThemedText numberOfLines={1} style={{ fontSize: 17, fontWeight: '600' }}>{name ?? t.menu.guest}</ThemedText>
-              <ThemedText numberOfLines={1} style={{ fontSize: 13, color: theme.colors.textMuted }}>
-                {google.user ? t.menu.signIn.replace('Войти', 'Вход') : sync.user ? t.menu.cloud : t.menu.syncOff}
-              </ThemedText>
+              <ThemedText style={{ fontSize: 15, lineHeight: 20, fontWeight: '600' }}>{account ?? (sync.user ? t.menu.cloud : t.menu.guest)}</ThemedText>
+              {sync.user ? <SyncLine /> : <ThemedText style={{ fontSize: 13, color: theme.colors.textMuted }}>{t.menu.syncOff}</ThemedText>}
             </View>
           </View>
 
-          <CloudCard />
+          {sync.configured && !sync.user && (
+            <View style={{ backgroundColor: theme.colors.background, borderRadius: 20, padding: 14, marginBottom: 10 }}>
+              <CloudSignInForm fieldColor={theme.colors.surface} />
+            </View>
+          )}
 
           {web && (
             <View style={{ marginBottom: 6 }}>
@@ -363,14 +270,6 @@ export function SideMenu({ onClose, drag }: { onClose: () => void; drag?: Animat
               />
             </View>
           )}
-
-          <MenuCard title={t.menu.googleSheet} status={sheetStatus}>
-            {google.user ? (
-              <Button kind="soft" title={google.busy ? t.data.backingUp : t.menu.backupNow} disabled={google.busy} onPress={() => void backupNow()} />
-            ) : google.available ? (
-              <Button kind="soft" title={t.menu.signIn} onPress={() => go('/data')} />
-            ) : null}
-          </MenuCard>
 
           <MenuItem icon="database-outline" title={t.menu.data} hint={t.menu.dataHint} onPress={() => go('/data')} />
           {web && (
