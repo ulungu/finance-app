@@ -20,7 +20,7 @@ interface LockContextValue {
   /** Re-reads whether a PIN is set (after it was turned on/off in settings). */
   refresh: () => Promise<void>;
   /**
-   * The lock next to the avatar: closed hides every amount on «Счета» and the incomes everywhere else.
+   * «Скрыть суммы» in the side menu: on hides every amount on «Счета» and the incomes everywhere else.
    * Remembered on this device (not synced), so the app opens the way it was left.
    */
   amountsHidden: boolean;

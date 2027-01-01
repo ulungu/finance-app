@@ -1,8 +1,8 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Linking, View } from 'react-native';
+import { Alert, Linking, View } from 'react-native';
 
-import { Button, Card, CardHeader, IconBadge, ListRow, Screen, ThemedText, type IconName } from '@/components';
+import { AccountBlock, Button, Card, CardHeader, IconBadge, ListRow, Screen, ThemedText, type IconName } from '@/components';
 import { RestoreSheet } from '@/features/backup/RestoreSheet';
 import { useBackupNow } from '@/features/backup/useBackupActions';
 import { formatWhen } from '@/features/backup/when';
@@ -14,6 +14,7 @@ import { settingsRepository } from '@/repositories/settings';
 import type { ReadResult } from '@/services/backup/reader';
 import { backupService } from '@/services/backup/backupService';
 import { useGoogle } from '@/state/GoogleProvider';
+import { useSync } from '@/state/SyncProvider';
 import { useTheme } from '@/theme';
 import { WebModalFrame } from '@/components/WebModalFrame';
 
@@ -84,18 +85,21 @@ function GoogleSection() {
   return (
     <>
       <Card>
-        <CardHeader title={d.google} />
-        <ListRow
-          left={<IconBadge icon="google" color={theme.colors.primary} />}
-          title={google.user.email}
-          titleLines={0}
-          subtitle={fmt(d.lastBackup, { when: google.lastBackupAt ? formatWhen(google.lastBackupAt) : d.never })}
-          right={google.busy ? <ActivityIndicator color={theme.colors.primary} /> : undefined}
-        />
-        <ListRow
-          left={<IconBadge icon="cloud-upload-outline" color={theme.colors.primarySoft} iconColor={theme.colors.primary} size={40} />}
-          title={google.busy ? d.backingUp : d.backupNow}
-          onPress={google.busy ? undefined : () => void backupNow()}
+        <AccountBlock
+          title={d.google}
+          status={<ThemedText variant="caption">{fmt(d.lastBackup, { when: google.lastBackupAt ? formatWhen(google.lastBackupAt) : d.never })}</ThemedText>}
+          busy={google.busy}
+          primary={{ title: google.busy ? d.backingUp : d.backupNow, disabled: google.busy, onPress: () => void backupNow() }}
+          secondary={{
+            title: t.menu.signOut,
+            disabled: google.busy,
+            onPress: () =>
+              Alert.alert(d.signOut, d.signOutConfirm, [
+                { text: t.common.cancel, style: 'cancel' },
+                { text: d.signOut, onPress: () => void google.signOut() },
+              ]),
+          }}
+          hint={d.signOutHint}
         />
         {google.lastBackupAt && (
           <ListRow
@@ -110,16 +114,6 @@ function GoogleSection() {
           subtitle={d.restoreHint}
           onPress={google.busy ? undefined : () => void startRestore()}
         />
-        <ListRow
-          left={<IconBadge icon="logout" color={theme.colors.muted} iconColor={theme.colors.textMuted} size={40} />}
-          title={d.signOut}
-          onPress={() =>
-            Alert.alert(d.signOut, d.signOutConfirm, [
-              { text: t.common.cancel, style: 'cancel' },
-              { text: d.signOut, onPress: () => void google.signOut() },
-            ])
-          }
-        />
       </Card>
       {restoring && <RestoreSheet result={restoring.result} onRestore={() => void doRestore()} onClose={() => setRestoring(null)} />}
     </>
@@ -131,14 +125,21 @@ function DataScreenBody() {
   const theme = useTheme();
   const { data: stats } = useDbQuery(() => dataStats());
   const d = t.data;
+  const cloudEmail = useSync().user?.email;
+  const googleEmail = useGoogle().user?.email;
+  const email = cloudEmail ?? googleEmail;
 
   return (
     <Screen>
-      <Card style={{ padding: theme.spacing.lg, flexDirection: 'row', gap: 14, alignItems: 'center' }}>
+      <Card style={{ padding: theme.spacing.lg, paddingVertical: theme.spacing.lg, flexDirection: 'row', gap: 14, alignItems: 'center' }}>
         <MaterialCommunityIcons name={'cellphone-lock' as IconName} size={28} color={theme.colors.primary} />
         <View style={{ flex: 1 }}>
           <ThemedText style={{ fontWeight: '600' }}>{d.stored}</ThemedText>
           <ThemedText variant="caption">{d.storedText}</ThemedText>
+          {email ? <ThemedText variant="caption" selectable style={{ marginTop: 6, color: theme.colors.text }}>{fmt(d.account, { email })}</ThemedText> : null}
+          {googleEmail && googleEmail !== email ? (
+            <ThemedText variant="caption" selectable style={{ color: theme.colors.text }}>{fmt(d.accountGoogle, { email: googleEmail })}</ThemedText>
+          ) : null}
         </View>
       </Card>
 

@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { ActivityIndicator, Platform, View } from 'react-native';
+import { Platform, View } from 'react-native';
 
-import { Button, Card, CardHeader, Dialog, IconBadge, ListRow, ThemedText, lastSyncText, syncState } from '@/components';
+import { AccountBlock, Button, Card, Dialog, ThemedText, lastSyncText, syncState } from '@/components';
 import { fmt, t } from '@/i18n';
 import { useSync } from '@/state/SyncProvider';
 import { useTheme } from '@/theme';
 import { CloudSignInForm } from './CloudSignInForm';
 
-/** «Данные» → «Синхронизация»: the cloud account, its state, «Синхронизировать сейчас» and sign-out. */
+/** «Данные» → «Синхронизация»: when the last sync went through, «Синхронизировать» and sign-out. */
 export function CloudSection() {
   const theme = useTheme();
   const sync = useSync();
@@ -43,30 +43,22 @@ export function CloudSection() {
     }
   }
 
-  const row = { color: theme.colors.primarySoft, iconColor: theme.colors.primary, size: 40 } as const;
+  const working = busy || state.kind === 'busy';
   return (
     <>
       <Card>
-        <CardHeader title={d.cloud} />
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: theme.spacing.lg, paddingVertical: 8 }}>
-          <IconBadge icon={state.icon} {...row} />
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <ThemedText selectable style={{ fontWeight: '500' }}>{sync.user.email ?? t.menu.cloud}</ThemedText>
-            <ThemedText variant="caption" style={failed ? { color: theme.colors.expense } : undefined}>{error ?? state.text}</ThemedText>
-            {last ? <ThemedText variant="caption">{last}</ThemedText> : null}
-          </View>
-          {busy || state.kind === 'busy' ? <ActivityIndicator color={theme.colors.primary} /> : null}
-        </View>
-        <ListRow
-          left={<IconBadge icon="cloud-sync-outline" {...row} />}
-          title={t.menu.syncNow}
-          subtitle={d.syncNowHint}
-          onPress={busy || state.kind === 'busy' ? undefined : () => void sync.syncNow()}
-        />
-        <ListRow
-          left={<IconBadge icon="logout" color={theme.colors.muted} iconColor={theme.colors.textMuted} size={40} />}
-          title={d.cloudSignOut}
-          onPress={busy ? undefined : () => setAsking(true)}
+        <AccountBlock
+          title={d.cloud}
+          status={
+            <>
+              <ThemedText variant="caption" style={failed ? { color: theme.colors.expense } : undefined}>{error ?? state.text}</ThemedText>
+              {last ? <ThemedText variant="caption">{last}</ThemedText> : null}
+            </>
+          }
+          busy={working}
+          primary={{ title: d.syncNow, disabled: working, onPress: () => void sync.syncNow() }}
+          secondary={{ title: t.menu.signOut, disabled: busy, onPress: () => setAsking(true) }}
+          hint={web ? d.cloudSignOutHintWeb : d.cloudSignOutHintPhone}
         />
       </Card>
       {asking && (

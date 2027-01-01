@@ -8,7 +8,6 @@ import { ThemedText } from './ThemedText';
 export function ListRow({
   left,
   title,
-  titleLines = 1,
   subtitle,
   right,
   onPress,
@@ -17,8 +16,6 @@ export function ListRow({
 }: {
   left?: ReactNode;
   title: string;
-  /** 0 = show the whole title on as many lines as it takes (an e-mail address). */
-  titleLines?: number;
   subtitle?: ReactNode;
   right?: ReactNode;
   onPress?: () => void;
@@ -44,7 +41,7 @@ export function ListRow({
     >
       {left}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <ThemedText numberOfLines={titleLines || undefined} style={{ fontWeight: '500' }}>
+        <ThemedText numberOfLines={1} style={{ fontWeight: '500' }}>
           {title}
         </ThemedText>
         {typeof subtitle === 'string' ? (

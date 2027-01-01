@@ -1,3 +1,4 @@
+export * from './AccountBlock';
 export * from './AddButton';
 export * from './AmountField';
 export * from './AmountSheet';

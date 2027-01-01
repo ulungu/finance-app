@@ -51,9 +51,9 @@ export function AccountHeader({ inline = false }: { inline?: boolean }) {
             </ThemedText>
             {!inline && <LineIcon name="chevronDown" size={14} strokeWidth={2.2} color={theme.colors.textMuted} />}
           </View>
-          <ThemedText numberOfLines={1} style={{ fontSize: inline ? 17 : 28, fontWeight: '600', letterSpacing: inline ? -0.2 : -0.5, fontVariant: ['tabular-nums'] }}>
+          <ThemedText numberOfLines={1} style={{ fontSize: inline ? 17 : 18, fontWeight: '600', letterSpacing: inline ? -0.2 : -0.3, fontVariant: ['tabular-nums'] }}>
             {mask(formatNumber(toMajor(shownAmount)))}
-            <ThemedText style={{ fontSize: inline ? 17 : 16, fontWeight: inline ? '600' : '500', color: inline ? theme.colors.text : theme.colors.textMuted }}>
+            <ThemedText style={{ fontSize: inline ? 17 : 13, fontWeight: inline ? '600' : '500', color: inline ? theme.colors.text : theme.colors.textMuted }}>
               {' '}{CURRENCY_INFO[shownCurrency].symbol}
             </ThemedText>
           </ThemedText>

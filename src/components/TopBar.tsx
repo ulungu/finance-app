@@ -90,6 +90,7 @@ export function AvatarButton({ onPress, size = 44 }: { onPress: () => void; size
   return (
     <Pressable
       onPress={onPress}
+      hitSlop={8}
       accessibilityRole="button"
       accessibilityLabel="Меню"
       style={{
@@ -102,9 +103,9 @@ export function AvatarButton({ onPress, size = 44 }: { onPress: () => void; size
       }}
     >
       {letter ? (
-        <ThemedText style={{ fontSize: 16, fontWeight: '600', color: theme.colors.primaryInk }}>{letter}</ThemedText>
+        <ThemedText style={{ fontSize: size < 44 ? 14 : 16, fontWeight: '600', color: theme.colors.primaryInk }}>{letter}</ThemedText>
       ) : (
-        <MaterialCommunityIcons name="account-outline" size={22} color={theme.colors.primaryInk} />
+        <MaterialCommunityIcons name="account-outline" size={size < 44 ? 18 : 22} color={theme.colors.primaryInk} />
       )}
       {dot ? (
         <View
@@ -126,7 +127,7 @@ export function AvatarButton({ onPress, size = 44 }: { onPress: () => void; size
   );
 }
 
-/** Tab header (style Б): «Все счета ▾» with the balance on the left, the avatar menu on the right. */
+/** Tab header (style Б): the avatar on the left, where the side menu slides out under the same thumb, then «Все счета ▾» with the balance. */
 export function TopBar({ right }: { right?: ReactNode }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -138,36 +139,18 @@ export function TopBar({ right }: { right?: ReactNode }) {
         paddingBottom: 4,
         paddingHorizontal: 20,
         flexDirection: 'row',
-        alignItems: 'flex-start',
-        gap: 8,
+        alignItems: 'center',
+        gap: 12,
         backgroundColor: theme.colors.background,
       }}
     >
+      <AvatarButton size={36} onPress={() => setMenuOpen(true)} />
       <View style={{ flex: 1 }}>
         <AccountHeader />
       </View>
       {right}
-      <AmountsLockButton />
-      <AvatarButton onPress={() => setMenuOpen(true)} />
       {menuOpen && <SideMenu onClose={() => setMenuOpen(false)} />}
     </View>
-  );
-}
-
-/**
- * Lock next to the avatar: open shows every amount, closed hides account amounts and incomes.
- * Opening asks for the PIN when one is set (phone only: the site has no PIN, so there it simply toggles).
- */
-function AmountsLockButton() {
-  const lock = useLock();
-  const hidden = lock.amountsHidden;
-  return (
-    <HeaderIconButton
-      icon={hidden ? 'lock-outline' : 'lock-open-variant-outline'}
-      active={hidden}
-      label={hidden ? t.security.showAmounts : t.security.hideAmounts}
-      onPress={hidden ? lock.showAmounts : lock.hideAmounts}
-    />
   );
 }
 

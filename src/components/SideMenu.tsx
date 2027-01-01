@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import Constants from 'expo-constants';
 import { router, type Href } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Animated, BackHandler, Easing, Image, Linking, Modal, PanResponder, Platform, Pressable, useWindowDimensions, View } from 'react-native';
+import { Animated, BackHandler, Easing, Image, Linking, Modal, PanResponder, Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { formatWhen } from '@/features/backup/when';
@@ -60,7 +60,7 @@ function MenuItem({
   );
 }
 
-/** Web: a switch row in the avatar menu (dark theme, hide amounts). */
+/** A switch row in the menu (dark theme, hide amounts). */
 function MenuToggle({ icon, title, hint, value, onToggle }: { icon: string; title: string; hint?: string; value: boolean; onToggle: () => void }) {
   const theme = useTheme();
   return (
@@ -138,7 +138,7 @@ export function sideMenuWidth(screenWidth: number) {
 }
 
 /**
- * Drawer opened by the avatar or a swipe (style Б «Боковое меню»): e-mail and last sync, Данные (sign-out and the Google copy live there), Настройки, О программе.
+ * Drawer opened by the avatar or a swipe (style Б «Боковое меню»): e-mail and last sync, dark theme and hidden amounts, Данные (sign-out and the Google copy live there), Настройки, О программе.
  * `drag` (0 = hidden, 1 = open) lets the swipe gesture move the drawer with the finger; without it the drawer slides in by itself.
  * With `drag` the drawer is drawn over the screen instead of in a Modal, so the finger that pulls it keeps its touch.
  */
@@ -252,13 +252,14 @@ export function SideMenu({ onClose, drag }: { onClose: () => void; drag?: Animat
             </View>
           </View>
 
-          {sync.configured && !sync.user && (
-            <View style={{ backgroundColor: theme.colors.background, borderRadius: 20, padding: 14, marginBottom: 10 }}>
-              <CloudSignInForm fieldColor={theme.colors.surface} />
-            </View>
-          )}
+          {/* Scrolls when the sign-in form and the keyboard leave too little room. */}
+          <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+            {sync.configured && !sync.user && (
+              <View style={{ backgroundColor: theme.colors.background, borderRadius: 20, padding: 14, marginBottom: 10 }}>
+                <CloudSignInForm fieldColor={theme.colors.surface} />
+              </View>
+            )}
 
-          {web && (
             <View style={{ marginBottom: 6 }}>
               <MenuToggle icon="weather-night" title={t.web.darkTheme} value={themeToggle.dark} onToggle={themeToggle.toggle} />
               <MenuToggle
@@ -269,36 +270,35 @@ export function SideMenu({ onClose, drag }: { onClose: () => void; drag?: Animat
                 onToggle={lock.amountsHidden ? lock.showAmounts : lock.hideAmounts}
               />
             </View>
-          )}
 
-          <MenuItem icon="database-outline" title={t.menu.data} hint={t.menu.dataHint} onPress={() => go('/data')} />
-          {web && (
-            <MenuItem
-              icon="microsoft-excel"
-              title={t.menu.exportExcel}
-              hint={t.menu.exportExcelHint}
-              onPress={() => {
-                close();
-                void exportOperations(period, accountId, getFeedFilter()).then((m) => m && showToast(m));
-              }}
-            />
-          )}
-          <MenuItem icon="cog-outline" title={t.menu.settings} onPress={() => go('/settings')} />
-          <MenuItem icon="information-outline" title={t.menu.about} onPress={() => go('/about')} />
-          {!web && (
-            <MenuItem
-              icon="open-in-new"
-              title={t.menu.openInBrowser}
-              hint={SITE_URL.replace('https://', '')}
-              onPress={() => {
-                close();
-                void Linking.openURL(SITE_URL);
-              }}
-            />
-          )}
+            <MenuItem icon="database-outline" title={t.menu.data} hint={t.menu.dataHint} onPress={() => go('/data')} />
+            {web && (
+              <MenuItem
+                icon="microsoft-excel"
+                title={t.menu.exportExcel}
+                hint={t.menu.exportExcelHint}
+                onPress={() => {
+                  close();
+                  void exportOperations(period, accountId, getFeedFilter()).then((m) => m && showToast(m));
+                }}
+              />
+            )}
+            <MenuItem icon="cog-outline" title={t.menu.settings} onPress={() => go('/settings')} />
+            <MenuItem icon="information-outline" title={t.menu.about} onPress={() => go('/about')} />
+            {!web && (
+              <MenuItem
+                icon="open-in-new"
+                title={t.menu.openInBrowser}
+                hint={SITE_URL.replace('https://', '')}
+                onPress={() => {
+                  close();
+                  void Linking.openURL(SITE_URL);
+                }}
+              />
+            )}
 
-          <View style={{ flex: 1 }} />
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 6 }}>
+          </ScrollView>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 6, paddingTop: 10 }}>
             <Image source={APP_ICON} style={{ width: 24, height: 24, borderRadius: 7 }} accessibilityIgnoresInvertColors />
             <ThemedText style={{ fontSize: 13, color: theme.colors.textMuted }}>{fmt(t.menu.version, { version: Constants.expoConfig?.version ?? '' })}</ThemedText>
           </View>
