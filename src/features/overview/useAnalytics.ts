@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-import type { Account, Category, Transaction } from '@/db/schema';
+import type { Category } from '@/db/schema';
 import { computeFinances } from '@/domain/finances';
 import {
   capitalHistory,
@@ -98,9 +98,6 @@ export function useAnalytics() {
     const calendar = dailyExpenses(txs, m, { from: addDays(calEnd, -CALENDAR_WEEKS * 7), to: calEnd });
 
     const categoryById = new Map<string, Category>(categories.map((c) => [c.id, c]));
-    const accountById = new Map<string, Account>(accounts.map((a) => [a.id, a]));
-    // Newest first, as the repository returns them.
-    const recent = (inPeriod as Transaction[]).slice(0, 5);
     // Days of the period that have passed (for «в среднем N в день» and «за те же N дней»).
     const passedTo = range ? (range.to < today ? range.to : today) : today;
     const passedDays = range && passedTo >= range.from ? daysBetween(range.from, passedTo) : 0;
@@ -115,8 +112,6 @@ export function useAnalytics() {
       curInWindow,
       flow: flowShown,
       windows,
-      recent,
-      accountById,
       passedDays,
       ongoing: !!range && today >= range.from && today < range.to,
       pace,

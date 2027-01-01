@@ -20,7 +20,7 @@ import { useFilters } from '@/state/FiltersProvider';
 import { useMoneyMask } from '@/state/LockProvider';
 import { showToast } from '@/state/toast';
 import { fontFamilyFor, useTheme } from '@/theme';
-import { describeTx } from '../overview/dashboard/RecentOps';
+import { describeTx } from '../overview/dashboard/describeTx';
 import { periodWords } from '../overview/dashboard/words';
 import { AdjustmentEditor } from './AdjustmentEditor';
 import { useFeedData } from './useFeedData';

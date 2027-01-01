@@ -12,8 +12,8 @@ import { useMoneyMask } from '@/state/LockProvider';
 import { useTheme } from '@/theme';
 import { PlanFact } from './dashboard/Categories';
 import { CategoryTable } from './dashboard/CategoryTable';
-import { CapitalArea, MonthsChart, PaceChart } from './dashboard/FlowCharts';
-import { IncomeBar, useHeroSegments } from './dashboard/Hero';
+import { CapitalChart, MonthsChart, PaceChart } from './dashboard/FlowCharts';
+import { IncomeBar, useHeroSegments } from './dashboard/IncomeBar';
 import { DaysCard } from './dashboard/OverviewDashboard';
 import { PanelEmbedded } from './dashboard/Panel';
 import { periodWords } from './dashboard/words';
@@ -132,7 +132,7 @@ export function AppCharts() {
       hint: a.pace.forecast != null ? fmt(s.forecast, { amount: formatMoneyWhole(paceTotal) }) : formatMoneyWhole(paceTotal),
       body: <PaceChart pace={a.pace} plan={a.planTotal} month={a.month} main={a.main} prevWords={words.prevMonth} />,
     },
-    { id: 'compare', title: s.compare, hint: '', body: <CategoryTable a={a} compact /> },
+    { id: 'compare', title: s.compare, hint: '', body: <CategoryTable a={a} /> },
     {
       id: 'months',
       title: s.months,
@@ -140,7 +140,7 @@ export function AppCharts() {
       body: hidden ? <LockedBar /> : <MonthsChart flow={a.flow} main={a.main} today={a.today} ongoing={a.ongoing} />,
     },
     { id: 'days', title: s.days, hint: perDay > 0 ? fmt(s.perDay, { amount: formatMoneyWhole(perDay) }) : '', body: <DaysCard a={a} embedded /> },
-    { id: 'capital', title: s.capital, hint: mask(formatMoneyWhole(a.net)), body: hidden ? <LockedBar /> : <CapitalArea points={a.capital} main={a.main} net={a.net} embedded /> },
+    { id: 'capital', title: s.capital, hint: mask(formatMoneyWhole(a.net)), body: hidden ? <LockedBar /> : <CapitalChart points={a.capital} main={a.main} /> },
     {
       id: 'plan',
       title: s.plan,

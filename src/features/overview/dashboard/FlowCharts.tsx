@@ -1,7 +1,9 @@
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState, type Dispatch, type SetStateAction } from 'react';
-import { Pressable, View } from 'react-native';
-import Svg, { Circle, G, Line, Polygon, Polyline, Rect } from 'react-native-svg';
+import { Pressable, View, type LayoutChangeEvent } from 'react-native';
+import Svg, { Circle, G, Line, Polyline, Rect } from 'react-native-svg';
 
+import { shiftMonth } from '@/domain/budget';
 import { monthOf } from '@/domain/period';
 import { compact, niceTicks, type CapitalPoint, type MonthFlow, type Pace } from '@/domain/analytics';
 import type { CurrencyCode } from '@/domain/currency';
@@ -12,7 +14,15 @@ import { useTheme, withAlpha } from '@/theme';
 import { ThemedText } from '@/components';
 import { AxisText, HoverNote, Legend, Panel, markHandlers, monthLong, monthShort, useWidth } from './Panel';
 
-const AXIS = 40;
+const AXIS = 48;
+/** Fewer months than this still get this many places on the axis, so one month is a bar on a timeline, not a lone mark. */
+const MIN_MONTHS = 6;
+
+/** The months before `first` that fill the axis up to MIN_MONTHS, oldest first. */
+function monthsBefore(first: string | undefined, have: number): string[] {
+  const n = first ? Math.max(0, MIN_MONTHS - have) : 0;
+  return Array.from({ length: n }, (_, i) => shiftMonth(first!, i - n));
+}
 
 /** Horizontal grid lines with labels on the left. */
 function Grid({ ticks, y, width, hideLabels = false }: { ticks: number[]; y: (v: number) => number; width: number; hideLabels?: boolean }) {
@@ -52,7 +62,8 @@ export function MonthsChart({ flow: all, main, today, ongoing = true }: { flow: 
   const { mask, hidden } = useMoneyMask();
   const [w, onLayout] = useWidth();
   // A phone-wide card fits only half a year legibly.
-  const flow = w > 0 && w < 520 ? all.slice(-6) : all;
+  const fit = w > 0 && w < 520 ? all.slice(-MIN_MONTHS) : all;
+  const flow = [...monthsBefore(fit[0]?.month, fit.length).map((month) => ({ month, income: 0, expense: 0 })), ...fit];
   const [hover, setHover] = useState<number | null>(null);
   const H = 240;
   const y0 = H - 44;
@@ -60,7 +71,9 @@ export function MonthsChart({ flow: all, main, today, ongoing = true }: { flow: 
   const top = ticks.at(-1)!;
   const y = (v: number) => y0 - (v / top) * (y0 - 8);
   const step = (w - AXIS) / Math.max(1, flow.length);
-  const bw = Math.max(4, Math.min(34, step / 2 - 6));
+  // Narrow bars with air inside the pair and more of it between the months.
+  const pair = Math.max(2, Math.min(6, step * 0.08));
+  const bw = Math.max(4, Math.min(22, step * 0.28));
   const nowMonth = monthOf(today);
   const h = hover != null ? flow[hover] : undefined;
 
@@ -73,7 +86,7 @@ export function MonthsChart({ flow: all, main, today, ongoing = true }: { flow: 
           text={h ? fmt(t.overview.dash.monthsHover, { month: monthLong(h.month), income: mask(formatMoneyWhole(h.income, main)), expense: formatMoneyWhole(h.expense, main) }) : null}
         />
       }
-      style={{ flex: 1 }}
+      style={{ flexGrow: 1 }}
     >
       <View onLayout={onLayout} style={{ height: H }}>
         {w > 0 && (
@@ -86,8 +99,8 @@ export function MonthsChart({ flow: all, main, today, ongoing = true }: { flow: 
               const net = f.income - f.expense;
               return (
                 <G key={f.month}>
-                  <Rect x={cx - bw - 1} y={y(f.income)} width={bw} height={y0 - y(f.income)} rx={Math.min(6, bw / 3)} fill={theme.colors.income} opacity={dim} />
-                  <Rect x={cx + 1} y={y(f.expense)} width={bw} height={y0 - y(f.expense)} rx={Math.min(6, bw / 3)} fill={theme.colors.expense} opacity={dim} />
+                  <Rect x={cx - bw - pair / 2} y={y(f.income)} width={bw} height={y0 - y(f.income)} rx={Math.min(6, bw / 3)} fill={theme.colors.income} opacity={dim} />
+                  <Rect x={cx + pair / 2} y={y(f.expense)} width={bw} height={y0 - y(f.expense)} rx={Math.min(6, bw / 3)} fill={theme.colors.expense} opacity={dim} />
                   <AxisText x={cx} y={y0 + 16} anchor="middle" color={theme.colors.text}>{current && step > 64 ? `${monthShort(f.month)}, пока` : monthShort(f.month)}</AxisText>
                   {(f.income > 0 || f.expense > 0) && (
                     <AxisText x={cx} y={y0 + 34} anchor="middle" weight="600" color={net < 0 ? theme.colors.expense : theme.colors.positive}>
@@ -148,8 +161,10 @@ export function PaceChart({
   const money = (v: number) => formatMoneyWhole(v, main);
   const num = { fontVariant: ['tabular-nums' as const] };
 
-  const sentence =
-    pace.forecast != null ? (
+  const nothingYet = spent === 0 && pace.forecast != null;
+  const sentence = nothingYet ? (
+      <ThemedText style={{ fontSize: 15 }}>В этом месяце трат пока нет</ThemedText>
+    ) : pace.forecast != null ? (
       <ThemedText style={{ fontSize: 15 }}>
         К концу месяца выйдет около{' '}
         <ThemedText style={[num, { fontSize: 15, fontWeight: '600', color: forecastOver ? theme.colors.expense : theme.colors.text }]}>{money(pace.forecast)}</ThemedText>
@@ -175,7 +190,7 @@ export function PaceChart({
     <Panel
       title={t.overview.dash.pace}
       note={last > 0 && last < pace.days ? `${last} из ${pace.days} ${pace.days % 10 === 1 && pace.days !== 11 ? 'дня' : 'дней'}` : monthLong(month)}
-      style={{ flex: 1 }}
+      style={{ flexGrow: 1 }}
     >
       <View style={{ gap: 4, marginTop: -2 }}>
         {sentence}
@@ -191,8 +206,8 @@ export function PaceChart({
                 <Grid ticks={ticks} y={y} width={w} />
                 {plan > 0 && <Line x1={AXIS} x2={w - 8} y1={y(plan)} y2={y(plan)} stroke={theme.colors.expense} strokeWidth={1.5} strokeDasharray="5 4" />}
                 {plan > 0 && <AxisText x={AXIS + 4} y={y(plan) - 6}>{fmt(t.overview.dash.plan, { amount: formatMoneyWhole(plan, main) })}</AxisText>}
-                <Polyline points={pts(pace.prev)} fill="none" stroke={theme.colors.textMuted} strokeWidth={2} opacity={0.6} />
-                {pace.forecast != null && last > 0 && (
+                {prevTotal > 0 && <Polyline points={pts(pace.prev)} fill="none" stroke={theme.colors.textMuted} strokeWidth={2} opacity={0.6} />}
+                {pace.forecast != null && !nothingYet && (
                   <Line x1={x(last)} y1={y(spent)} x2={x(pace.days)} y2={y(pace.forecast)} stroke={theme.colors.primary} strokeWidth={2} strokeDasharray="5 5" />
                 )}
                 {last > 0 && <Polyline points={pts(pace.cur)} fill="none" stroke={theme.colors.primary} strokeWidth={3} strokeLinejoin="round" strokeLinecap="round" />}
@@ -206,8 +221,8 @@ export function PaceChart({
           <Legend
             items={[
               { color: theme.colors.primary, label: t.overview.dash.thisMonth, kind: 'line' },
-              { color: theme.colors.textMuted, label: t.overview.dash.prevMonth, kind: 'line' },
-              ...(pace.forecast != null ? [{ color: theme.colors.primary, label: 'Прогноз', kind: 'dash' as const }] : []),
+              ...(prevTotal > 0 ? [{ color: theme.colors.textMuted, label: t.overview.dash.prevMonth, kind: 'line' as const }] : []),
+              ...(pace.forecast != null && !nothingYet ? [{ color: theme.colors.primary, label: 'Прогноз', kind: 'dash' as const }] : []),
               ...(plan > 0 ? [{ color: theme.colors.expense, label: t.overview.dash.planLegend, kind: 'dash' as const }] : []),
             ]}
           />
@@ -217,70 +232,35 @@ export function PaceChart({
   );
 }
 
-/** Compact «Капитал»: net worth at each month end as a filled line, from the first month with data. */
-export function CapitalArea({ points, main, net, embedded = false }: { points: CapitalPoint[]; main: CurrencyCode; net: number; embedded?: boolean }) {
-  const theme = useTheme();
-  const { mask, hidden } = useMoneyMask();
-  const [w, onLayout] = useWidth();
-  const [hover, setHover] = useState<number | null>(null);
-  const H = 130;
-  const bottom = H - 22;
-  const vals = points.map((p) => p.assets - p.debts);
-  const max = Math.max(...vals, 1);
-  const min = Math.min(...vals, 0);
-  const y = (v: number) => 10 + ((max - v) / Math.max(1, max - min)) * (bottom - 14);
-  const x = (i: number) => (points.length < 2 ? w / 2 : 10 + (i / (points.length - 1)) * (w - 20));
-  const line = vals.map((v, i) => `${x(i)},${y(v)}`).join(' ');
-  const area = points.length > 1 ? `${x(0)},${bottom} ${line} ${x(points.length - 1)},${bottom}` : '';
-  const h = hover != null ? points[hover] : undefined;
-  const body = (
-    <>
-      <View onLayout={onLayout} style={{ height: H }} accessibilityRole="image" accessibilityLabel={`Капитал по месяцам, сейчас ${mask(formatMoneyWhole(net, main))}`}>
-        {w > 0 && !hidden && (
-          <Svg width={w} height={H}>
-            {area ? <Polygon points={area} fill={theme.colors.incomeSoft} /> : null}
-            <Polyline points={line} fill="none" stroke={theme.colors.income} strokeWidth={2.5} strokeLinejoin="round" />
-            {vals.length > 0 && <Circle cx={x(vals.length - 1)} cy={y(vals.at(-1)!)} r={4.5} fill={theme.colors.income} />}
-            {points.map((p, i) => (
-              <AxisText key={p.month} x={x(i)} y={H - 4} anchor={i === 0 && points.length > 1 ? 'start' : i === points.length - 1 && points.length > 1 ? 'end' : 'middle'}>
-                {points.length > 7 && i % 2 === 1 && i !== points.length - 1 ? '' : monthShort(p.month)}
-              </AxisText>
-            ))}
-          </Svg>
-        )}
-        {w > 0 && points.length > 1 && <HoverColumns count={points.length} left={0} width={w} height={H} onHover={setHover} />}
-      </View>
-      <ThemedText style={{ fontSize: 12, color: h ? theme.colors.text : theme.colors.textMuted }}>
-        {h ? `${monthLong(h.month)}: ${mask(formatMoneyWhole(h.assets - h.debts, main))}` : 'Счета плюс долги вам, минус долги ваши'}
-      </ThemedText>
-    </>
-  );
-  if (embedded) return body;
-  return (
-    <Panel title={t.overview.dash.capital} note={<ThemedText style={{ fontWeight: '600', fontVariant: ['tabular-nums'] }}>{mask(formatMoneyWhole(net))}</ThemedText>} style={{ flex: 1 }}>
-      {body}
-    </Panel>
-  );
-}
+const CAPITAL_MIN = 230;
 
+/** «Капитал»: assets up and debts down from the zero line for each month end, with the net worth as a line over them. */
 export function CapitalChart({ points, main }: { points: CapitalPoint[]; main: CurrencyCode }) {
   const theme = useTheme();
   const { mask, hidden } = useMoneyMask();
-  const [w, onLayout] = useWidth();
+  const [{ w, H }, setSize] = useState({ w: 0, H: CAPITAL_MIN });
+  const onLayout = (e: LayoutChangeEvent) => setSize({ w: Math.round(e.nativeEvent.layout.width), H: Math.round(e.nativeEvent.layout.height) });
   const [hover, setHover] = useState<number | null>(null);
-  const H = 230;
   const maxA = Math.max(1, ...points.map((p) => p.assets));
   const maxD = Math.max(0, ...points.map((p) => p.debts));
   const ticks = niceTicks(maxA, 2);
   const top = ticks.at(-1)!;
   // Assets above the zero line, debts below it, on one scale that fits both.
-  const scale = (H - 24 - 10 - (maxD > 0 ? 6 : 0)) / (top + maxD);
-  const mid = 10 + top * scale;
+  // Room above for the label of the last point.
+  const padTop = 26;
+  const scale = (H - 24 - padTop - (maxD > 0 ? 6 : 0)) / (top + maxD);
+  const mid = padTop + top * scale;
   const y = (v: number) => mid - v * scale;
-  const step = (w - AXIS) / Math.max(1, points.length);
+  const before = monthsBefore(points[0]?.month, points.length);
+  const step = (w - AXIS) / Math.max(1, before.length + points.length);
   const bw = Math.max(6, Math.min(24, step - 12));
-  const net = points.map((p, i) => [AXIS + step * i + step / 2, y(p.assets - p.debts)] as const);
-  const h = hover != null ? points[hover] : undefined;
+  const xOf = (i: number) => AXIS + step * (before.length + i) + step / 2;
+  const net = points.map((p, i) => [xOf(i), y(p.assets - p.debts)] as const);
+  const h = hover != null ? points[hover - before.length] : undefined;
+  const lastX = xOf(points.length - 1);
+  const label = { half: 46, x: Math.min(lastX, w - 46) };
+  // Above every bar the label could touch, not only its own.
+  const labelY = Math.min(mid, ...points.filter((_, i) => xOf(i) + bw / 2 > label.x - label.half).map((p) => y(p.assets))) - 10;
   const lastNet = points.at(-1) ? points.at(-1)!.assets - points.at(-1)!.debts : 0;
 
   return (
@@ -288,25 +268,35 @@ export function CapitalChart({ points, main }: { points: CapitalPoint[]; main: C
       title={t.overview.dash.capital}
       note={
         <HoverNote
-          fallback={t.overview.dash.capitalNote}
+          fallback={points.length < 2 ? 'линия появится со второго месяца' : t.overview.dash.capitalNote}
           text={h ? fmt(t.overview.dash.capitalHover, { month: monthLong(h.month), net: mask(formatMoneyWhole(h.assets - h.debts, main)), debts: mask(formatMoneyWhole(h.debts, main)) }) : null}
         />
       }
-      style={{ flex: 1 }}
+      style={{ flexGrow: 1 }}
     >
-      <View onLayout={onLayout} style={{ height: H }}>
-        {w > 0 && (
-          <Svg width={w} height={H}>
-            <Grid ticks={ticks.slice(1)} y={y} width={w} hideLabels={hidden} />
+      {/* Grows with the card next to it; the drawing is absolute so it never holds the height up itself. */}
+      <View onLayout={onLayout} style={{ flexGrow: 1, minHeight: CAPITAL_MIN, maxHeight: 340 }}>
+        {hidden && (
+          <View style={{ flex: 1, borderRadius: 12, backgroundColor: theme.colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+            <MaterialCommunityIcons name="lock-outline" size={22} color={theme.colors.textMuted} />
+          </View>
+        )}
+        {w > 0 && !hidden && (
+          <Svg width={w} height={H} style={{ position: 'absolute' }}>
+            <Grid ticks={ticks.slice(1)} y={y} width={w} />
             <Line x1={AXIS} x2={w} y1={mid} y2={mid} stroke={theme.colors.textMuted} strokeWidth={1} />
+            {before.map((month, i) => (
+              <AxisText key={month} x={AXIS + step * i + step / 2} y={H - 6} anchor="middle">{monthShort(month)}</AxisText>
+            ))}
             {points.map((p, i) => {
-              const cx = AXIS + step * i + step / 2;
-              const dim = hover != null && hover !== i ? 0.5 : 0.85;
+              const cx = xOf(i);
+              const dim = h && h !== p ? 0.5 : 0.85;
               return (
                 <G key={p.month}>
                   <Rect x={cx - bw / 2} y={y(p.assets)} width={bw} height={mid - y(p.assets)} rx={4} fill={theme.colors.income} opacity={dim} />
                   {p.debts > 0 && <Rect x={cx - bw / 2} y={mid + 3} width={bw} height={Math.max(2, p.debts * scale)} rx={3} fill={theme.colors.expense} opacity={dim} />}
-                  <AxisText x={cx} y={H - 6} anchor="middle">{monthShort(p.month)}</AxisText>
+                  {/* On a phone every second month is named, counting back from the last. */}
+                  {(step >= 30 || (points.length - i) % 2 === 1) && <AxisText x={cx} y={H - 6} anchor="middle">{monthShort(p.month)}</AxisText>}
                 </G>
               );
             })}
@@ -315,13 +305,13 @@ export function CapitalChart({ points, main }: { points: CapitalPoint[]; main: C
               <Circle key={i} cx={cx} cy={cy} r={i === net.length - 1 ? 5 : 3} fill={theme.colors.text} stroke={theme.colors.surface} strokeWidth={1.5} />
             ))}
             {net.length > 0 && (
-              <AxisText x={net.at(-1)![0]} y={net.at(-1)![1] - 12} anchor="end" weight="600" size={12} color={theme.colors.text}>
+              <AxisText x={label.x} y={labelY} anchor="middle" weight="600" size={12} color={theme.colors.text}>
                 {mask(formatMoneyWhole(lastNet, main))}
               </AxisText>
             )}
           </Svg>
         )}
-        {w > 0 && <HoverColumns count={points.length} left={AXIS} width={w} height={H} onHover={setHover} />}
+        {w > 0 && !hidden && <HoverColumns count={before.length + points.length} left={AXIS} width={w} height={H} onHover={setHover} />}
       </View>
       <Legend
         items={[

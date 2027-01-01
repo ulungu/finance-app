@@ -104,7 +104,7 @@ export function MonthCalendar({
       </View>
     );
   return (
-    <Panel title="Траты по дням" note={note} style={{ flex: 1 }}>
+    <Panel title="Траты по дням" note={note} style={{ flexGrow: 1 }}>
       {grid}
     </Panel>
   );

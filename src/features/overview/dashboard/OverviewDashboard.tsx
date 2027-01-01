@@ -4,20 +4,19 @@ import { Pressable, View } from 'react-native';
 import { EmptyState, LineIcon, PeriodSwitcher, ThemedText, WebPeriodBar, WebSegmented } from '@/components';
 import { compact, monthShare } from '@/domain/analytics';
 import { formatMoneyWhole } from '@/domain/money';
-import { periodContaining, toIsoDate, type Period } from '@/domain/period';
+import { periodContaining, toIsoDate, type Period, type PeriodKind } from '@/domain/period';
 import { useIsWide } from '@/hooks/useIsWide';
-import { t } from '@/i18n';
+import { fmt, t } from '@/i18n';
 import { useFilters } from '@/state/FiltersProvider';
 import { useMoneyMask } from '@/state/LockProvider';
 import { useTheme } from '@/theme';
 import { CALENDAR_WEEKS, useAnalytics, type Analytics } from '../useAnalytics';
-import { PlanFact } from './Categories';
-import { CategoryTable } from './CategoryTable';
-import { CapitalArea, MonthsChart, PaceChart } from './FlowCharts';
-import { Hero } from './Hero';
+import { CompareTable, PlanFact } from './Categories';
+import { CategoryShares } from './CategoryShares';
+import { CapitalChart, MonthsChart, PaceChart } from './FlowCharts';
+import { KpiTiles } from './KpiTiles';
 import { MonthCalendar } from './MonthCalendar';
-import { useWidth } from './Panel';
-import { RecentOps } from './RecentOps';
+import { PanelEmbedded, useWidth } from './Panel';
 import { SpendCalendar } from './SpendCalendar';
 import { periodWords } from './words';
 
@@ -69,7 +68,21 @@ export function DaysCard({ a, embedded = false }: { a: Analytics; embedded?: boo
   return <SpendCalendar daily={a.calendar} end={a.calEnd} weeks={CALENDAR_WEEKS} main={a.main} />;
 }
 
-/** Web «Обзор», wide window: hero, then cards on a 12-column grid. */
+function Compare({ a }: { a: Analytics }) {
+  const { period } = useFilters();
+  const prev = (t.overview.dash.prev as Partial<Record<PeriodKind, { with: string }>>)[period.kind];
+  return (
+    <CompareTable
+      rows={a.windows ? a.compare : null}
+      categoryById={a.categoryById}
+      title={prev ? fmt(t.overview.dash.compare, { with: prev.with }) : t.overview.dash.compareTitle}
+      sameDays={a.ongoing}
+      trend={a.flow.length > 1}
+    />
+  );
+}
+
+/** Web «Обзор», wide window: figures on top, then cards on a 12-column grid. */
 function WideOverview({ a }: { a: Analytics }) {
   const { period } = useFilters();
   const words = periodWords(period);
@@ -79,7 +92,7 @@ function WideOverview({ a }: { a: Analytics }) {
 
   return (
     <View onLayout={onLayout} style={{ gap: GAP }}>
-      <Hero a={a} />
+      <KpiTiles a={a} columns={w === 0 || w >= 1000 ? 4 : 2} />
       {empty ? (
         <EmptyState icon="chart-bar" title={t.overview.emptyTitle} text={t.overview.empty} />
       ) : (
@@ -88,17 +101,15 @@ function WideOverview({ a }: { a: Analytics }) {
             <MonthsChart flow={a.flow} main={a.main} today={a.today} ongoing={a.ongoing || period.kind !== 'month'} />
             <PaceChart pace={a.pace} plan={a.planTotal} month={a.month} main={a.main} prevWords={words.prevMonth} />
           </Row>
-          <Row wide={cols} span={[8, 4]}>
-            <CategoryTable a={a} />
-            {[
-              <PlanFact key="p" rows={a.plans} share={monthShare(a.month, a.today)} categoryById={a.categoryById} main={a.main} month={a.month} />,
-              <CapitalArea key="c" points={a.capital} main={a.main} net={a.net} />,
-            ]}
+          <Row wide={cols} span={[6, 6]}>
+            <CategoryShares a={a} />
+            <Compare a={a} />
           </Row>
-          <Row wide={cols} span={[7, 5]}>
-            <DaysCard a={a} />
-            <RecentOps items={a.recent} categoryById={a.categoryById} accountById={a.accountById} />
+          <Row wide={cols} span={[6, 6]}>
+            <PlanFact rows={a.plans} share={monthShare(a.month, a.today)} categoryById={a.categoryById} main={a.main} month={a.month} />
+            <CapitalChart points={a.capital} main={a.main} />
           </Row>
+          <DaysCard a={a} />
         </>
       )}
     </View>
@@ -121,12 +132,16 @@ function Collapsible({ title, hint, children, first = false }: { title: string; 
         <ThemedText style={{ fontSize: 12, color: theme.colors.textMuted, fontVariant: ['tabular-nums'] }}>{hint}</ThemedText>
         <LineIcon name={open ? 'chevronUp' : 'chevronDown'} size={16} strokeWidth={2} color={theme.colors.textMuted} />
       </Pressable>
-      {open && <View style={{ paddingHorizontal: 4, paddingBottom: 12 }}>{children}</View>}
+      {open && (
+        <View style={{ paddingHorizontal: 16, paddingBottom: 16 }}>
+          <PanelEmbedded.Provider value={true}>{children}</PanelEmbedded.Provider>
+        </View>
+      )}
     </View>
   );
 }
 
-/** Web «Обзор» on a phone-wide window: hero, pace sentence, categories, then charts folded into rows. */
+/** Web «Обзор» on a phone-wide window: figures, pace sentence, categories, then charts folded into rows. */
 function NarrowOverview({ a }: { a: Analytics }) {
   const theme = useTheme();
   const { mask } = useMoneyMask();
@@ -137,22 +152,19 @@ function NarrowOverview({ a }: { a: Analytics }) {
   const avg = a.passedDays > 0 ? Math.round(a.expense / a.passedDays) : 0;
   return (
     <View style={{ gap: 12 }}>
-      <Hero a={a} compact />
+      <KpiTiles a={a} columns={2} compact />
       <PaceChart pace={a.pace} plan={a.planTotal} month={a.month} main={a.main} prevWords={words.prevMonth} chart={false} />
-      <CategoryTable a={a} compact />
+      <CategoryShares a={a} />
+      <Compare a={a} />
       <View style={{ backgroundColor: theme.colors.surface, borderRadius: 18, paddingVertical: 4, overflow: 'hidden' }}>
         <Collapsible first title="По месяцам" hint={cur ? mask(`${net >= 0 ? '+' : ''}${compact(net)}`) : ''}>
           <MonthsChart flow={a.flow} main={a.main} today={a.today} ongoing={a.ongoing} />
         </Collapsible>
         <Collapsible title="Траты по дням" hint={`${formatMoneyWhole(avg)} в среднем`}>
-          <View style={{ paddingHorizontal: 12 }}>
-            <DaysCard a={a} embedded />
-          </View>
+          <DaysCard a={a} embedded />
         </Collapsible>
         <Collapsible title="Капитал" hint={mask(formatMoneyWhole(a.net))}>
-          <View style={{ paddingHorizontal: 12 }}>
-            <CapitalArea points={a.capital} main={a.main} net={a.net} embedded />
-          </View>
+          <CapitalChart points={a.capital} main={a.main} />
         </Collapsible>
         <Collapsible title="План и факт" hint={a.plans.length ? `${a.plans.length} с лимитом` : 'задать лимиты'}>
           <PlanFact rows={a.plans} share={monthShare(a.month, a.today)} categoryById={a.categoryById} main={a.main} month={a.month} />
