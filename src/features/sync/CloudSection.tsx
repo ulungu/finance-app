@@ -3,8 +3,10 @@ import { Platform, View } from 'react-native';
 
 import { AccountBlock, Button, Card, Dialog, ThemedText, lastSyncText, syncState } from '@/components';
 import { fmt, t } from '@/i18n';
-import { useSync } from '@/state/SyncProvider';
+import { UnsentChangesError } from '@/services/sync/syncService';
+import { useSync, type SignOutMode } from '@/state/SyncProvider';
 import { useTheme } from '@/theme';
+import { ChoiceRow } from './ChoiceRow';
 import { CloudSignInForm } from './CloudSignInForm';
 
 /** «Данные» → «Синхронизация»: when the last sync went through, «Синхронизировать» and sign-out. */
@@ -30,14 +32,14 @@ export function CloudSection() {
   const failed = state.kind === 'error' || Boolean(error);
   const web = Platform.OS === 'web';
 
-  async function signOut() {
+  async function signOut(mode: SignOutMode) {
     setAsking(false);
     setBusy(true);
     setError(null);
     try {
-      await sync.signOut();
+      await sync.signOut(mode);
     } catch (e) {
-      setError(fmt(d.error, { message: e instanceof Error ? e.message : String(e) }));
+      setError(e instanceof UnsentChangesError ? d.unsent : fmt(d.error, { message: e instanceof Error ? e.message : String(e) }));
     } finally {
       setBusy(false);
     }
@@ -65,17 +67,25 @@ export function CloudSection() {
         // A Dialog, not Alert: Alert shows nothing on the web.
         <Dialog title={d.cloudSignOutTitle} width={400} onClose={() => setAsking(false)}>
           <ThemedText>{web ? d.cloudSignOutWeb : d.cloudSignOutPhone}</ThemedText>
-          {web && sync.pending > 0 ? (
+          {sync.pending > 0 ? (
             <ThemedText style={{ marginTop: 8, color: theme.colors.expense }}>{fmt(d.cloudSignOutPending, { count: sync.pending })}</ThemedText>
           ) : null}
-          <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>
-            <View style={{ flex: 1 }}>
+          {web ? (
+            <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>
+              <View style={{ flex: 1 }}>
+                <Button kind="plain" title={t.common.cancel} onPress={() => setAsking(false)} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Button kind="danger" title={t.menu.signOut} onPress={() => void signOut('erase')} />
+              </View>
+            </View>
+          ) : (
+            <View style={{ gap: 8, marginTop: 16 }}>
+              <ChoiceRow title={d.signOutKeep} hint={d.signOutKeepHint} color={theme.colors.surface} onPress={() => void signOut('keep')} />
+              <ChoiceRow title={d.signOutErase} hint={d.signOutEraseHint} color={theme.colors.surface} danger onPress={() => void signOut('erase')} />
               <Button kind="plain" title={t.common.cancel} onPress={() => setAsking(false)} />
             </View>
-            <View style={{ flex: 1 }}>
-              <Button kind="danger" title={t.menu.signOut} onPress={() => void signOut()} />
-            </View>
-          </View>
+          )}
         </Dialog>
       )}
     </>

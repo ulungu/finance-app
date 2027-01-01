@@ -6,21 +6,28 @@
  * when the network returns (web: the `online` event; phone: a short retry while something waits),
  * and every few minutes while open.
  *
- * First sign-in on a phone: if both the phone and the cloud already have data, `linkChoice` is set and the UI
- * must ask the person and call `link('merge' | 'cloud' | 'phone')`. Otherwise linking happens by itself.
+ * First sign-in of an account: where the data on the device may belong to someone else, `linkChoice` is set and the UI
+ * must ask the person and call `link('merge' | 'cloud' | 'phone')` or `cancelLink()`. Otherwise linking happens by itself
+ * (rules: domain/accountSwitch). Changing the account: `prepareSwitch()`, then sign in with the new one.
  */
 import { addDatabaseChangeListener } from 'expo-sqlite';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
 
+import { EMPTY_FILTER } from '@/domain/feed';
 import { cloudAuth, type CloudUser } from '@/services/supabase/auth';
 import { syncService, type LinkInfo, type LinkMode, type SyncOutcome } from '@/services/sync/syncService';
+import { setFeedFilter } from '@/state/feedFilter';
+import { useGoogle } from '@/state/GoogleProvider';
 
 /** Short pause after a change, so a burst of edits goes out in one request. */
 const AFTER_CHANGE_MS = 800;
 const PERIODIC_MS = 5 * 60_000;
 /** While changes wait (no network) or the last sync failed, retry this often. */
 const RETRY_MS = 15_000;
+
+/** What a sign-out does with the data on this device. */
+export type SignOutMode = 'keep' | 'erase';
 
 export type SyncStatus = 'off' | 'idle' | 'syncing' | 'error';
 
@@ -38,15 +45,22 @@ interface SyncContextValue {
   lastSyncAt: string | null;
   /** Changes made on the phone and not yet in the cloud. */
   pending: number;
-  /** Set when the first sync needs the person's choice (both sides have data). */
+  /** Changes each time the data on this device is replaced by another account's or erased. */
+  dataVersion: number;
+  /** Set when the first sync needs the person's choice. */
   linkChoice: LinkInfo | null;
   signInWithGoogle: () => Promise<CloudUser | null>;
   signInWithEmail: (email: string, password: string) => Promise<CloudUser>;
   /** Null result: confirm the address from the letter, then sign in. */
   signUpWithEmail: (email: string, password: string) => Promise<CloudUser | null>;
-  signOut: () => Promise<void>;
+  /** `erase` sends the last changes first and throws UnsentChangesError, erasing nothing, if that fails. */
+  signOut: (mode: SignOutMode) => Promise<void>;
+  /** Before another account signs in: sends the last changes, throws UnsentChangesError if that fails. */
+  prepareSwitch: () => Promise<void>;
   syncNow: () => Promise<void>;
   link: (mode: LinkMode) => Promise<void>;
+  /** Instead of a choice: signs the new account out again, the data on the device stays as it is. */
+  cancelLink: () => Promise<void>;
 }
 
 const SyncContext = createContext<SyncContextValue | null>(null);
@@ -72,6 +86,8 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const [lastSyncAt, setLastSyncAt] = useState<string | null>(null);
   const [pending, setPending] = useState(0);
   const [linkChoice, setLinkChoice] = useState<LinkInfo | null>(null);
+  const [dataVersion, setDataVersion] = useState(0);
+  const { disconnect: disconnectGoogle } = useGoogle();
   const userRef = useRef<CloudUser | null>(null);
 
   const refreshCounters = useCallback(async () => {
@@ -79,20 +95,26 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     setLastSyncAt((await syncService.lastSyncAt()) ?? null);
   }, []);
 
+  /** The data on the device is another account's now: the sheet copy and the filters belonged to the old one. */
+  const ownerChanged = useCallback(async () => {
+    setFeedFilter(EMPTY_FILTER);
+    setDataVersion((v) => v + 1);
+    await disconnectGoogle();
+  }, [disconnectGoogle]);
+
   const run = useCallback(
     async (action: () => Promise<SyncOutcome>) => {
       if (!configured || !userRef.current) return;
       setStatus('syncing');
       try {
         let outcome = await action();
-        if (outcome.kind === 'needsLink') {
-          const info = await syncService.inspectLink();
-          if (info.suggested) outcome = await syncService.link(info.suggested);
-          else setLinkChoice(info);
-        }
+        // The run was shared with one that began before this account signed in.
+        if (outcome.kind === 'done' && !(await syncService.isLinked())) outcome = await syncService.syncNow();
+        if (outcome.kind === 'needsLink') setLinkChoice(outcome.info);
         if (outcome.kind === 'done') {
           setLinkChoice(null);
           setError(null);
+          if (outcome.switched) await ownerChanged();
         }
         setOffline(false);
         setStatus('idle');
@@ -109,7 +131,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       }
       await refreshCounters();
     },
-    [configured, refreshCounters],
+    [configured, refreshCounters, ownerChanged],
   );
 
   const syncNow = useCallback(() => run(() => syncService.syncNow()), [run]);
@@ -180,22 +202,25 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     return () => clearInterval(retry);
   }, [waiting, syncNow]);
 
-  const signOut = useCallback(async () => {
-    const web = Platform.OS === 'web';
-    // Web: send the last edits up before the local copy is erased.
-    if (web) await syncService.syncNow().catch(() => undefined);
+  const signOut = useCallback(async (mode: SignOutMode) => {
+    if (mode === 'erase') await syncService.flush();
     await cloudAuth.signOut();
-    await syncService.unlink();
-    if (web) {
-      syncService.forgetLocalData();
+    if (mode === 'erase') {
+      await syncService.eraseLocalData();
+      await ownerChanged();
       // Start clean: the page reloads to the sign-in screen with starter categories seeded again.
-      window.location.assign('/');
-      return;
-    }
+      if (Platform.OS === 'web') return window.location.assign('/');
+    } else await syncService.unlink();
     setLinkChoice(null);
     setError(null);
     await refreshCounters();
-  }, [refreshCounters]);
+  }, [refreshCounters, ownerChanged]);
+
+  const cancelLink = useCallback(async () => {
+    await cloudAuth.signOut();
+    setLinkChoice(null);
+    setError(null);
+  }, []);
 
   const value = useMemo<SyncContextValue>(
     () => ({
@@ -207,15 +232,18 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       offline,
       lastSyncAt,
       pending,
+      dataVersion,
       linkChoice,
       signInWithGoogle: cloudAuth.signInWithGoogle,
       signInWithEmail: cloudAuth.signInWithEmail,
       signUpWithEmail: cloudAuth.signUpWithEmail,
       signOut,
+      prepareSwitch: syncService.flush,
       syncNow,
       link,
+      cancelLink,
     }),
-    [configured, authReady, user, status, error, offline, lastSyncAt, pending, linkChoice, signOut, syncNow, link],
+    [configured, authReady, user, status, error, offline, lastSyncAt, pending, dataVersion, linkChoice, signOut, syncNow, link, cancelLink],
   );
 
   return <SyncContext.Provider value={value}>{children}</SyncContext.Provider>;

@@ -7,6 +7,7 @@ import { RestoreSheet } from '@/features/backup/RestoreSheet';
 import { useBackupNow } from '@/features/backup/useBackupActions';
 import { formatWhen } from '@/features/backup/when';
 import { CloudSection } from '@/features/sync/CloudSection';
+import { SwitchAccountDialog } from '@/features/sync/SwitchAccountDialog';
 import { useDbQuery } from '@/hooks';
 import { fmt, t } from '@/i18n';
 import { dataStats } from '@/repositories/stats';
@@ -125,6 +126,7 @@ function StorageCard() {
   const theme = useTheme();
   const d = t.data;
   const [open, setOpen] = useState(false);
+  const [switching, setSwitching] = useState(false);
   const cloudEmail = useSync().user?.email;
   const googleEmail = useGoogle().user?.email;
   const email = cloudEmail ?? googleEmail;
@@ -136,7 +138,14 @@ function StorageCard() {
     <Card style={{ paddingHorizontal: theme.spacing.lg }}>
       {accounts.map(({ label, address }) => (
         <View key={label} style={{ paddingTop: 8, paddingBottom: 2 }}>
-          <ThemedText variant="caption">{label}</ThemedText>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
+            <ThemedText variant="caption" style={{ flexShrink: 1 }}>{label}</ThemedText>
+            {address === cloudEmail ? (
+              <Pressable onPress={() => setSwitching(true)} accessibilityRole="button" hitSlop={12}>
+                <ThemedText variant="caption" style={{ color: theme.colors.primary }}>{d.switchAccount}</ThemedText>
+              </Pressable>
+            ) : null}
+          </View>
           <ThemedText selectable style={{ fontWeight: '600' }}>{address}</ThemedText>
         </View>
       ))}
@@ -150,6 +159,7 @@ function StorageCard() {
         <LineIcon name={open ? 'chevronUp' : 'chevronDown'} size={14} strokeWidth={2.2} color={theme.colors.primary} />
       </Pressable>
       {open ? <ThemedText variant="caption" style={{ paddingBottom: 10 }}>{d.storedText}</ThemedText> : null}
+      {switching && cloudEmail ? <SwitchAccountDialog email={cloudEmail} onClose={() => setSwitching(false)} /> : null}
     </Card>
   );
 }

@@ -2,6 +2,7 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from 're
 
 import { periodContaining, toIsoDate, type Period } from '@/domain/period';
 import { usePrefs } from './PrefsProvider';
+import { useSync } from './SyncProvider';
 
 /**
  * Global filters from the shared header: selected account ("Все счета" = null) and period.
@@ -30,6 +31,13 @@ export function FiltersProvider({ children }: { children: ReactNode }) {
       const [y, m, d] = (today >= period.from && today <= period.to ? today : period.from).split('-').map(Number) as [number, number, number];
       setPeriod(periodContaining('month', new Date(y, m - 1, d)));
     }
+  }
+  // Another e-mail's data on the device: the chosen account is not in it.
+  const { dataVersion } = useSync();
+  const [seenData, setSeenData] = useState(dataVersion);
+  if (seenData !== dataVersion) {
+    setSeenData(dataVersion);
+    setAccountId(null);
   }
   const value = useMemo(() => ({ accountId, setAccountId, period, setPeriod }), [accountId, period]);
   return <FiltersContext.Provider value={value}>{children}</FiltersContext.Provider>;

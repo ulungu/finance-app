@@ -7,8 +7,11 @@ import { t } from '@/i18n';
 import { useSync } from '@/state/SyncProvider';
 import { useTheme } from '@/theme';
 
-/** Title, hint and the ways to sign in to the cloud (Google or e-mail). Shared by the side menu and «Данные». */
-export function CloudSignInForm({ fieldColor }: { fieldColor: string }) {
+/**
+ * Title, hint and the ways to sign in to the cloud (Google or e-mail). Shared by the side menu and «Данные».
+ * Inside a dialog with its own title pass `hint`: it replaces the title and the usual hint.
+ */
+export function CloudSignInForm({ fieldColor, hint, onSignedIn }: { fieldColor: string; hint?: string; onSignedIn?: () => void }) {
   const theme = useTheme();
   const sync = useSync();
   const [emailOpen, setEmailOpen] = useState(false);
@@ -21,7 +24,7 @@ export function CloudSignInForm({ fieldColor }: { fieldColor: string }) {
     setBusy(true);
     setNote(null);
     try {
-      await action();
+      if (await action()) onSignedIn?.();
     } catch (e) {
       setNote(e instanceof Error ? e.message : String(e));
     } finally {
@@ -42,8 +45,8 @@ export function CloudSignInForm({ fieldColor }: { fieldColor: string }) {
   return (
     <View style={{ gap: 10 }}>
       <View>
-        <ThemedText style={{ fontSize: 15, fontWeight: '600' }}>{t.menu.cloud}</ThemedText>
-        <ThemedText style={{ fontSize: 13, color: note ? theme.colors.expense : theme.colors.textMuted }}>{note ?? t.menu.cloudHint}</ThemedText>
+        {hint ? null : <ThemedText style={{ fontSize: 15, fontWeight: '600' }}>{t.menu.cloud}</ThemedText>}
+        <ThemedText style={{ fontSize: 13, color: note ? theme.colors.expense : theme.colors.textMuted }}>{note ?? hint ?? t.menu.cloudHint}</ThemedText>
       </View>
       <Button title={t.menu.cloudGoogle} disabled={busy} onPress={() => void run(sync.signInWithGoogle)} />
       {emailOpen ? (
@@ -63,6 +66,7 @@ export function CloudSignInForm({ fieldColor }: { fieldColor: string }) {
                   void run(async () => {
                     const u = await sync.signUpWithEmail(email, password);
                     if (!u) setNote(t.menu.checkMail);
+                    return u;
                   })
                 }
               />

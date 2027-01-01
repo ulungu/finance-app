@@ -2,10 +2,11 @@
  * Local side of the Supabase sync: the outbox filled by triggers (drizzle/0002_sync.sql),
  * sync bookkeeping in `sync_state`, and writing cloud rows with "newer edit wins".
  */
-import { and, count, eq, getTableColumns, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, count, eq, getTableColumns, inArray, ne, sql, type SQL } from 'drizzle-orm';
 
 import { db } from '@/db/client';
 import { accounts, budgets, categories, debts, settings, syncOutbox, syncState, transactions } from '@/db/schema';
+import { seedIfEmpty } from '@/db/seed';
 import {
   SOFT_DELETE_TABLES,
   SYNC_TABLES,
@@ -33,6 +34,8 @@ export interface OutboxEntry {
 export interface SyncStateMap {
   /** Supabase user the local data is linked to; absent until the first sync of that user finished. */
   linkedUserId: string;
+  /** Signed out with «Оставить»: the account whose data is still on this phone. */
+  ownerUserId: string;
   /** server_time returned by the last successful pull. */
   lastPullAt: string;
   /** Finish time of the last successful sync on this phone. */
@@ -213,6 +216,12 @@ export const syncRepository = {
     return row?.n ?? 0;
   },
 
+  /** Queued changes the person made (exchange rates are downloaded anew on any device). */
+  async pendingOwnCount(): Promise<number> {
+    const [row] = await db.select({ n: count() }).from(syncOutbox).where(ne(syncOutbox.tbl, 'rates'));
+    return row?.n ?? 0;
+  },
+
   /** Oldest queued changes. */
   async outboxBatch(limit: number): Promise<OutboxEntry[]> {
     const rows = await db.select().from(syncOutbox).orderBy(syncOutbox.version).limit(limit);
@@ -251,10 +260,6 @@ export const syncRepository = {
     });
   },
 
-  clearOutbox(): void {
-    db.delete(syncOutbox).run();
-  },
-
   /** True when the user entered anything on this phone (starter categories and settings do not count). */
   async hasUserData(): Promise<boolean> {
     for (const t of [accounts, transactions, debts, budgets]) {
@@ -272,15 +277,23 @@ export const syncRepository = {
     db.transaction((tx) => applyInTx(tx, changes));
   },
 
-  /** Removes all local data before taking the cloud copy (device-bound settings and sync state stay). */
-  replaceWithCloud(changes: CloudChanges): void {
+  /**
+   * Removes all local data before taking the cloud copy, with the synced settings: regular payments and interest
+   * belong to the account too. Device-bound settings (PIN), sync state and, with `keepTheme`, the theme stay.
+   */
+  replaceWithCloud(changes: CloudChanges, { keepTheme = false }: { keepTheme?: boolean } = {}): void {
     db.transaction((tx) => {
       for (const name of SOFT_DELETE_TABLES) tx.delete(SYNC_TABLES[name]).run();
       tx.delete(SYNC_TABLES.rates).run();
+      const gone = SYNCED_SETTINGS.filter((k) => !(keepTheme && k === 'theme'));
+      tx.delete(settings).where(inArray(settings.key, gone)).run();
       tx.delete(syncOutbox).run();
       applyInTx(tx, changes);
     });
   },
+
+  /** Starter categories for an account with none. */
+  seedIfEmpty: () => seedIfEmpty(db),
 
   /** Gives every row the same fresh updated_at, so it beats rows marked deleted in the cloud at an earlier time. */
   touchAll(at: string): void {

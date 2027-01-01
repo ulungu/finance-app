@@ -10,6 +10,7 @@
 import { File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 
+import { decideLink } from '@/domain/accountSwitch';
 import { backupRepository } from '@/repositories/backup';
 import { syncRepository, type CloudChanges, type OutboxEntry } from '@/repositories/sync';
 import { requireSupabase } from '@/services/supabase/client';
@@ -32,12 +33,24 @@ export type LinkMode =
 export interface LinkInfo {
   cloudHasData: boolean;
   phoneHasData: boolean;
-  /** What to do without asking, or null when both sides have data and the person must choose. */
+  /** The data on this device was entered under another account. */
+  foreign: boolean;
+  /** What to do without asking, or null when the person must choose (see domain/accountSwitch). */
   suggested: LinkMode | null;
 }
 
+/** Sign-out or a change of account would lose changes that are not in the cloud. */
+export class UnsentChangesError extends Error {
+  constructor(public readonly count: number) {
+    super(`${count} unsent changes`);
+  }
+}
+
 export type SyncOutcome =
-  { kind: 'done'; pushed: number; pulled: number; at: string } | { kind: 'needsLink' } | { kind: 'signedOut' };
+  /** `switched`: the device held another account's data before. */
+  | { kind: 'done'; pushed: number; pulled: number; at: string; switched?: boolean }
+  | { kind: 'needsLink'; info: LinkInfo }
+  | { kind: 'signedOut' };
 
 async function rpc<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await requireSupabase().rpc(fn, args);
@@ -58,10 +71,18 @@ async function pushRows(table: SyncTableName, rows: CloudRow[]): Promise<void> {
   }
 }
 
-/** Sends queued changes. Returns the number of rows sent. */
-async function pushOutbox(): Promise<number> {
+/** The session changed to another account in the middle of a sync: nothing more may go up or come down. */
+class AccountChangedError extends Error {}
+
+async function assertUser(uid: string): Promise<void> {
+  if ((await signedInUserId()) !== uid) throw new AccountChangedError('The account has changed');
+}
+
+/** Sends queued changes of the account `uid`. Returns the number of rows sent. */
+async function pushOutbox(uid: string): Promise<number> {
   let sent = 0;
   for (;;) {
+    await assertUser(uid);
     const batch = await syncRepository.outboxBatch(PUSH_BATCH);
     if (!batch.length) return sent;
 
@@ -85,10 +106,11 @@ async function pushOutbox(): Promise<number> {
 }
 
 /** Sends every row (first link). */
-async function pushEverything(): Promise<number> {
+async function pushEverything(uid: string): Promise<number> {
   let sent = 0;
   for (const table of SYNC_TABLE_NAMES) {
     const rows = await syncRepository.allRows(table);
+    await assertUser(uid);
     await pushRows(
       table,
       rows.map((r) => toCloud(table, r)),
@@ -116,10 +138,11 @@ async function fetchChanges(since: string | null): Promise<PullResult> {
   return { serverTime: String(data.server_time), changes, count };
 }
 
-async function pull(full: boolean): Promise<number> {
+async function pull(uid: string, full: boolean): Promise<number> {
   const last = full ? undefined : await syncRepository.getState('lastPullAt');
   const since = last ? new Date(new Date(last).getTime() - PULL_OVERLAP_MS).toISOString() : null;
   const { serverTime, changes, count } = await fetchChanges(since);
+  await assertUser(uid);
   syncRepository.applyCloud(changes);
   await syncRepository.setState('lastPullAt', serverTime);
   syncRepository.mergeDuplicateCategories();
@@ -140,7 +163,121 @@ async function cloudHasRows(tables: string[]): Promise<boolean> {
 /** Live rows in the cloud tables that hold the person's own entries (categories do not count). */
 const cloudHasData = () => cloudHasRows(['accounts', 'transactions', 'debts', 'budgets']);
 
+/** The account whose data is on this device, if known. */
+async function dataOwner(): Promise<string | undefined> {
+  return (await syncRepository.getState('linkedUserId')) ?? (await syncRepository.getState('ownerUserId'));
+}
+
+/** Looks at both sides before the first sync of this account on this device. */
+async function inspectLink(uid: string): Promise<LinkInfo> {
+  const ownerId = await dataOwner();
+  const [cloud, cloudCategories, phone, unsent] = await Promise.all([
+    cloudHasData(),
+    cloudHasRows(['categories']),
+    syncRepository.hasUserData(),
+    syncRepository.pendingOwnCount(),
+  ]);
+  const owner = !ownerId ? 'unknown' : ownerId === uid ? 'same' : 'other';
+  const suggested = decideLink({
+    web: Platform.OS === 'web',
+    owner,
+    unsent: unsent > 0,
+    cloudHasData: cloud,
+    cloudHasCategories: cloudCategories,
+    deviceHasData: phone,
+  });
+  return { cloudHasData: cloud, phoneHasData: phone, foreign: owner === 'other', suggested };
+}
+
+/**
+ * Another account signed in over a linked one («Сменить почту»), and everything of the old one is in its cloud:
+ * its data can be replaced without asking.
+ */
+async function isCleanSwitch(uid: string): Promise<boolean> {
+  const linked = await syncRepository.getState('linkedUserId');
+  if (!linked || linked === uid || (await syncRepository.getState('replaceCloudPending'))) return false;
+  return (await syncRepository.pendingOwnCount()) === 0;
+}
+
+/** First sync of the account on this device. `clean`: see isCleanSwitch; null = a change was made meanwhile. */
+async function linkAs(uid: string, mode: LinkMode, clean = false): Promise<SyncOutcome | null> {
+  const owner = await dataOwner();
+  let pushed = 0;
+  let pulled = 0;
+  if (mode === 'cloud') {
+    const { serverTime, changes, count } = await fetchChanges(null);
+    await assertUser(uid);
+    if (clean && !(await isCleanSwitch(uid))) return null;
+    if (!clean && Platform.OS !== 'web') {
+      const current = await backupRepository.loadSnapshot();
+      const file = new File(Paths.document, `before-cloud-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
+      file.write(JSON.stringify(current));
+    }
+    syncRepository.replaceWithCloud(changes, { keepTheme: Platform.OS !== 'web' });
+    await syncRepository.setState('lastPullAt', serverTime);
+    // A new account with an empty cloud starts with the starter categories.
+    await syncRepository.seedIfEmpty();
+    syncRepository.mergeDuplicateCategories();
+    pulled = count;
+  } else {
+    // Everything goes up, so the queue is done with, but only after it has gone: an empty queue means «all sent»,
+    // and another account's sent data may be replaced without asking. Rows edited meanwhile stay queued.
+    const queued = await syncRepository.outboxBatch(Number.MAX_SAFE_INTEGER);
+    if (mode === 'phone') {
+      const deletedAt = new Date(Date.now() - 1).toISOString();
+      await rpc('sync_mark_all_deleted', { deleted_at: deletedAt });
+      syncRepository.touchAll(new Date().toISOString());
+    }
+    pushed = await pushEverything(uid);
+    syncRepository.ack(queued);
+    pulled = await pull(uid, true);
+  }
+
+  const at = new Date().toISOString();
+  await syncRepository.clearStateKey('replaceCloudPending');
+  await syncRepository.setState('linkedUserId', uid);
+  await syncRepository.clearStateKey('ownerUserId');
+  await syncRepository.setState('lastSyncAt', at);
+  return { kind: 'done', pushed, pulled, at, switched: Boolean(owner) && owner !== uid };
+}
+
+/** Syncs; on the first sync of an account links by itself where nobody's data can suffer, otherwise asks. */
+async function syncOnce(): Promise<SyncOutcome> {
+  const uid = await signedInUserId();
+  if (!uid) return { kind: 'signedOut' };
+  if ((await syncRepository.getState('linkedUserId')) !== uid) {
+    const switched = (await isCleanSwitch(uid)) ? await linkAs(uid, 'cloud', true) : null;
+    if (switched) return switched;
+    const info = await inspectLink(uid);
+    return (info.suggested && (await linkAs(uid, info.suggested))) || { kind: 'needsLink', info };
+  }
+  if (await syncRepository.getState('replaceCloudPending')) {
+    const replaced = await linkAs(uid, 'phone');
+    if (replaced) return replaced;
+  }
+  const pushed = await pushOutbox(uid);
+  const pulled = await pull(uid, false);
+  const at = new Date().toISOString();
+  await syncRepository.setState('lastSyncAt', at);
+  return { kind: 'done', pushed, pulled, at };
+}
+
 let running: Promise<SyncOutcome> | null = null;
+
+function start(action: () => Promise<SyncOutcome>): Promise<SyncOutcome> {
+  const mine = (async () => {
+    try {
+      return await action();
+    } catch (e) {
+      // Another account signed in while this sync ran: start over for it.
+      if (e instanceof AccountChangedError) return await syncOnce();
+      throw e;
+    } finally {
+      running = null;
+    }
+  })();
+  return (running = mine);
+}
 
 export const syncService = {
   /** Whether the data on this phone is already linked to the signed-in account. */
@@ -149,92 +286,55 @@ export const syncService = {
     return uid !== null && (await syncRepository.getState('linkedUserId')) === uid;
   },
 
-  /** Looks at both sides before the first sync of this account on this phone. */
-  async inspectLink(): Promise<LinkInfo> {
-    const [cloud, cloudCategories, phone] = await Promise.all([
-      cloudHasData(),
-      cloudHasRows(['categories']),
-      syncRepository.hasUserData(),
-    ]);
-    // Only starter categories on the phone: take the cloud copy (even if the cloud has only categories)
-    // so they do not appear twice. The web version is a window onto the cloud: it always takes the cloud copy.
-    let suggested: LinkMode | null;
-    if (cloud && phone && Platform.OS !== 'web') suggested = null;
-    else if (cloud || (cloudCategories && (!phone || Platform.OS === 'web'))) suggested = 'cloud';
-    else suggested = 'merge';
-    return { cloudHasData: cloud, phoneHasData: phone, suggested };
+  /** First sync of the signed-in account with the person's choice. */
+  async link(mode: LinkMode): Promise<SyncOutcome> {
+    await running?.catch(() => undefined);
+    return start(async () => {
+      const uid = await signedInUserId();
+      if (!uid) return { kind: 'signedOut' };
+      return (await linkAs(uid, mode)) ?? syncOnce();
+    });
   },
 
-  /** First sync of the signed-in account on this phone. */
-  async link(mode: LinkMode): Promise<SyncOutcome> {
-    const uid = await signedInUserId();
-    if (!uid) return { kind: 'signedOut' };
-
-    let pushed = 0;
-    let pulled = 0;
-    if (mode === 'cloud') {
-      if (Platform.OS !== 'web') {
-        const current = await backupRepository.loadSnapshot();
-        const file = new File(Paths.document, `before-cloud-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
-        file.write(JSON.stringify(current));
-      }
-      const { serverTime, changes, count } = await fetchChanges(null);
-      syncRepository.replaceWithCloud(changes);
-      await syncRepository.setState('lastPullAt', serverTime);
-      syncRepository.mergeDuplicateCategories();
-      pulled = count;
-    } else {
-      // Rows edited from here on are queued again by the triggers, so nothing is lost.
-      syncRepository.clearOutbox();
-      if (mode === 'phone') {
-        const deletedAt = new Date(Date.now() - 1).toISOString();
-        await rpc('sync_mark_all_deleted', { deleted_at: deletedAt });
-        syncRepository.touchAll(new Date().toISOString());
-      }
-      pushed = await pushEverything();
-      pulled = await pull(true);
+  /** Makes sure everything on this device is in the cloud; throws UnsentChangesError when it is not. */
+  async flush(): Promise<void> {
+    if (!(await syncService.isLinked())) {
+      if (await syncRepository.hasUserData()) throw new UnsentChangesError(await syncRepository.pendingOwnCount());
+      return;
     }
-
-    const at = new Date().toISOString();
-    await syncRepository.clearStateKey('replaceCloudPending');
-    await syncRepository.setState('linkedUserId', uid);
-    await syncRepository.setState('lastSyncAt', at);
-    return { kind: 'done', pushed, pulled, at };
+    // A pull may queue changes of its own (merged categories), so one pass is not always enough.
+    for (let i = 0; i < 4; i++) {
+      const left = await syncRepository.pendingOwnCount();
+      if (left === 0 && !(await syncRepository.getState('replaceCloudPending'))) return;
+      const ok = await syncService.syncNow().then(() => true, () => false);
+      if (!ok || i === 3) throw new UnsentChangesError(left);
+    }
   },
 
   /** Push, then pull. Concurrent calls share one run. Throws on network or server errors. */
-  syncNow(): Promise<SyncOutcome> {
-    running ??= (async (): Promise<SyncOutcome> => {
-      try {
-        const uid = await signedInUserId();
-        if (!uid) return { kind: 'signedOut' };
-        if ((await syncRepository.getState('linkedUserId')) !== uid) return { kind: 'needsLink' };
-        if (await syncRepository.getState('replaceCloudPending')) return await syncService.link('phone');
-        const pushed = await pushOutbox();
-        const pulled = await pull(false);
-        const at = new Date().toISOString();
-        await syncRepository.setState('lastSyncAt', at);
-        return { kind: 'done', pushed, pulled, at };
-      } finally {
-        running = null;
-      }
-    })();
-    return running;
-  },
+  syncNow: (): Promise<SyncOutcome> => running ?? start(syncOnce),
 
   /** Called after a restore from the backup: the cloud will be replaced by the restored data on the next sync. */
   async markRestored(): Promise<void> {
     await syncRepository.setState('replaceCloudPending', '1');
   },
 
-  /** Forgets the link (on sign-out). Local data and queued changes stay on the phone. */
+  /** Sign-out with «Оставить»: data and queued changes stay, with a note whose they are. */
   async unlink(): Promise<void> {
+    // A restored copy that has not replaced the cloud yet: the next sign-in must ask, not merge.
+    const restored = await syncRepository.getState('replaceCloudPending');
+    const owner = restored ? undefined : await dataOwner();
     await syncRepository.clearState();
+    if (owner) await syncRepository.setState('ownerUserId', owner);
   },
 
-  /** Web sign-out: the browser keeps no copy of the finances (the computer may be shared). */
-  forgetLocalData(): void {
-    syncRepository.replaceWithCloud({});
+  /** Sign-out with «Стереть» (always on the web, the computer may be shared): as after the installation. */
+  async eraseLocalData(): Promise<void> {
+    const web = Platform.OS === 'web';
+    syncRepository.replaceWithCloud({}, { keepTheme: !web });
+    await syncRepository.clearState();
+    // Web: the page reloads and seeds on start.
+    if (!web) await syncRepository.seedIfEmpty();
   },
 
   pendingCount: () => syncRepository.pendingCount(),

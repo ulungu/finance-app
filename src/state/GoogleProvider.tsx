@@ -12,6 +12,8 @@ interface GoogleContextValue {
   busy: boolean;
   signIn: () => Promise<GoogleUser | null>;
   signOut: () => Promise<void>;
+  /** Signs out and forgets the sheet: the data on this device changes its owner. */
+  disconnect: () => Promise<void>;
   /** Runs an action that touches the sheet, keeps `busy` and `lastBackupAt` up to date. */
   run: <T>(action: () => Promise<T>) => Promise<T>;
 }
@@ -53,6 +55,14 @@ export function GoogleProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, []);
 
+  const disconnect = useCallback(async () => {
+    await googleAuth.signOut().catch(() => undefined);
+    setUser(null);
+    await settingsRepository.set('backupSpreadsheetId', null);
+    await settingsRepository.set('lastBackupAt', null);
+    setLastBackupAt(null);
+  }, []);
+
   const run = useCallback(
     async <T,>(action: () => Promise<T>) => {
       setBusy(true);
@@ -67,8 +77,8 @@ export function GoogleProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ available, user, lastBackupAt, busy, signIn, signOut, run }),
-    [available, user, lastBackupAt, busy, signIn, signOut, run],
+    () => ({ available, user, lastBackupAt, busy, signIn, signOut, disconnect, run }),
+    [available, user, lastBackupAt, busy, signIn, signOut, disconnect, run],
   );
   return <GoogleContext.Provider value={value}>{children}</GoogleContext.Provider>;
 }
