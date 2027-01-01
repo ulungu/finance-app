@@ -5,7 +5,7 @@
  * Ids are derived from 1Money's own ids, so importing the same (or a newer) file again recognises its rows.
  */
 import type { CurrencyCode } from './currency';
-import { findProblems, movements, type ImportData, type ImportOperation, type ProblemOperation } from './import1money';
+import { findProblems, movements, type ImportData, type ImportOperation, type ProblemOperation, type ProblemReason } from './import1money';
 import type { Minor } from './money';
 import type { AccountType, CategoryKind, TransactionType } from './types';
 
@@ -79,7 +79,17 @@ export interface ExistingData {
  * What the person decided about a problem operation: leave it out, or the missing parts
  * (`{ categoryId }`, `{ type: 'transfer' }`, `{ adjustment: true }`, …). Ids are 1Money ids from the file.
  */
-export type Resolution = 'skip' | Partial<Omit<ImportOperation, 'sourceId'>>;
+export type Resolution =
+  | 'skip'
+  | (Partial<Omit<ImportOperation, 'sourceId'>> & {
+      /** A planned operation is imported only when the person says so. */
+      confirmed?: boolean;
+    });
+export type Resolutions = Record<string, Resolution>;
+
+/** Category id for a resolution: «Из 1Money» is created for the operations that have no better place. */
+export const NEW_CATEGORY: Record<CategoryKind, string> = { expense: '1', income: '2' };
+const NEW_CATEGORY_NAME = 'Из 1Money';
 
 export interface ImportOptions {
   mode: ImportMode;
@@ -87,7 +97,7 @@ export interface ImportOptions {
   currencies: Record<string, CurrencyCode>;
   mainCurrency: CurrencyCode;
   /** By sourceId of the problem. Problems without a decision are not imported. */
-  resolutions?: Record<string, Resolution>;
+  resolutions?: Resolutions;
   /** sourceIds of operations to write although the app seems to have them already. */
   keepDuplicates?: ReadonlySet<string>;
 }
@@ -122,7 +132,10 @@ export interface ImportPlan {
   remove: { accounts: string[]; categories: string[]; transactions: string[]; budgets: string[] };
   summary: {
     accounts: AccountResult[];
-    newCategories: number;
+    /** Categories and subcategories of the file, «Из 1Money» included. */
+    categories: number;
+    /** 1Money ids of the categories the app does not have yet. */
+    newCategories: string[];
     added: { expense: number; income: number; transfer: number; adjustment: number };
     /** Written by an earlier import of 1Money (or deleted in the app since). */
     alreadyImported: number;
@@ -172,46 +185,85 @@ function balances(accounts: AccountRow[], transactions: TransactionRow[]): Map<s
 const dayKey = (t: Pick<TransactionRow, 'type' | 'date' | 'accountId' | 'toAccountId' | 'amount' | 'accountAmount'>) =>
   [t.type, t.date, t.accountId, t.toAccountId ?? '', t.accountAmount ?? t.amount].join('|');
 
-/** Operations of the file plus the problems the person completed; the rest of the problems stay unresolved. */
-function withResolutions(data: ImportData, resolutions: Record<string, Resolution>) {
+/** A problem operation with the person's decision applied. */
+function decided(p: ProblemOperation, decision: Exclude<Resolution, 'skip'>): ProblemOperation['known'] {
+  const { confirmed: _confirmed, ...parts } = decision;
+  const op = { ...p.known, ...parts };
+  if (op.type === 'transfer') {
+    op.categoryId = null;
+    op.toAmount ??= op.amount;
+    op.adjustment = false;
+  } else {
+    op.toAccountId = null;
+    op.toAmount = null;
+    if (op.adjustment) op.categoryId = null;
+  }
+  return op;
+}
+
+/**
+ * The problem operations as they stand after the person's decisions: what is known now and what is still
+ * missing. An operation without reasons is ready (or skipped).
+ */
+export function reviewProblems(data: ImportData, resolutions: Resolutions): { problem: ProblemOperation; skipped: boolean; known: ProblemOperation['known']; reasons: ProblemReason[] }[] {
   const accountIds = new Set(data.accounts.map((a) => a.sourceId));
   const kindOf = new Map(data.categories.map((c) => [c.sourceId, c.kind]));
+  for (const kind of ['expense', 'income'] as const) kindOf.set(NEW_CATEGORY[kind], kind);
+  return data.problems.map((problem) => {
+    const decision = resolutions[problem.sourceId];
+    if (decision === 'skip') return { problem, skipped: true, known: problem.known, reasons: [] };
+    if (!decision) return { problem, skipped: false, known: problem.known, reasons: problem.reasons };
+    const known = decided(problem, decision);
+    const wasAccount = problem.reasons.includes('account_as_category');
+    const reasons = findProblems(known, accountIds, kindOf).map((x) => (x === 'no_category' && wasAccount ? 'account_as_category' : x));
+    if (problem.reasons.includes('scheduled') && !decision.confirmed) reasons.push('scheduled');
+    return { problem, skipped: false, known, reasons };
+  });
+}
+
+/** Operations of the file plus the problems the person completed; the rest of the problems stay unresolved. */
+export function resolvedOperations(data: ImportData, resolutions: Resolutions): { operations: ImportOperation[]; unresolved: ProblemOperation[] } {
   const operations = [...data.operations];
   const unresolved: ProblemOperation[] = [];
-  for (const p of data.problems) {
-    const decision = resolutions[p.sourceId];
-    if (!decision || decision === 'skip') {
-      unresolved.push(p);
+  for (const { problem, skipped, known, reasons } of reviewProblems(data, resolutions)) {
+    if (skipped || reasons.length) {
+      unresolved.push(skipped ? problem : { ...problem, reasons, known });
       continue;
     }
-    const op = { ...p.known, ...decision };
-    if (op.type === 'transfer') {
-      op.categoryId = null;
-      op.toAmount ??= op.amount;
-      op.adjustment = false;
-    } else {
-      op.toAccountId = null;
-      op.toAmount = null;
-      if (op.adjustment) op.categoryId = null;
-    }
-    const reasons = findProblems(op, accountIds, kindOf);
-    if (reasons.length) {
-      unresolved.push({ ...p, reasons, known: op });
-      continue;
-    }
-    const time = op.time ?? '12:00';
+    const decision = resolutions[problem.sourceId] as Exclude<Resolution, 'skip'>;
+    const time = known.time ?? '12:00';
     // A date typed by the person wins over the moment stored in the file.
-    const at = decision.date || !op.at ? new Date(`${op.date}T${time}:00`).toISOString() : op.at;
-    operations.push({ ...op, time, at, sourceId: p.sourceId } as ImportOperation);
+    const at = decision.date || !known.at ? new Date(`${known.date}T${time}:00`).toISOString() : known.at;
+    operations.push({ ...known, time, at, sourceId: problem.sourceId } as ImportOperation);
   }
   return { operations, unresolved };
 }
 
-export function planImport(data: ImportData, existing: ExistingData, options: ImportOptions): ImportPlan {
+/** Adds «Из 1Money» to the file's categories when a decision needs it. */
+function withNewCategories(data: ImportData, operations: ImportOperation[]): ImportData {
+  const used = (['expense', 'income'] as const).filter((kind) => operations.some((o) => o.categoryId === NEW_CATEGORY[kind]));
+  if (!used.length) return data;
+  const added = used.map((kind) => ({
+    sourceId: NEW_CATEGORY[kind], kind, name: NEW_CATEGORY_NAME, currencyCode: '', color: '#5A6872', icon: 'tag',
+    parentId: null, archived: false, order: Number.MAX_SAFE_INTEGER,
+  }));
+  return { ...data, categories: [...data.categories, ...added] };
+}
+
+/** The file without the problem operations that an earlier import already brought in with the person's decision. */
+export function withoutImportedProblems(data: ImportData, existing: ExistingData): ImportData {
+  const known = new Set(existing.transactions.map((t) => t.id));
+  const problems = data.problems.filter((p) => !known.has(importId('operation', p.sourceId)));
+  return problems.length === data.problems.length ? data : { ...data, problems };
+}
+
+export function planImport(source: ImportData, existing: ExistingData, options: ImportOptions): ImportPlan {
+  const file = options.mode === 'merge' ? withoutImportedProblems(source, existing) : source;
+  const { operations, unresolved } = resolvedOperations(file, options.resolutions ?? {});
+  const data = withNewCategories(file, operations);
   const missing = missingCurrencies(data, options.currencies);
   if (missing.length) throw new Error(`No currency chosen for 1Money codes: ${missing.join(', ')}`);
   const replace = options.mode === 'replace';
-  const { operations, unresolved } = withResolutions(data, options.resolutions ?? {});
 
   // Accounts: the same one is recognised by an earlier import, then by name and currency.
   const liveAccounts = existing.accounts.filter((a) => !a.deleted);
@@ -270,7 +322,7 @@ export function planImport(data: ImportData, existing: ExistingData, options: Im
   const duplicates: Duplicate[] = [];
   const added = { expense: 0, income: 0, transfer: 0, adjustment: 0 };
   const moved = new Map<string, Minor>();
-  let alreadyImported = 0;
+  let alreadyImported = source.problems.length - file.problems.length;
   const candidates: { op: ImportOperation; row: TransactionRow }[] = [];
   for (const op of operations) {
     const id = importId('operation', op.sourceId);
@@ -444,7 +496,8 @@ export function planImport(data: ImportData, existing: ExistingData, options: Im
     remove,
     summary: {
       accounts: results,
-      newCategories: data.categories.length - categoryMatch.size,
+      categories: data.categories.length,
+      newCategories: data.categories.filter((c) => !categoryMatch.has(c.sourceId)).map((c) => c.sourceId),
       added,
       alreadyImported,
       duplicates,

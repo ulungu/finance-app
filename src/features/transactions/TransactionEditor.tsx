@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { anchorOf, Button, SegmentedControl, DatePickerSheet, EmptyState, Keypad, PickerSheet, lineIcon, SheetGrabber, ThemedText, type Anchor, type PickerItem } from '@/components';
 import { evaluate, exprFromAmount, hasOperator, pressKey, type CalcKey } from '@/domain/calculator';
-import { CURRENCY_INFO } from '@/domain/currency';
+import { CURRENCY_INFO, type CurrencyCode } from '@/domain/currency';
 import { formatMoney, formatNumber, formatTyped, parseAmount, toMajor, toMinor, type Minor } from '@/domain/money';
 import { humanDate, toIsoDate } from '@/domain/period';
 import { crossRate } from '@/domain/rates';
@@ -33,7 +33,35 @@ export const ERROR_TEXT: Record<DraftError, string> = {
   rate: tt.rateRequired,
 };
 
+interface FixedItem {
+  id: string;
+  name: string;
+  icon: string;
+  color: string;
+}
+
+/**
+ * An operation that is not in the database, with everything but the amount and the note already decided
+ * (import from 1Money): the account, category, type and date are shown with a lock and cannot be changed.
+ */
+export interface FixedOperation {
+  type: EntryType;
+  date: string;
+  /** Entered before, when the person comes back to change it. */
+  amount: Minor | null;
+  note: string | null;
+  account: FixedItem & { currency: CurrencyCode };
+  toAccount: (FixedItem & { currency: CurrencyCode }) | null;
+  category: FixedItem | null;
+  /** Shown in the category grid of the web window. */
+  categories: FixedItem[];
+  onSave: (v: { amount: Minor; toAmount: Minor | null; note: string | null }) => void;
+  /** «Не переносить». */
+  onSkip: () => void;
+}
+
 export interface TransactionEditorProps {
+  fixed?: FixedOperation;
   /** Existing operation id to edit, or undefined for a new one. */
   id?: string;
   initialType?: EntryType;
@@ -54,7 +82,7 @@ const TYPE_TABS = ['expense', 'income', 'transfer'] as const;
 
 type Picker = 'account' | 'toAccount' | 'category' | 'date' | null;
 
-export function TransactionEditor({ id, initialType = 'expense', initialCategoryId, initialAccountId, inline = false, onSaved, onClose, copyFromId, webModal = false }: TransactionEditorProps) {
+export function TransactionEditor({ id, initialType = 'expense', initialCategoryId, initialAccountId, inline = false, onSaved, onClose, copyFromId, webModal = false, fixed }: TransactionEditorProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const rates = useRates();
@@ -78,14 +106,14 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
 
   // "chosen*" hold what the user picked (or null). Effective values below fall back to sensible defaults,
   // derived during render instead of being written back from effects.
-  const [type, setType] = useState<EntryType>(initialType);
+  const [type, setType] = useState<EntryType>(fixed?.type ?? initialType);
   const [chosenAccountId, setAccountId] = useState<string | null>(initialAccountId ?? null);
   const [chosenToAccountId, setToAccountId] = useState<string | null>(null);
   const [chosenCategoryId, setCategoryId] = useState<string | null>(initialCategoryId ?? null);
   const [chosenSubcategoryId, setSubcategoryId] = useState<string | null>(null);
-  const [expr, setExpr] = useState('');
-  const [note, setNote] = useState('');
-  const [date, setDate] = useState(() => toIsoDate(new Date()));
+  const [expr, setExpr] = useState(() => (fixed?.amount ? exprFromAmount(toMajor(fixed.amount)) : ''));
+  const [note, setNote] = useState(fixed?.note ?? '');
+  const [date, setDate] = useState(() => fixed?.date ?? toIsoDate(new Date()));
   /** Rate typed by hand; null means "use the official rate". */
   const [typedRate, setRateText] = useState<string | null>(null);
   /** Credited amount typed by hand, valid only for the amount it was typed for. */
@@ -110,6 +138,7 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
       ? Math.max(0, keyboardHeight + insets.bottom + 8 - (formHeight - noteBottom))
       : 0;
   const openPicker = (p: Exclude<Picker, null>) => (e?: GestureResponderEvent) => {
+    if (fixed) return;
     setAnchor(anchorOf(e));
     setPicker(p);
   };
@@ -170,9 +199,9 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
     () => (accounts ?? []).filter((a) => !a.archived || a.id === accountId || a.id === toAccountId),
     [accounts, accountId, toAccountId],
   );
-  const account = activeAccounts.find((a) => a.id === accountId) ?? null;
-  const toAccount = activeAccounts.find((a) => a.id === toAccountId) ?? null;
-  const category = categories?.find((c) => c.id === categoryId) ?? null;
+  const account = fixed ? { ...fixed.account, balance: null } : (activeAccounts.find((a) => a.id === accountId) ?? null);
+  const toAccount = fixed ? fixed.toAccount && { ...fixed.toAccount, balance: null } : (activeAccounts.find((a) => a.id === toAccountId) ?? null);
+  const category = fixed ? fixed.category : (categories?.find((c) => c.id === categoryId) ?? null);
 
   const amountMajor = evaluate(expr) ?? 0;
   const amountMinor = toMinor(amountMajor);
@@ -191,10 +220,10 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
   const draft = {
     ...draftBase,
     date,
-    accountId,
-    categoryId: type === 'transfer' ? null : categoryId,
-    subcategoryId: type === 'transfer' ? null : subcategoryId,
-    toAccountId: type === 'transfer' ? toAccountId : null,
+    accountId: fixed ? fixed.account.id : accountId,
+    categoryId: type === 'transfer' ? null : fixed ? (fixed.category?.id ?? null) : categoryId,
+    subcategoryId: type === 'transfer' || fixed ? null : subcategoryId,
+    toAccountId: type === 'transfer' ? (fixed ? (fixed.toAccount?.id ?? null) : toAccountId) : null,
     amountMajor,
     note,
     rate,
@@ -210,6 +239,7 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
   async function save() {
     const { record, error: err } = buildTransaction(draft);
     if (!record) return setError(err ?? 'amount');
+    if (fixed) return fixed.onSave({ amount: record.amount, toAmount: record.toAmount, note: record.note });
     setSaving(true);
     try {
       if (id) await transactionsRepository.update(id, record);
@@ -254,7 +284,7 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
     );
   }
 
-  if (!id && accounts && usable.length === 0) {
+  if (!fixed && !id && accounts && usable.length === 0) {
     return (
       <View style={{ minHeight: 320, backgroundColor: theme.colors.background }}>
         <EmptyState
@@ -301,6 +331,7 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
   const dateLabel = (() => {
     const [y, m, d] = date.split('-').map(Number) as [number, number, number];
     const short = new Date(y, m - 1, d).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }).replace('.', '');
+    if (fixed && y !== new Date().getFullYear()) return `${short} ${y}`;
     const h = humanDate(date);
     return h === 'Сегодня' || h === 'Вчера' ? `${h}, ${short}` : short;
   })();
@@ -367,10 +398,13 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
     </>
   );
 
+  const lock = <MaterialCommunityIcons name="lock-outline" size={15} color={theme.colors.textMuted} accessibilityLabel={tt.locked} />;
+  const closed = { backgroundColor: theme.colors.surface2 } as const;
+
   if (webModal) {
     const tabColor = { expense: theme.colors.expense, income: theme.colors.income, transfer: theme.colors.transfer }[type];
     const symbol = account ? CURRENCY_INFO[account.currency].symbol : '';
-    const visibleCats = (matching && matching.length > 0 ? matching : (categories ?? []).filter((c) => !c.archived));
+    const visibleCats = fixed ? fixed.categories : (matching && matching.length > 0 ? matching : (categories ?? []).filter((c) => !c.archived));
     const field = {
       height: 42,
       borderRadius: 12,
@@ -387,18 +421,18 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
     const accountField = (label: string, acc: typeof account, p: 'account' | 'toAccount', showBalance: boolean) => (
       <View style={{ flex: 1, minWidth: 0 }}>
         <ThemedText style={lab}>{label}</ThemedText>
-        <Pressable onPress={openPicker(p)} accessibilityRole="button" accessibilityLabel={`${label}: ${acc?.name ?? tt.choose}`} style={({ hovered }) => [field, hovered && { borderColor: theme.colors.primary }]}>
+        <Pressable onPress={openPicker(p)} accessibilityRole="button" accessibilityLabel={`${label}: ${acc?.name ?? tt.choose}`} disabled={Boolean(fixed)} style={({ hovered }) => [field, hovered && !fixed && { borderColor: theme.colors.primary }, fixed && closed]}>
           <ThemedText numberOfLines={1} style={{ flex: 1, fontSize: 15 }}>{acc?.name ?? tt.choose}</ThemedText>
-          {showBalance && acc ? <ThemedText style={{ fontSize: 13, color: theme.colors.textMuted, fontVariant: ['tabular-nums'] }}>{mask(formatMoney(acc.balance))}</ThemedText> : null}
+          {fixed ? lock : showBalance && acc && acc.balance != null ? <ThemedText style={{ fontSize: 13, color: theme.colors.textMuted, fontVariant: ['tabular-nums'] }}>{mask(formatMoney(acc.balance))}</ThemedText> : null}
         </Pressable>
       </View>
     );
     const dateField = (
       <View style={{ flex: 1, minWidth: 0 }}>
         <ThemedText style={lab}>Дата</ThemedText>
-        <Pressable onPress={openPicker('date')} accessibilityRole="button" accessibilityLabel={`Дата: ${dateLabel}`} style={({ hovered }) => [field, hovered && { borderColor: theme.colors.primary }]}>
+        <Pressable onPress={openPicker('date')} accessibilityRole="button" accessibilityLabel={`Дата: ${dateLabel}`} disabled={Boolean(fixed)} style={({ hovered }) => [field, hovered && !fixed && { borderColor: theme.colors.primary }, fixed && closed]}>
           <ThemedText numberOfLines={1} style={{ flex: 1, fontSize: 15 }}>{dateLabel}</ThemedText>
-          <MaterialCommunityIcons name="chevron-down" size={18} color={theme.colors.textMuted} />
+          {fixed ? lock : <MaterialCommunityIcons name="chevron-down" size={18} color={theme.colors.textMuted} />}
         </Pressable>
       </View>
     );
@@ -413,7 +447,7 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
             if (!saving) void save();
           }}
           onEscape={() => (catQuery ? setCatQuery('') : onClose?.())}
-          onLetter={type === 'transfer' ? undefined : (ch) => setCatQuery((v) => (v + ch).trimStart())}
+          onLetter={type === 'transfer' || fixed ? undefined : (ch) => setCatQuery((v) => (v + ch).trimStart())}
           onBackspace={() => {
             if (!catQuery) return false;
             setCatQuery((v) => v.slice(0, -1));
@@ -426,8 +460,9 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
             return (
               <Pressable
                 key={v}
+                disabled={Boolean(fixed)}
                 accessibilityRole="tab"
-                accessibilityState={{ selected: on }}
+                accessibilityState={{ selected: on, disabled: Boolean(fixed) }}
                 onPress={() => {
                   setType(v);
                   setError(null);
@@ -435,9 +470,10 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
                   // A focused tab would take Enter for itself instead of saving the operation.
                   focusAmount();
                 }}
-                style={{ paddingVertical: 8, paddingHorizontal: 18, borderRadius: 10, backgroundColor: on ? tabColor : 'transparent' }}
+                style={{ paddingVertical: 8, paddingHorizontal: 18, borderRadius: 10, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: on ? (fixed ? theme.colors.grabber : tabColor) : 'transparent' }}
               >
-                <ThemedText style={{ fontSize: 14, fontWeight: on ? '600' : '400', color: on ? '#FFFFFF' : theme.colors.textMuted }}>{tt.types[v]}</ThemedText>
+                <ThemedText style={{ fontSize: 14, fontWeight: on ? '600' : '400', color: on ? (fixed ? theme.colors.text : '#FFFFFF') : theme.colors.textMuted }}>{tt.types[v]}</ThemedText>
+                {fixed && on ? lock : null}
               </Pressable>
             );
           })}
@@ -502,15 +538,16 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 8 }}>
                 <ThemedText style={{ fontSize: 13, color: theme.colors.textMuted }}>{tt.category}</ThemedText>
                 <ThemedText style={{ fontSize: 12, color: catQuery ? theme.colors.text : theme.colors.textMuted }}>
-                  {catQuery ? (matching && matching.length ? `«${catQuery}»` : `«${catQuery}»: нет такой`) : 'или начните печатать название'}
+                  {fixed ? '' : catQuery ? (matching && matching.length ? `«${catQuery}»` : `«${catQuery}»: нет такой`) : 'или начните печатать название'}
                 </ThemedText>
               </View>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                 {visibleCats.map((c) => {
-                  const on = c.id === categoryId;
+                  const on = c.id === (fixed ? fixed.category?.id : categoryId);
                   return (
                     <Pressable
                       key={c.id}
+                      disabled={Boolean(fixed)}
                       onPress={() => {
                         setCategoryId(c.id);
                         setSubcategoryId(null);
@@ -529,17 +566,18 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
                         paddingHorizontal: 10,
                         borderRadius: 12,
                         borderWidth: on ? 2 : 1,
-                        borderColor: on ? theme.colors.primary : hovered ? theme.colors.grabber : theme.colors.border,
-                        backgroundColor: on ? theme.colors.primarySoft : theme.colors.surface,
+                        borderColor: on ? (fixed ? theme.colors.textMuted : theme.colors.primary) : hovered && !fixed ? theme.colors.grabber : theme.colors.border,
+                        backgroundColor: fixed ? theme.colors.surface2 : on ? theme.colors.primarySoft : theme.colors.surface,
                       })}
                     >
                       <View style={{ width: 10, height: 10, borderRadius: 3, backgroundColor: theme.cat(c.color) }} />
                       <ThemedText numberOfLines={1} style={{ flex: 1, fontSize: 14, fontWeight: on ? '600' : '400' }}>{c.name}</ThemedText>
+                      {fixed && on ? lock : null}
                     </Pressable>
                   );
                 })}
               </View>
-              {subcategories && subcategories.length > 0 && (
+              {!fixed && subcategories && subcategories.length > 0 && (
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
                   {subcategories.map((sc) => {
                     const on = sc.id === subcategoryId;
@@ -592,8 +630,8 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
             </Pressable>
           )}
           <ThemedText style={{ flex: 1, fontSize: 12, color: theme.colors.textMuted }}>Enter сохраняет, Esc закрывает</ThemedText>
-          <Pressable onPress={onClose} accessibilityRole="button" style={({ hovered }) => ({ height: 44, paddingHorizontal: 18, borderRadius: 12, justifyContent: 'center', backgroundColor: hovered ? theme.colors.surface2 : theme.colors.background })}>
-            <ThemedText style={{ fontSize: 15 }}>{t.common.cancel}</ThemedText>
+          <Pressable onPress={fixed ? fixed.onSkip : onClose} accessibilityRole="button" style={({ hovered }) => ({ height: 44, paddingHorizontal: 18, borderRadius: 12, justifyContent: 'center', backgroundColor: hovered ? theme.colors.surface2 : theme.colors.background })}>
+            <ThemedText style={{ fontSize: 15 }}>{fixed ? tt.skipImport : t.common.cancel}</ThemedText>
           </Pressable>
           <Pressable onPress={() => void save()} disabled={saving} accessibilityRole="button" style={({ hovered }) => ({ height: 44, paddingHorizontal: 22, borderRadius: 12, justifyContent: 'center', backgroundColor: theme.colors.primary, opacity: saving ? 0.6 : hovered ? 0.92 : 1 })}>
             <ThemedText style={{ fontSize: 15, fontWeight: '600', color: theme.colors.onPrimary }}>{tt.saveAs[type]}</ThemedText>
@@ -613,7 +651,7 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
         style={{ paddingHorizontal: inline ? 0 : 14, paddingTop: inline ? 0 : 4, gap: 8 }}
       >
         {/* Web has no separate «Перевод» entry, so the type is picked here; picking a category still flips expense/income. */}
-        {web && (
+        {web && !fixed && (
           <View style={{ marginBottom: -12 }}>
             <SegmentedControl<EntryType>
               segments={TYPE_TABS.map((v) => ({ value: v, label: tt.types[v] }))}
@@ -632,6 +670,7 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
             <Pressable
               key={h.picker}
               onPress={openPicker(h.picker)}
+              disabled={Boolean(fixed)}
               accessibilityRole="button"
               style={{
                 flex: 1,
@@ -642,23 +681,24 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
                 paddingHorizontal: 10,
                 minHeight: 52,
                 borderRadius: 16,
-                backgroundColor: inline ? theme.colors.surface : theme.colors.muted,
+                backgroundColor: fixed ? theme.colors.surface2 : inline ? theme.colors.surface : theme.colors.muted,
               }}
             >
               <MaterialCommunityIcons
                 name={lineIcon(h.item?.icon ?? 'help-circle-outline')}
                 size={20}
-                color={h.item ? theme.cat(h.item.color) : theme.colors.textMuted}
+                color={h.item && !fixed ? theme.cat(h.item.color) : theme.colors.textMuted}
               />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <ThemedText style={{ fontSize: 12, color: theme.colors.textMuted }}>{h.label}</ThemedText>
                 <ThemedText numberOfLines={1} style={{ fontSize: 15, fontWeight: '600' }}>{h.item?.name ?? tt.choose}</ThemedText>
               </View>
+              {fixed ? lock : null}
             </Pressable>
           ))}
         </View>
 
-        {type !== 'transfer' && subcategories && subcategories.length > 0 && (
+        {!fixed && type !== 'transfer' && subcategories && subcategories.length > 0 && (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginRight: inline ? 0 : -14 }} contentContainerStyle={{ gap: 6, paddingRight: 14 }}>
             {subcategories.map((s) => {
               const on = s.id === subcategoryId;
@@ -765,10 +805,12 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
           />
           <Pressable
             onPress={openPicker('date')}
+            disabled={Boolean(fixed)}
             accessibilityRole="button"
-            style={{ height: 42, paddingHorizontal: 14, borderRadius: 14, backgroundColor: theme.colors.primarySoft, justifyContent: 'center' }}
+            style={{ height: 42, paddingHorizontal: 14, borderRadius: 14, backgroundColor: fixed ? theme.colors.surface2 : theme.colors.primarySoft, flexDirection: 'row', alignItems: 'center', gap: 6 }}
           >
-            <ThemedText style={{ fontSize: 14, fontWeight: '600', color: theme.colors.primaryInk }}>{dateLabel}</ThemedText>
+            <ThemedText style={{ fontSize: 14, fontWeight: '600', color: fixed ? theme.colors.textMuted : theme.colors.primaryInk }}>{dateLabel}</ThemedText>
+            {fixed ? lock : null}
           </Pressable>
         </View>
 
@@ -800,6 +842,7 @@ export function TransactionEditor({ id, initialType = 'expense', initialCategory
               <MaterialCommunityIcons name="trash-can-outline" size={22} color={theme.colors.expense} />
             </Pressable>
           )}
+          {fixed && <Button title={tt.skipImport} kind="muted" onPress={fixed.onSkip} />}
           <View style={{ flex: 1 }}>
             <Button title={tt.saveAs[type]} onPress={save} disabled={saving} />
           </View>

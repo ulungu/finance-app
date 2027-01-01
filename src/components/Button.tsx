@@ -3,7 +3,7 @@ import { Pressable } from 'react-native';
 import { useTheme } from '@/theme';
 import { ThemedText } from './ThemedText';
 
-type Kind = 'primary' | 'danger' | 'plain' | 'soft';
+type Kind = 'primary' | 'danger' | 'plain' | 'soft' | 'muted';
 
 /** Pill button, 50 high (style Б «Сохранить расход»); `small` = 38 high, for secondary places. */
 export function Button({
@@ -25,12 +25,14 @@ export function Button({
     danger: theme.colors.expenseSoft,
     plain: theme.colors.surface,
     soft: theme.colors.primarySoft,
+    muted: theme.colors.surface2,
   }[kind];
   const fg = {
     primary: theme.colors.onPrimary,
     danger: theme.colors.expense,
     plain: theme.colors.text,
     soft: theme.colors.primaryInk,
+    muted: theme.colors.text,
   }[kind];
   return (
     <Pressable

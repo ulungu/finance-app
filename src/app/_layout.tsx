@@ -86,6 +86,7 @@ function RootStack() {
         <Stack.Screen name="debt/[id]" options={{ title: t.debts.form.title, ...formWindow }} />
         <Stack.Screen name="settings" options={{ title: t.settings.title, ...formWindow }} />
         <Stack.Screen name="data" options={{ title: t.data.title, ...formWindow }} />
+        <Stack.Screen name="import-1money" options={{ title: t.import1m.title, ...formWindow }} />
         <Stack.Screen name="about" options={{ title: t.about.title, ...formWindow }} />
       </Stack>
       <ToastHost />

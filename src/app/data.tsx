@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Linking, Pressable, View } from 'react-native';
 
@@ -164,6 +165,16 @@ function DataScreenBody() {
       <StorageCard />
 
       <CloudSection />
+
+      <Card>
+        <CardHeader title={t.import1m.section} />
+        <ListRow
+          left={<IconBadge icon="file-import-outline" color={theme.colors.primarySoft} iconColor={theme.colors.primary} size={40} />}
+          title={t.import1m.title}
+          subtitle={t.import1m.rowHint}
+          onPress={() => router.push('/import-1money')}
+        />
+      </Card>
 
       <GoogleSection />
 

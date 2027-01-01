@@ -6,6 +6,8 @@ import { ThemedText } from './ThemedText';
 export interface Segment<T extends string> {
   value: T;
   label: string;
+  /** Small number after the label: something waits for the person there. */
+  badge?: number;
 }
 
 /** Sage track with equal tabs; the active one is a light pill (style Б «Счета / Мои финансы / Долги»). */
@@ -41,6 +43,8 @@ export function SegmentedControl<T extends string>({
             onPress={() => onChange(s.value)}
             style={{
               flex: 1,
+              flexDirection: 'row',
+              gap: 8,
               height: 36,
               alignItems: 'center',
               justifyContent: 'center',
@@ -54,6 +58,11 @@ export function SegmentedControl<T extends string>({
             >
               {s.label}
             </ThemedText>
+            {s.badge ? (
+              <View style={{ minWidth: 22, height: 22, paddingHorizontal: 6, borderRadius: 11, backgroundColor: theme.colors.debtSoft, alignItems: 'center', justifyContent: 'center' }}>
+                <ThemedText style={{ fontSize: 13, lineHeight: 18, fontWeight: '600', color: theme.colors.debt }}>{s.badge}</ThemedText>
+              </View>
+            ) : null}
           </Pressable>
         );
       })}

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { budgetMonth, KNOWN_CURRENCIES, parseDecimal, parseSnapshot, type RawDest, type RawOperation, type RawSnapshot } from '../import1money';
-import { importId, missingCurrencies, planImport, type ExistingData, type ImportOptions, type TransactionRow } from '../import1moneyPlan';
+import { importId, missingCurrencies, NEW_CATEGORY, planImport, reviewProblems, type ExistingData, type ImportOptions, type TransactionRow } from '../import1moneyPlan';
 
 // Invented data: never put rows of a real backup here.
 const dest = (id: string, type: number, name: string, rest: Partial<RawDest> = {}): RawDest => ({
@@ -78,11 +78,20 @@ test('unclear operations go to problems and can be completed by the person', () 
   }));
   assert.equal(d.operations.length, 0);
   assert.deepEqual(d.problems.map((p) => p.reasons), [['no_category'], ['unknown_type'], ['bad_date', 'bad_amount', 'no_account'], ['no_category'], ['scheduled']]);
-  const plan = planImport(d, EMPTY, options({ resolutions: { '21': { categoryId: '6' }, '22': 'skip', '23': { accountId: '1' }, '25': {} } }));
+  const plan = planImport(d, EMPTY, options({ resolutions: { '21': { categoryId: '6' }, '22': 'skip', '23': { accountId: '1' }, '25': { confirmed: true } } }));
   assert.deepEqual(plan.transactions.map((t) => t.id), [importId('operation', '21'), importId('operation', '25')]);
   assert.equal(plan.transactions[0]!.categoryId, importId('category', '5'));
   assert.equal(plan.transactions[0]!.subcategoryId, importId('category', '6'));
   assert.deepEqual(plan.summary.unresolved.map((p) => p.sourceId), ['22', '23', '24']);
+});
+
+test('decisions are applied step by step, and «Из 1Money» is created only when it is used', () => {
+  const d = parseSnapshot(raw({ operations: [op('51', 0, '1', '99', 'x')] }));
+  assert.deepEqual(reviewProblems(d, { '51': { categoryId: NEW_CATEGORY.expense } })[0]!.reasons, ['bad_amount']);
+  const plan = planImport(d, EMPTY, options({ resolutions: { '51': { categoryId: NEW_CATEGORY.expense, amount: 700 } } }));
+  assert.deepEqual(plan.transactions.map((t) => [t.amount, t.categoryId]), [[700, importId('category', NEW_CATEGORY.expense)]]);
+  assert.equal(plan.categories.filter((c) => c.name === 'Из 1Money').length, 1);
+  assert.equal(planImport(d, EMPTY, options({ resolutions: { '51': 'skip' } })).categories.length, 3);
 });
 
 test('an expense without a category can become a correction; leaving it out is visible in the balance', () => {
@@ -93,6 +102,13 @@ test('an expense without a category can become a correction; leaving it out is v
   assert.equal(fixed.summary.accounts[0]!.after, fixed.summary.accounts[0]!.fileBalance);
   const left = planImport(d, EMPTY, options()).summary.accounts[0]!;
   assert.equal(left.after - left.fileBalance, 500);
+});
+
+test('a problem the person has already sorted out is not asked again', () => {
+  const d = parseSnapshot(raw({ operations: [op('41', 0, '1', '1', '5')] }));
+  const p = planImport(d, EMPTY, options({ resolutions: { '41': { adjustment: true } } }));
+  const again = planImport(d, { accounts: p.accounts, categories: p.categories, transactions: p.transactions, budgets: p.budgets }, options());
+  assert.deepEqual([again.summary.alreadyImported, again.summary.unresolved, again.transactions], [1, [], []]);
 });
 
 test('an expense written onto another account is a transfer; such an income is left to the person', () => {

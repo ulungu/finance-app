@@ -1,21 +1,21 @@
 /**
  * Import of a 1Money backup for the UI, in three steps:
  *   read(bytes)            → what is in the file (for the summary and the list of problems);
- *   preview(data, options) → what would change in the app; call again after every choice of the person;
+ *   loadExisting()         → what the app has, for planImport(data, existing, options) after every choice;
  *   save(data, options)    → writes it. Nothing is written before this.
  */
 import { File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
 
 import { KNOWN_CURRENCIES, parseSnapshot, type ImportData } from '@/domain/import1money';
-import { planImport, type ImportOptions, type ImportPlan } from '@/domain/import1moneyPlan';
+import { planImport, type ExistingData, type ImportOptions, type ImportPlan } from '@/domain/import1moneyPlan';
 import { backupRepository } from '@/repositories/backup';
 import { import1moneyRepository } from '@/repositories/import1money';
 import { settingsRepository } from '@/repositories/settings';
 import { readBackup } from './reader';
 
 export { Import1MoneyError } from './reader';
-export { pickFile } from './pickFile';
+export { pickFile, type PickedFile } from './pickFile';
 
 /** The data as it was before the import, in case the person changes their mind. */
 async function saveCopy(): Promise<void> {
@@ -48,13 +48,12 @@ export const import1moneyService = {
     };
   },
 
-  async preview(data: ImportData, options: ImportOptions): Promise<ImportPlan> {
-    return planImport(data, await import1moneyRepository.loadExisting(), options);
-  },
+  /** What the app has now: the screen compares the file with it after every choice (planImport). */
+  loadExisting: (): Promise<ExistingData> => import1moneyRepository.loadExisting(),
 
   /** The plan is made again from the current data: a sync may have changed it since the preview. */
   async save(data: ImportData, options: ImportOptions): Promise<ImportPlan> {
-    const plan = await this.preview(data, options);
+    const plan = planImport(data, await import1moneyRepository.loadExisting(), options);
     await saveCopy();
     import1moneyRepository.apply(plan);
     return plan;

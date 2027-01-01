@@ -150,6 +150,10 @@ export interface ImportData {
   budgets: ImportBudget[];
   /** Plans that could not be read (not monthly, unknown category). */
   budgetsSkipped: number;
+  /** Last month that has plans, "YYYY-MM". */
+  budgetsUntil: string | null;
+  /** Expenses onto another own account, read as transfers. */
+  expensesAsTransfers: number;
 }
 
 /**
@@ -263,8 +267,8 @@ function readOperation(raw: RawOperation, accounts: ReadonlySet<string>): Proble
 }
 
 /** Plans by month → only the months where the plan changes (our plans stay in force until the next row). */
-function readBudgets(raw: RawSnapshot, categories: Map<string, ImportCategory>): { budgets: ImportBudget[]; skipped: number } {
-  if (raw.budgetPeriodType !== 2) return { budgets: [], skipped: raw.budgets.length };
+function readBudgets(raw: RawSnapshot, categories: Map<string, ImportCategory>): { budgets: ImportBudget[]; skipped: number; until: string | null } {
+  if (raw.budgetPeriodType !== 2) return { budgets: [], skipped: raw.budgets.length, until: null };
   let skipped = 0;
   const byCategory = new Map<string, Map<number, Minor>>();
   for (const b of raw.budgets) {
@@ -290,7 +294,7 @@ function readBudgets(raw: RawSnapshot, categories: Map<string, ImportCategory>):
       current = limit;
     }
   }
-  return { budgets, skipped };
+  return { budgets, skipped, until: budgets.length ? budgetMonth(last) : null };
 }
 
 /** What an operation does to the account balances. */
@@ -349,6 +353,7 @@ export function parseSnapshot(raw: RawSnapshot): ImportData {
   const kindOf = new Map([...categories.values()].map((c) => [c.sourceId, c.kind]));
   const operations: ImportOperation[] = [];
   const problems: ProblemOperation[] = [];
+  let expensesAsTransfers = 0;
   for (const r of raw.operations) {
     const known = readOperation(r, accountIds);
     let reasons = findProblems(known, accountIds, kindOf);
@@ -369,10 +374,11 @@ export function parseSnapshot(raw: RawSnapshot): ImportData {
       problems.push({ sourceId: r.id, reasons, known });
       continue;
     }
+    if (known.type === 'transfer' && ENTRY_TYPE[r.type] === 'expense') expensesAsTransfers++;
     operations.push({ ...known, sourceId: r.id } as ImportOperation);
   }
 
-  const { budgets, skipped } = readBudgets(raw, categories);
+  const { budgets, skipped, until } = readBudgets(raw, categories);
   return {
     exportedAt: raw.exportedAt,
     accounts,
@@ -381,5 +387,7 @@ export function parseSnapshot(raw: RawSnapshot): ImportData {
     problems,
     budgets,
     budgetsSkipped: skipped,
+    budgetsUntil: until,
+    expensesAsTransfers,
   };
 }
