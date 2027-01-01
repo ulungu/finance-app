@@ -16,8 +16,8 @@ import { LineIcon, type LineIconName } from './LineIcon';
 import { APP_ICON, SideMenu, syncState } from './SideMenu';
 import { ThemedText } from './ThemedText';
 
-/** Round 44px icon button (header actions). */
-export function HeaderIconButton({ icon, onPress, active = false, label }: { icon: string; onPress: () => void; active?: boolean; label?: string }) {
+/** Round icon button (header actions), 44px unless told otherwise. */
+export function HeaderIconButton({ icon, onPress, active = false, label, size = 44 }: { icon: string; onPress: () => void; active?: boolean; label?: string; size?: number }) {
   const theme = useTheme();
   return (
     <Pressable
@@ -26,15 +26,15 @@ export function HeaderIconButton({ icon, onPress, active = false, label }: { ico
       accessibilityRole="button"
       accessibilityLabel={label}
       style={{
-        width: 44,
-        height: 44,
-        borderRadius: 22,
+        width: size,
+        height: size,
+        borderRadius: size / 2,
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: active ? theme.colors.primarySoft : theme.colors.surface,
       }}
     >
-      <MaterialCommunityIcons name={icon as IconName} size={22} color={active ? theme.colors.primaryInk : theme.colors.text} />
+      <MaterialCommunityIcons name={icon as IconName} size={size < 44 ? 18 : 22} color={active ? theme.colors.primaryInk : theme.colors.text} />
     </Pressable>
   );
 }
@@ -158,7 +158,7 @@ export function TopBar({ right }: { right?: ReactNode }) {
 function WebHiddenAmountsButton() {
   const lock = useLock();
   if (!lock.amountsHidden) return null;
-  return <HeaderIconButton icon="lock-outline" active label={t.security.showAmounts} onPress={lock.showAmounts} />;
+  return <HeaderIconButton icon="lock-outline" size={36} active label={t.security.showAmounts} onPress={lock.showAmounts} />;
 }
 
 /** Same width as the page content under the header (web). */
@@ -178,8 +178,8 @@ function useSyncDot(): { color: string; label: string } | null {
 }
 
 /**
- * Desktop header (web, ≥900 px): one row in the page's centred container. Left: icon, «Финансы», the sections;
- * right: search («Найти или записать», Ctrl K), «Новая операция» and the avatar. The theme and the amounts lock
+ * Desktop header (web, ≥900 px): one row in the page's centred container. Left: the avatar (the side menu slides out
+ * from the same side), icon, «Финансы», the sections; right: search («Найти или записать», Ctrl K) and «Новая операция». The theme and the amounts lock
  * live in the avatar menu; the dot on the avatar shows the sync state.
  */
 export function WebTopBar({
@@ -201,6 +201,8 @@ export function WebTopBar({
   const letter = name.trim().charAt(0).toUpperCase();
   // Below ~1100 px the search keeps only its icon, so the row never wraps.
   const compactSearch = width < 1100;
+  // Just above the phone layout (900 px) there is no room for the word «Финансы» either, only the icon stays.
+  const showName = width >= 1020;
   return (
     <View style={{ backgroundColor: theme.colors.surface, borderBottomWidth: 1, borderBottomColor: theme.colors.border }}>
       <View
@@ -211,14 +213,41 @@ export function WebTopBar({
           flexDirection: 'row',
           flexWrap: 'nowrap',
           alignItems: 'center',
-          gap: 20,
+          gap: 16,
           paddingHorizontal: WEB_CONTENT_PAD,
-          paddingVertical: 12,
+          paddingVertical: 8,
         }}
       >
+        <Pressable
+          onPress={() => setMenuOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel={t.web.avatarMenu + (dot ? '. ' + dot.label : '')}
+          style={{ width: 36, height: 36, borderRadius: 18, flexShrink: 0, backgroundColor: theme.colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}
+        >
+          {letter ? (
+            <ThemedText style={{ fontSize: 15, fontWeight: '600', color: theme.colors.primaryInk }}>{letter}</ThemedText>
+          ) : (
+            <MaterialCommunityIcons name="account-outline" size={20} color={theme.colors.primaryInk} />
+          )}
+          {dot && (
+            <View
+              style={{
+                position: 'absolute',
+                right: 0,
+                bottom: 0,
+                width: 11,
+                height: 11,
+                borderRadius: 6,
+                borderWidth: 2,
+                borderColor: theme.colors.surface,
+                backgroundColor: dot.color,
+              }}
+            />
+          )}
+        </Pressable>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 0 }}>
-          <Image source={APP_ICON} style={{ width: 34, height: 34, borderRadius: 10 }} accessibilityIgnoresInvertColors />
-          <ThemedText style={{ fontSize: 19, fontWeight: '600', letterSpacing: -0.4 }}>Финансы</ThemedText>
+          <Image source={APP_ICON} style={{ width: 28, height: 28, borderRadius: 8 }} accessibilityIgnoresInvertColors />
+          {showName && <ThemedText style={{ fontSize: 18, fontWeight: '600', letterSpacing: -0.4 }}>Финансы</ThemedText>}
         </View>
         <View accessibilityRole="tablist" style={{ flexDirection: 'row', gap: 2, flexShrink: 0 }}>
           {tabs.map((tab) => {
@@ -230,9 +259,9 @@ export function WebTopBar({
                 accessibilityState={{ selected: on }}
                 onPress={() => onTab(tab.name)}
                 style={({ hovered }) => ({
-                  height: 38,
+                  height: 36,
                   paddingHorizontal: 14,
-                  borderRadius: 19,
+                  borderRadius: 18,
                   justifyContent: 'center',
                   backgroundColor: on ? theme.colors.primarySoft : hovered ? theme.colors.background : 'transparent',
                 })}
@@ -248,9 +277,9 @@ export function WebTopBar({
           accessibilityRole="button"
           accessibilityLabel={t.web.search}
           style={({ hovered }) => ({
-            height: 40,
-            width: compactSearch ? 40 : 240,
-            flexShrink: 1,
+            height: 36,
+            width: compactSearch ? 36 : 240,
+            flexShrink: compactSearch ? 0 : 1,
             paddingLeft: compactSearch ? 0 : 14,
             paddingRight: compactSearch ? 0 : 8,
             borderRadius: 12,
@@ -277,7 +306,7 @@ export function WebTopBar({
           onPress={() => openEntry()}
           accessibilityRole="button"
           style={({ hovered }) => ({
-            height: 40,
+            height: 36,
             paddingHorizontal: 18,
             borderRadius: 12,
             justifyContent: 'center',
@@ -290,33 +319,6 @@ export function WebTopBar({
         </Pressable>
         {/* The lock itself lives in the avatar menu; while amounts are hidden a lock shows here too, one click opens them. */}
         <WebHiddenAmountsButton />
-        <Pressable
-          onPress={() => setMenuOpen(true)}
-          accessibilityRole="button"
-          accessibilityLabel={t.web.avatarMenu + (dot ? '. ' + dot.label : '')}
-          style={{ width: 40, height: 40, borderRadius: 20, flexShrink: 0, backgroundColor: theme.colors.primarySoft, alignItems: 'center', justifyContent: 'center' }}
-        >
-          {letter ? (
-            <ThemedText style={{ fontSize: 16, fontWeight: '600', color: theme.colors.primaryInk }}>{letter}</ThemedText>
-          ) : (
-            <MaterialCommunityIcons name="account-outline" size={22} color={theme.colors.primaryInk} />
-          )}
-          {dot && (
-            <View
-              style={{
-                position: 'absolute',
-                right: 0,
-                bottom: 0,
-                width: 11,
-                height: 11,
-                borderRadius: 6,
-                borderWidth: 2,
-                borderColor: theme.colors.surface,
-                backgroundColor: dot.color,
-              }}
-            />
-          )}
-        </Pressable>
       </View>
       {menuOpen && <SideMenu onClose={() => setMenuOpen(false)} />}
     </View>

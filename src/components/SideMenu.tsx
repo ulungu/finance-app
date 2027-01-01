@@ -153,8 +153,6 @@ export function SideMenu({ onClose, drag }: { onClose: () => void; drag?: Animat
   const sync = useSync();
   const { period, accountId } = useFilters();
   const web = Platform.OS === 'web';
-  // Wide web window: the avatar is on the right, so the menu slides in from the right.
-  const fromRight = web && screenWidth >= 900;
   const themeToggle = useThemeToggle();
   const lock = useLock();
   const name = google.user?.name ?? google.user?.email ?? sync.user?.email ?? null;
@@ -219,7 +217,7 @@ export function SideMenu({ onClose, drag }: { onClose: () => void; drag?: Animat
   };
 
   const panel = (
-    <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, flexDirection: fromRight ? 'row-reverse' : 'row', zIndex: 100, elevation: 100 }} {...swipeClose.panHandlers}>
+    <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, flexDirection: 'row', zIndex: 100, elevation: 100 }} {...swipeClose.panHandlers}>
         <Animated.View
           pointerEvents="none"
           style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: theme.colors.scrim, opacity: slide }}
@@ -228,14 +226,12 @@ export function SideMenu({ onClose, drag }: { onClose: () => void; drag?: Animat
           style={{
             width,
             backgroundColor: theme.colors.surface,
-            borderTopRightRadius: fromRight ? 0 : 28,
-            borderBottomRightRadius: fromRight ? 0 : 28,
-            borderTopLeftRadius: fromRight ? 28 : 0,
-            borderBottomLeftRadius: fromRight ? 28 : 0,
+            borderTopRightRadius: 28,
+            borderBottomRightRadius: 28,
             paddingTop: insets.top + 24,
             paddingBottom: insets.bottom + 16,
             paddingHorizontal: 14,
-            transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [fromRight ? width : -width, 0], extrapolate: 'clamp' }) }],
+            transform: [{ translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [-width, 0], extrapolate: 'clamp' }) }],
           }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 6, paddingBottom: 18 }}>

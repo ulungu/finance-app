@@ -218,6 +218,25 @@ function PlanBar({ done, plan, share, color, height }: { done: Minor; plan: Mino
   );
 }
 
+/** Caption under the «today by plan» mark: centred on it, but near the ends of the month it stops at the edge of the bar. */
+function MarkCaption({ share, text }: { share: number; text: string }) {
+  const theme = useTheme();
+  const [barW, onBarLayout] = useWidth();
+  const [textW, onTextLayout] = useWidth();
+  const left = Math.max(0, Math.min(barW - textW, barW * share - textW / 2));
+  return (
+    <View onLayout={onBarLayout} style={{ position: 'absolute', top: 20, left: 0, right: 0, flexDirection: 'row' }}>
+      <ThemedText
+        numberOfLines={1}
+        onLayout={onTextLayout}
+        style={[NUM, { flexShrink: 0, marginLeft: left, fontSize: 12, color: theme.colors.textMuted, opacity: barW > 0 && textW > 0 ? 1 : 0 }]}
+      >
+        {text}
+      </ThemedText>
+    </View>
+  );
+}
+
 /** Web «Бюджет» on a wide window: summary, categories with a limit as rows, the others as chips, details on the right. */
 export function BudgetBoard({ rows, section, month, share }: { rows: BoardRow[]; section: BoardSection; month: string; share: number }) {
   const theme = useTheme();
@@ -269,11 +288,7 @@ export function BudgetBoard({ rows, section, month, share }: { rows: BoardRow[];
           </View>
           <View style={{ marginTop: 20, marginBottom: showMark ? 22 : 0 }} accessibilityRole="image" accessibilityLabel={`${words.done} ${formatMoneyWhole(doneLimited)} из плана ${formatMoneyWhole(plan)}`}>
             <PlanBar done={doneLimited} plan={plan} share={showMark ? share : 0} height={14} color={rest < 0 && section === 'expense' ? theme.colors.expense : theme.colors.primary} />
-            {showMark && (
-              <ThemedText style={[NUM, { position: 'absolute', top: 20, left: `${share * 100}%`, transform: [{ translateX: '-50%' }], fontSize: 12, color: theme.colors.textMuted, whiteSpace: 'nowrap' } as object]}>
-                {`сегодня по плану ${formatMoneyWhole(byToday)}`}
-              </ThemedText>
-            )}
+            {showMark && <MarkCaption share={share} text={`сегодня по плану ${formatMoneyWhole(byToday)}`} />}
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 28, rowGap: 6, marginTop: 14 }}>
             {(
