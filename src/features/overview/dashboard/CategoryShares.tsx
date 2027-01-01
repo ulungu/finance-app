@@ -5,23 +5,37 @@ import { Pressable, View } from 'react-native';
 import { Donut, ThemedText, lineIcon } from '@/components';
 import { formatMoneyWhole } from '@/domain/money';
 import { t } from '@/i18n';
+import { useMoneyMask } from '@/state/LockProvider';
 import { useTheme, withAlpha } from '@/theme';
 import type { Analytics } from '../useAnalytics';
 import { ShowAll } from './Categories';
-import { useHeroSegments } from './IncomeBar';
+import { useHeroSegments } from './categorySegments';
 import { Panel, markHandlers, useWidth } from './Panel';
 
 const COLLAPSED = 6;
 
 /** «Доли категорий»: a ring of the period's expenses and, next to it, every category with its sum and share. */
-export function CategoryShares({ a }: { a: Analytics }) {
+export function CategoryShares({
+  a,
+  kind = 'expense',
+  onLongPress,
+}: {
+  a: Analytics;
+  kind?: 'expense' | 'income';
+  /** App: long press on a category opens its sheet. */
+  onLongPress?: (categoryId: string) => void;
+}) {
   const theme = useTheme();
-  const segments = useHeroSegments(a);
+  const segments = useHeroSegments(a, kind);
+  const { mask } = useMoneyMask();
+  const total = kind === 'income' ? a.income : a.expense;
+  // The closed amounts lock hides every income figure.
+  const money = (v: number) => mask(formatMoneyWhole(v, a.main), kind === 'income');
   const [all, setAll] = useState(false);
   const [mark, setMark] = useState<string | null>(null);
   const [w, onLayout] = useWidth();
   const side = w >= 400;
-  const rows = a.tree.map((n) => {
+  const rows = (kind === 'income' ? a.incomeTree : a.tree).map((n) => {
     const c = a.categoryById.get(n.id);
     return {
       id: n.id || 'none',
@@ -29,7 +43,7 @@ export function CategoryShares({ a }: { a: Analytics }) {
       icon: lineIcon(c?.icon ?? 'help-circle-outline'),
       color: theme.cat(c?.color ?? theme.colors.transfer),
       value: n.value,
-      pct: a.expense > 0 ? (n.value / a.expense) * 100 : 0,
+      pct: total > 0 ? (n.value / total) * 100 : 0,
     };
   });
   // Small categories share one grey slice of the ring: it marks them all, each of them marks it.
@@ -53,21 +67,21 @@ export function CategoryShares({ a }: { a: Analytics }) {
               segments={segments.map((s) => ({ id: s.id, value: s.value, color: markedSlice && markedSlice !== s.id ? withAlpha(s.color, 0.3) : s.color }))}
             >
               <View style={{ width: 116, alignItems: 'center' }}>
-                <ThemedText numberOfLines={1} variant="caption">{marked ? marked.name : t.categories.expense}</ThemedText>
-                <ThemedText numberOfLines={1} style={{ fontSize: 15, fontWeight: '600', color: marked ? theme.colors.text : theme.colors.expense }}>
-                  {formatMoneyWhole(marked ? marked.value : a.expense, a.main)}
+                <ThemedText numberOfLines={1} variant="caption">{marked ? marked.name : t.categories[kind]}</ThemedText>
+                <ThemedText numberOfLines={1} style={{ fontSize: 15, fontWeight: '600', color: marked ? theme.colors.text : theme.colors[kind] }}>
+                  {money(marked ? marked.value : total)}
                 </ThemedText>
-                {marked && a.expense > 0 && <ThemedText variant="caption">{pctText((marked.value / a.expense) * 100)}</ThemedText>}
+                {marked && total > 0 && <ThemedText variant="caption">{pctText((marked.value / total) * 100)}</ThemedText>}
               </View>
             </Donut>
             <View style={side ? { flex: 1, minWidth: 0 } : { alignSelf: 'stretch' }}>
               {(all ? rows : rows.slice(0, COLLAPSED)).map((r) => (
-                <Pressable key={r.id} {...markHandlers(r.id, setMark)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6, paddingHorizontal: 8, marginHorizontal: -8, borderRadius: 10, backgroundColor: isMarked(r.id) ? theme.colors.surface2 : undefined }}>
+                <Pressable key={r.id} {...markHandlers(r.id, setMark)} onLongPress={onLongPress && r.id !== 'none' ? () => onLongPress(r.id) : undefined} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6, paddingHorizontal: 8, marginHorizontal: -8, borderRadius: 10, backgroundColor: isMarked(r.id) ? theme.colors.surface2 : undefined }}>
                   <MaterialCommunityIcons name={r.icon} size={18} color={r.color} />
                   <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
                       <ThemedText numberOfLines={1} style={{ flex: 1, fontSize: 14 }}>{r.name}</ThemedText>
-                      <ThemedText style={{ fontSize: 14, fontWeight: '600', fontVariant: ['tabular-nums'] }}>{formatMoneyWhole(r.value, a.main)}</ThemedText>
+                      <ThemedText style={{ fontSize: 14, fontWeight: '600', fontVariant: ['tabular-nums'] }}>{money(r.value)}</ThemedText>
                     </View>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                       <View style={{ flex: 1, height: 6, borderRadius: 3, backgroundColor: isMarked(r.id) ? theme.colors.border : theme.colors.surface2, overflow: 'hidden' }}>

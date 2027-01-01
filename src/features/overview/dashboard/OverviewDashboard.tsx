@@ -68,7 +68,8 @@ export function DaysCard({ a, embedded = false }: { a: Analytics; embedded?: boo
   return <SpendCalendar daily={a.calendar} end={a.calEnd} weeks={CALENDAR_WEEKS} main={a.main} />;
 }
 
-function Compare({ a }: { a: Analytics }) {
+/** «Сравнение с прошлым месяцем» with the words of the selected period. */
+export function Compare({ a }: { a: Analytics }) {
   const { period } = useFilters();
   const prev = (t.overview.dash.prev as Partial<Record<PeriodKind, { with: string }>>)[period.kind];
   return (

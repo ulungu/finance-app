@@ -29,7 +29,7 @@ export function BudgetSummary({ month, title }: { month: string; title: string }
 
   return (
     <Pressable onPress={() => router.push('/budget')}>
-      <Card style={{ padding: theme.spacing.lg, gap: theme.spacing.sm }}>
+      <Card style={{ paddingHorizontal: theme.spacing.lg, paddingVertical: theme.spacing.lg, gap: theme.spacing.sm }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <ThemedText style={{ fontWeight: '600' }}>{title}</ThemedText>
           <MaterialCommunityIcons name="chevron-right" size={20} color={theme.colors.textMuted} />

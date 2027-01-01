@@ -74,6 +74,7 @@ export function useAnalytics() {
     const pace = monthPace(allTx, month, today, m);
 
     const tree = categoryTree(inPeriod, 'expense', m, null);
+    const incomeTree = categoryTree(inPeriod, 'income', m, null);
     const compare = windows ? compareCategories(txs, windows, monthsEnding(endMonth, 6), m) : [];
 
     const spentByCat = new Map<string, number>();
@@ -117,6 +118,7 @@ export function useAnalytics() {
       pace,
       planTotal,
       tree,
+      incomeTree,
       compare,
       plans,
       capital,

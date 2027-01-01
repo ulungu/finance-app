@@ -57,11 +57,11 @@ export function CompareTable({
   const [all, setAll] = useState(false);
   // On a narrow card the extra columns would squeeze the names away.
   const showPrev = w >= 400;
-  const showTrend = trend && w >= 490;
+  const showTrend = trend && w >= 506;
   const nothingBefore = !!rows && rows.length > 0 && rows.every((r) => r.prev === 0);
   const head = { fontSize: 12, color: theme.colors.textMuted } as const;
   const num = { fontSize: 14, textAlign: 'right', fontVariant: ['tabular-nums' as const] } as const;
-  const W = { money: 84, change: 76, trend: 76 };
+  const W = { money: 84, change: 92, trend: 76 };
   const shown = all ? rows : rows?.slice(0, COMPARE_COLLAPSED);
   return (
     <Panel title={title} note={rows && sameDays && !nothingBefore ? t.overview.dash.compareNote : undefined} style={{ flexGrow: 1 }}>
