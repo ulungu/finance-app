@@ -35,10 +35,10 @@ export type BoardSection = 'expense' | 'savings' | 'income';
 const NUM = { fontVariant: ['tabular-nums' as const] };
 
 /** Words that differ between the three budget tabs. */
-const WORDS: Record<BoardSection, { left: string; done: string; free: string; freeHint: string; doneShort: string; add: string; limit: string; perDay: boolean }> = {
-  expense: { left: 'Можно ещё потратить', done: 'Потрачено по лимитам', free: 'Без лимита', freeHint: 'нажмите, чтобы задать лимит', doneShort: 'Без лимита ещё', add: 'Новая категория', limit: 'Лимит на месяц', perDay: true },
-  savings: { left: 'Осталось отложить', done: 'Отложено', free: 'Без плана', freeHint: 'нажмите, чтобы задать план', doneShort: 'Без плана отложено', add: 'Новый счёт', limit: 'План на месяц', perDay: false },
-  income: { left: 'Ещё ожидается', done: 'Получено', free: 'Без плана', freeHint: 'нажмите, чтобы задать ожидаемую сумму', doneShort: 'Без плана получено', add: 'Новая категория', limit: 'Ожидаю за месяц', perDay: false },
+const WORDS: Record<BoardSection, { left: string; done: string; free: string; doneShort: string; add: string; limit: string; perDay: boolean }> = {
+  expense: { left: 'Можно ещё потратить', done: 'Потрачено по лимитам', free: 'Без лимита', doneShort: 'Без лимита ещё', add: 'Новая категория', limit: 'Лимит на месяц', perDay: true },
+  savings: { left: 'Осталось отложить', done: 'Отложено', free: 'Без плана', doneShort: 'Без плана отложено', add: 'Новый счёт', limit: 'План на месяц', perDay: false },
+  income: { left: 'Ещё ожидается', done: 'Получено', free: 'Без плана', doneShort: 'Без плана получено', add: 'Новая категория', limit: 'Ожидаю за месяц', perDay: false },
 };
 
 /** Plan field: type a sum (120+45 works), Enter or leaving the field saves, Esc cancels, empty removes the plan. */
@@ -355,10 +355,7 @@ export function BudgetBoard({ rows, section, month, share }: { rows: BoardRow[];
 
   const freeCard = (
     <View accessibilityLabel={words.free} style={{ backgroundColor: theme.colors.surface, borderRadius: 18, padding: 22, gap: 12 }}>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-        <ThemedText role="heading" style={{ fontSize: 17, fontWeight: '600' }}>{words.free}</ThemedText>
-        <ThemedText style={{ fontSize: 12, color: theme.colors.textMuted }}>{words.freeHint}</ThemedText>
-      </View>
+      <ThemedText role="heading" style={{ fontSize: 17, fontWeight: '600' }}>{words.free}</ThemedText>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {free.map((r) => {
           const on = sel?.key === r.key;

@@ -91,7 +91,6 @@ export function CategoriesPanel({ selectedId, onSelect }: { selectedId: string |
           );
         })}
       </View>
-      {selectedId && <ThemedText style={{ fontSize: 12, color: theme.colors.textMuted }}>{t.categories.panelHint}</ThemedText>}
     </View>
   );
 }

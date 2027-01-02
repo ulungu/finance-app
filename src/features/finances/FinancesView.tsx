@@ -99,7 +99,6 @@ export function FinancesView() {
           {fmt(RATES_AUTOLOAD ? t.accounts.missingRates : t.accounts.missingRatesWeb, { list: s.missingRates.join(', ') })}
         </ThemedText>
       )}
-      <ThemedText variant="caption">{fmt(t.finances.hint, { main })}</ThemedText>
     </View>
   );
 }

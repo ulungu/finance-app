@@ -267,10 +267,6 @@ export function CategoriesView({ editing, onToggleEdit }: { editing: boolean; on
         </View>
       )}
 
-      <ThemedText style={{ fontSize: 12, color: theme.colors.textMuted, textAlign: 'center', paddingHorizontal: theme.spacing.lg }}>
-        {editing ? t.categories.hintEdit : t.categories.hintTiles}
-      </ThemedText>
-
       {archived.length > 0 && (
         <View>
           <Pressable onPress={() => setShowArchive((v) => !v)} style={{ paddingVertical: theme.spacing.md, paddingHorizontal: theme.spacing.sm }}>

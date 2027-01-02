@@ -298,10 +298,6 @@ export function BudgetView() {
             ))}
           </View>
         )}
-
-        <ThemedText style={{ fontSize: 12, color: theme.colors.textMuted, textAlign: 'center', paddingHorizontal: theme.spacing.lg, paddingBottom: theme.spacing.md }}>
-          {section === 'savings' ? t.budget.hint : `${t.budget.hint} ${t.budget.hintDetails}`}
-        </ThemedText>
       </View>
 
       {details && (
